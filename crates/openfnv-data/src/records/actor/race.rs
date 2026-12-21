@@ -4,7 +4,7 @@ use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use crate::{
-    bytes::{text, u32_value},
+    bytes::{text, uni32_value},
     error::{DataError, Result},
     signature::{DATA, EDID, ENAM, FNAM, FULL, HNAM, INDX, MNAM, MODL, NAM0, NAM1, VTCK},
 };
@@ -15,7 +15,7 @@ const FLAGS_OFFSET: usize = 32;
 /// Minimum `DATA` length carrying the race flags.
 const DATA_WITH_FLAGS: usize = FLAGS_OFFSET + 4;
 
-/// Size of the two-voice `VTCK` payload.
+/// Size of the two-voice `VTCK` data.
 const VOICE_BYTES: usize = 8;
 
 /// Race `DATA` bit marking a playable race.
@@ -138,7 +138,7 @@ impl Race {
             EDID => self.editor_id = Some(text(tag, chunk)?),
             FULL => self.name = Some(text(tag, chunk)?),
             DATA if chunk.len() >= DATA_WITH_FLAGS => {
-                self.flags = u32_value(DATA, &chunk[FLAGS_OFFSET..DATA_WITH_FLAGS])?;
+                self.flags = uni32_value(DATA, &chunk[FLAGS_OFFSET..DATA_WITH_FLAGS])?;
             }
             VTCK => self.apply_voices(chunk)?,
             _ => {}
@@ -169,7 +169,7 @@ impl Race {
 
         match tag {
             INDX => parts.push(RacePart {
-                index: u32_value(INDX, chunk)?,
+                index: uni32_value(INDX, chunk)?,
                 model: None,
             }),
             MODL => {
@@ -203,8 +203,8 @@ impl Race {
             return Err(DataError::wrong_size(VTCK, data.len(), VOICE_BYTES));
         }
 
-        let male = u32_value(VTCK, &data[..4])?;
-        let female = u32_value(VTCK, &data[4..8])?;
+        let male = uni32_value(VTCK, &data[..4])?;
+        let female = uni32_value(VTCK, &data[4..8])?;
         self.male_voice = (male != 0).then(|| FormId::from_raw(male));
         self.female_voice = (female != 0).then(|| FormId::from_raw(female));
 

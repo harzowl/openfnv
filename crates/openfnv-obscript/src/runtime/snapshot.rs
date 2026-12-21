@@ -2,9 +2,11 @@
 
 mod types;
 
+pub use crate::state::{ReferenceExtraOverrides, ReferenceShapeOverrides};
 pub use types::{
     FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
-    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
+    QuestSnapshot, QuestSnapshotProgress, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
+    ScriptSnapshotFlags, SnapshotValue,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,9 +25,10 @@ impl ScriptRuntime {
         let mut quests = Vec::new();
         let mut seen = BTreeSet::new();
 
-        for (quest, state) in &self.shared.quests {
+        for (quest, state) in &self.shared.quest_state.quests {
             let locals = self
                 .shared
+                .global_vars
                 .quest_locals
                 .get(quest)
                 .map(locals_snapshot)
@@ -38,6 +41,7 @@ impl ScriptRuntime {
             if seen.insert(instance.quest) {
                 let state = self
                     .shared
+                    .quest_state
                     .quests
                     .get(&instance.quest)
                     .cloned()
@@ -47,17 +51,18 @@ impl ScriptRuntime {
             }
         }
 
-        let quest_locals = locals_entries(&self.shared.quest_locals);
-        let reference_locals = locals_entries(&self.shared.reference_locals);
+        let quest_locals = locals_entries(&self.shared.global_vars.quest_locals);
+        let reference_locals = locals_entries(&self.shared.global_vars.reference_locals);
 
         ScriptSnapshot {
             globals: self
                 .shared
+                .global_vars
                 .globals
                 .iter()
                 .map(|(form, value)| GlobalSnapshot {
                     form: *form,
-                    value: *value,
+                    amount: SnapshotValue { value: *value },
                 })
                 .collect(),
             quests,
@@ -65,12 +70,14 @@ impl ScriptRuntime {
             reference_locals,
             references: self
                 .shared
+                .reference_state
                 .references
                 .iter()
                 .map(|(form, state)| reference_snapshot(*form, state))
                 .collect(),
             furniture: self
                 .shared
+                .reference_state
                 .furniture
                 .iter()
                 .map(|(actor, furniture)| FurnitureSnapshot {
@@ -78,11 +85,13 @@ impl ScriptRuntime {
                     furniture: *furniture,
                 })
                 .collect(),
-            controls: self.shared.controls,
-            auto_display_objectives: self.shared.auto_display_objectives,
-            image_spaces: self.shared.image_spaces.clone(),
-            player_scale: self.shared.player_scale,
-            talking: self.shared.talking,
+            controls: self.shared.presentation.controls,
+            flags: ScriptSnapshotFlags {
+                auto_display_objectives: self.shared.quest_state.auto_display_objectives,
+                talking: self.shared.presentation.ui_flags.talking,
+            },
+            image_spaces: self.shared.presentation.image_spaces.clone(),
+            player_scale: self.shared.presentation.player_scale,
         }
     }
 
@@ -93,12 +102,12 @@ impl ScriptRuntime {
         _view: &ScriptView,
         snapshot: &ScriptSnapshot,
     ) {
-        self.shared.globals = snapshot
+        self.shared.global_vars.globals = snapshot
             .globals
             .iter()
             .map(|global| (global.form, global.value))
             .collect();
-        self.shared.quests.clear();
+        self.shared.quest_state.quests.clear();
 
         for quest in &snapshot.quests {
             let mut stages_done = BTreeSet::new();
@@ -119,7 +128,7 @@ impl ScriptRuntime {
                 );
             }
 
-            self.shared.quests.insert(
+            self.shared.quest_state.quests.insert(
                 quest.quest,
                 QuestRuntime {
                     running: quest.running,
@@ -131,18 +140,18 @@ impl ScriptRuntime {
             );
         }
 
-        self.shared.quest_locals = snapshot
+        self.shared.global_vars.quest_locals = snapshot
             .quest_locals
             .iter()
             .map(|entry| (entry.form, locals_from_snapshot(&entry.values)))
             .collect();
-        self.shared.reference_locals = snapshot
+        self.shared.global_vars.reference_locals = snapshot
             .reference_locals
             .iter()
             .map(|entry| (entry.form, locals_from_snapshot(&entry.values)))
             .collect();
 
-        for state in self.shared.references.values_mut() {
+        for state in self.shared.reference_state.references.values_mut() {
             state.enabled = None;
             state.transform = None;
             state.scale = None;
@@ -154,7 +163,12 @@ impl ScriptRuntime {
         }
 
         for entry in &snapshot.references {
-            let state = self.shared.references.entry(entry.form).or_default();
+            let state = self
+                .shared
+                .reference_state
+                .references
+                .entry(entry.form)
+                .or_default();
             state.enabled = entry.enabled;
             state.transform = entry.transform;
             state.scale = entry.scale;
@@ -169,30 +183,30 @@ impl ScriptRuntime {
             state.health = entry.health;
         }
 
-        self.shared.furniture = snapshot
+        self.shared.reference_state.furniture = snapshot
             .furniture
             .iter()
             .map(|entry| (entry.actor, entry.furniture))
             .collect();
-        self.shared.controls = snapshot.controls;
-        self.shared.auto_display_objectives = snapshot.auto_display_objectives;
-        self.shared.image_spaces = snapshot.image_spaces.clone();
-        self.shared.player_scale = snapshot.player_scale;
-        self.shared.talking = snapshot.talking;
-        self.shared.actions.clear();
-        self.shared.remote_writes.clear();
-        self.shared.queued_stages.clear();
-        self.shared.quest_starts.clear();
-        self.shared.quest_stops.clear();
-        self.shared.pending_enabled = Default::default();
-        self.shared.pending_disabled = Default::default();
-        self.shared.pending_fade_disabled = Default::default();
-        self.shared.queued_moves.clear();
-        self.shared.weather_actions.clear();
-        self.shared.time_multiplier = None;
-        self.shared.player_transform = None;
-        self.shared.button_pressed = -1;
-        self.shared.action_ref = None;
+        self.shared.presentation.controls = snapshot.controls;
+        self.shared.quest_state.auto_display_objectives = snapshot.auto_display_objectives;
+        self.shared.presentation.image_spaces = snapshot.image_spaces.clone();
+        self.shared.presentation.player_scale = snapshot.player_scale;
+        self.shared.presentation.ui_flags.talking = snapshot.talking;
+        self.shared.presentation.actions.clear();
+        self.shared.global_vars.remote_writes.clear();
+        self.shared.quest_state.queued_stages.clear();
+        self.shared.quest_state.quest_starts.clear();
+        self.shared.quest_state.quest_stops.clear();
+        self.shared.reference_state.pending_enabled = Default::default();
+        self.shared.reference_state.pending_disabled = Default::default();
+        self.shared.reference_state.pending_fade_disabled = Default::default();
+        self.shared.reference_state.queued_moves.clear();
+        self.shared.reference_state.weather_actions.clear();
+        self.shared.clock.time_multiplier = None;
+        self.shared.presentation.player_transform = None;
+        self.shared.presentation.ui_flags.button_pressed = -1;
+        self.shared.presentation.action_ref = None;
         self.failed_reference_scripts.clear();
         self.reference_cell = None;
         self.reference_scripts.clear();
@@ -285,9 +299,11 @@ fn build_quest_snapshot(
 ) -> QuestSnapshot {
     QuestSnapshot {
         quest,
-        running: state.running,
-        completed: state.completed,
-        stage: state.stage,
+        progress: QuestSnapshotProgress {
+            running: state.running,
+            completed: state.completed,
+            stage: state.stage,
+        },
         stages: state.stages_done.iter().copied().collect(),
         objectives: state
             .objectives
@@ -332,20 +348,20 @@ fn locals_from_snapshot(values: &[LocalSnapshot]) -> Locals {
 fn reference_snapshot(form: FormId, state: &ReferenceState) -> ReferenceSnapshot {
     ReferenceSnapshot {
         form,
-        enabled: state.enabled,
-        transform: state.transform,
-        scale: state.scale,
-        destroyed: state.destroyed,
-        open_state: state.open_state,
-        default_open: state.default_open,
+        shape: ReferenceShapeOverrides {
+            enabled: state.enabled,
+            transform: state.transform,
+            scale: state.scale,
+            destroyed: state.destroyed,
+            open_state: state.open_state,
+            default_open: state.default_open,
+            health: state.health,
+        },
+        extra: state.extra,
         lock: state.lock.map(|lock| ReferenceLockSnapshot {
             level: lock.level,
             locked: lock.locked,
             broken_stage: lock.broken_stage,
         }),
-        health: state.health,
-        barter_gold: state.barter_gold,
-        merchant_container: state.merchant_container,
-        minimal_use: state.minimal_use,
     }
 }

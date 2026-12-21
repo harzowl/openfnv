@@ -8,8 +8,8 @@ mod values;
 
 use openfnv_core::{FormId, Position};
 use openfnv_data::{
-    ActorAttributes, ActorBase, ActorFaction, Faction, Perk, Race, RecordKind,
-    Reference as ReferenceData, Rotation, Static, Transform, VoiceType,
+    ActorBase, ActorFaction, Faction, Perk, Race, RecordKind, Reference as ReferenceData, Rotation,
+    Static, Transform, VoiceType,
 };
 use openfnv_world::World;
 
@@ -41,10 +41,9 @@ fn place(world: &mut World, cell: FormId, id: FormId, base: FormId) {
         transform: Transform::new(Position::ZERO, Rotation::ZERO),
         base,
         editor_id: Some("ConsoleActor".to_string()),
-        scale: 1.0,
         teleport: None,
         enable_parent: None,
-        initially_disabled: false,
+
         ..Default::default()
     };
 
@@ -56,31 +55,36 @@ fn place(world: &mut World, cell: FormId, id: FormId, base: FormId) {
 fn seed_actor_base(world: &mut World) {
     let base = add(world, ACTOR_BASE, RecordKind::ActorBase);
     let handle = world.form(base).expect("base");
-    world
-        .set_actor_base(
-            handle,
-            ActorBase {
-                editor_id: Some("TestActor".to_string()),
-                name: Some("Test Actor".to_string()),
-                base_health: 200,
-                fatigue: 100,
-                speed_multiplier: 100,
-                level: 5,
-                disposition: 10,
-                attributes: ActorAttributes {
-                    luck: 7,
-                    ..ActorAttributes::default()
-                },
-                race: Some(FormId::from_raw(RACE)),
-                voice_type: Some(FormId::from_raw(VOICE)),
-                factions: vec![ActorFaction {
-                    faction: FormId::from_raw(FACTION),
-                    rank: 1,
-                }],
-                ..ActorBase::default()
-            },
-        )
-        .expect("actor base");
+    let actor = ActorBase {
+        configuration: openfnv_data::ActorConfiguration {
+            fatigue: 100,
+            base_health: 200,
+            speed_multiplier: 100,
+            level: 5,
+            disposition: 10,
+            ..openfnv_data::ActorConfiguration::default()
+        },
+        identity: openfnv_data::ActorIdentity {
+            name: Some("Test Actor".to_string()),
+            editor_id: Some("TestActor".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        attributes: openfnv_data::ActorAttributes {
+            luck: 7,
+            ..openfnv_data::ActorAttributes::default()
+        },
+        relations: openfnv_data::ActorRelations {
+            voice_type: Some(FormId::from_raw(VOICE)),
+            race: Some(FormId::from_raw(RACE)),
+            ..openfnv_data::ActorRelations::default()
+        },
+        factions: vec![ActorFaction {
+            faction: FormId::from_raw(FACTION),
+            membership: openfnv_data::ActorFactionRank { rank: 1 },
+        }],
+        ..ActorBase::default()
+    };
+    world.set_actor_base(handle, actor).expect("actor base");
 }
 
 fn seed_faction(world: &mut World) {

@@ -1,11 +1,10 @@
 //! Main-world sun occlusion query state and geometry.
 
-use std::sync::{Arc, Mutex};
-
 use bevy::prelude::*;
 
 use super::SUN_QUERY_SCALE_DIVISOR;
 use super::SUN_QUERY_SLOT;
+use super::SunOcclusionResultSlot;
 use super::tracker::SunOcclusionTracker;
 use crate::scene::assets::to_bevy;
 use crate::sky::SkyLook;
@@ -21,7 +20,7 @@ pub(crate) struct SunOcclusionState {
     request: Option<Mat4>,
 
     /// Pixel count written back by the render world.
-    pub(super) completed: Arc<Mutex<Option<u32>>>,
+    pub(super) result: SunOcclusionResultSlot,
 }
 
 impl Default for SunOcclusionState {
@@ -29,7 +28,7 @@ impl Default for SunOcclusionState {
         Self {
             tracker: SunOcclusionTracker::new(),
             request: None,
-            completed: Arc::new(Mutex::new(None)),
+            result: SunOcclusionResultSlot::new(),
         }
     }
 }
@@ -43,7 +42,7 @@ impl SunOcclusionState {
 
     /// Polls completed results, aggregates settled slots, and issues one query.
     pub(crate) fn update_frame(&mut self, query: Option<Mat4>) {
-        let completed = self.completed.lock().ok().and_then(|mut slot| slot.take());
+        let completed = self.result.take();
         self.tracker.update_queries(completed);
 
         if let Some(matrix) = query
@@ -66,7 +65,7 @@ impl SkyLook {
     /// size converted to the sky radius; the query divides that local scale by 25.
     #[must_use]
     pub(crate) fn sun_query_matrix(&self, camera: &Transform) -> Option<Mat4> {
-        if self.interior {
+        if self.mode.interior {
             return None;
         }
 
@@ -78,7 +77,7 @@ impl SkyLook {
         }
 
         let scale = SKY_RADIUS / distance;
-        let half = self.sun_look.base_size * scale / SUN_QUERY_SCALE_DIVISOR;
+        let half = self.sun_look.tuning.base_size * scale / SUN_QUERY_SCALE_DIVISOR;
 
         if !half.is_finite() || half <= 0.0 {
             return None;

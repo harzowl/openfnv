@@ -13,7 +13,7 @@ use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationSystem, PrecipitationTransform, PrecipitationVolume,
 };
 
-use super::geometry::{PrecipitationGeometry, Random, SinCos};
+use super::geometry::{EmitterShape, PrecipitationGeometry, Random, SinCos};
 
 /// Retail frame-step upper bound in seconds.
 const MAX_FRAME_SECONDS: f32 = 0.166;
@@ -70,6 +70,35 @@ impl FrameHistory {
     }
 }
 
+/// Age, lifetime and radius scale of one simulated particle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ParticleProperties {
+    /// Current age in seconds.
+    age: f32,
+
+    /// Lifetime in seconds.
+    life: f32,
+
+    /// Radius divided by the template's initial radius.
+    radius_scale: f32,
+}
+
+impl ParticleProperties {
+    /// Builds the age, lifetime and radius scale for one particle.
+    const fn new(age: f32, life: f32, radius_scale: f32) -> Self {
+        Self {
+            age,
+            life,
+            radius_scale,
+        }
+    }
+
+    /// Returns the lifetime phase clamped to zero through one.
+    fn phase(self) -> f32 {
+        (self.age / self.life).clamp(0.0, 1.0)
+    }
+}
+
 /// One simulated standard particle.
 #[derive(Clone, Copy)]
 struct Particle {
@@ -79,14 +108,29 @@ struct Particle {
     /// Linear velocity in system space.
     velocity: Velocity,
 
-    /// Current age in seconds.
-    age: f32,
+    /// Age, lifetime and radius scale.
+    properties: ParticleProperties,
+}
 
-    /// Lifetime in seconds.
-    life: f32,
+/// Vertex count of one template copy used by the particle mesh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TemplateLayout {
+    /// Vertices emitted for one particle.
+    vertices_per_particle: usize,
+}
 
-    /// Radius divided by the template's initial radius.
-    radius_scale: f32,
+impl TemplateLayout {
+    /// Builds the per-particle vertex stride.
+    const fn new(vertices_per_particle: usize) -> Self {
+        Self {
+            vertices_per_particle,
+        }
+    }
+
+    /// Returns the vertices emitted for one particle.
+    const fn vertices_per_particle(self) -> usize {
+        self.vertices_per_particle
+    }
 }
 
 /// Mutable particle state for one spawned standard-particle system.
@@ -102,11 +146,11 @@ pub(crate) struct StandardSimulation {
 
     /// Box width, height and depth copied from a box emitter volume.
     ///
-    /// Used only when `box_emitter` is true; other volumes leave it zeroed.
+    /// Used only when `shape` is a box; other volumes leave it zeroed.
     box_size: Extents,
 
     /// Whether the emitter volume is a box.
-    box_emitter: bool,
+    shape: EmitterShape,
 
     /// Constant acceleration in system space.
     gravity: Acceleration,
@@ -114,8 +158,8 @@ pub(crate) struct StandardSimulation {
     /// Template local triangle indices for one particle.
     template_indices: Vec<u32>,
 
-    /// Vertex count of one template copy.
-    vertices_per_particle: usize,
+    /// Per-particle template vertex layout.
+    template: TemplateLayout,
 
     /// Shared process random stream used for per-spawn draws.
     random: Random,
@@ -128,7 +172,7 @@ impl StandardSimulation {
         geometry: &PrecipitationGeometry,
         random: Random,
     ) -> Option<Self> {
-        let count = usize::from(geometry.particle_count);
+        let count = geometry.particle_count.usize();
 
         if count == 0 || !geometry.vertices.len().is_multiple_of(count) {
             return None;
@@ -144,17 +188,17 @@ impl StandardSimulation {
             emitter: system.emitter.clone(),
             volume_transform: volume.transform,
             box_size: volume.size,
-            box_emitter: volume.is_box,
+            shape: volume.shape,
             gravity,
             template_indices,
-            vertices_per_particle,
+            template: TemplateLayout::new(vertices_per_particle),
             random,
         };
 
         for particle in 0..count {
             let mut state = simulation.spawn_particle();
-            let phase = geometry.vertices[particle * vertices_per_particle].phase;
-            state.age = phase * state.life;
+            let seed = geometry.vertices[particle * vertices_per_particle].particle_seed;
+            state.properties.age = seed.phase() * state.properties.life;
             simulation.particles.push(state);
         }
 
@@ -172,7 +216,7 @@ impl StandardSimulation {
         let steps = history.steps();
 
         for particle in &mut self.particles {
-            let mut remaining = particle.age;
+            let mut remaining = particle.properties.age;
             let mut start = steps.len();
             let mut first_step = 0.0f32;
 
@@ -228,12 +272,12 @@ impl StandardSimulation {
         for index in 0..self.particles.len() {
             let mut particle = self.particles[index];
             integrate(&mut particle, self.gravity, delta);
-            particle.age += delta;
+            particle.properties.age += delta;
 
-            while particle.age >= particle.life {
-                let overflow = particle.age - particle.life;
+            while particle.properties.age >= particle.properties.life {
+                let overflow = particle.properties.age - particle.properties.life;
                 particle = self.spawn_particle();
-                particle.age = overflow;
+                particle.properties.age = overflow;
             }
 
             self.particles[index] = particle;
@@ -245,14 +289,15 @@ impl StandardSimulation {
 
     /// Draws one particle through the retail emitter random order.
     fn spawn_particle(&mut self) -> Particle {
-        let emitter = self.emitter.clone();
-        let life = emitter.life_span + (self.random.unit() - 0.5) * emitter.life_span_variation;
+        let parameters = self.emitter.parameters;
+        let life =
+            parameters.life_span + (self.random.unit() - 0.5) * parameters.life_span_variation;
         let life = life.max(MIN_LIFETIME);
-        let speed = emitter.speed + (self.random.unit() - 0.5) * emitter.speed_variation;
+        let speed = parameters.speed + (self.random.unit() - 0.5) * parameters.speed_variation;
         let declination =
-            emitter.declination + emitter.declination_variation * self.random.symmetric();
+            parameters.declination + parameters.declination_variation * self.random.symmetric();
         let planar =
-            emitter.planar_angle + emitter.planar_angle_variation * self.random.symmetric();
+            parameters.planar_angle + parameters.planar_angle_variation * self.random.symmetric();
         let planar_angle = SinCos::from_angle(planar);
         let declination_angle = SinCos::from_angle(declination);
         let direction = Velocity::new(
@@ -262,11 +307,11 @@ impl StandardSimulation {
         );
         let velocity = self.volume_transform.apply_velocity(direction);
         let position = self.spawn_position();
-        let radius =
-            emitter.initial_radius + emitter.initial_radius_variation * self.random.symmetric();
+        let radius = parameters.initial_radius
+            + parameters.initial_radius_variation * self.random.symmetric();
         let _texture = self.random.draw();
-        let base = if emitter.initial_radius.abs() > f32::EPSILON {
-            emitter.initial_radius
+        let base = if parameters.initial_radius.abs() > f32::EPSILON {
+            parameters.initial_radius
         } else {
             1.0
         };
@@ -274,15 +319,13 @@ impl StandardSimulation {
         Particle {
             position,
             velocity,
-            age: 0.0,
-            life,
-            radius_scale: (radius / base).max(0.0),
+            properties: ParticleProperties::new(0.0, life, (radius / base).max(0.0)),
         }
     }
 
     /// Samples one emitter spawn point after the direction draws.
     fn spawn_position(&mut self) -> Position {
-        if self.box_emitter {
+        if self.shape.is_box() {
             let x = self.random.unit();
             let y = self.random.unit();
             let z = self.random.unit();
@@ -300,7 +343,7 @@ impl StandardSimulation {
 
     /// Rewrites mesh seed and particle attributes from the live states.
     fn write_mesh(&self, mesh: &mut Mesh) {
-        let verts = self.vertices_per_particle;
+        let verts = self.template.vertices_per_particle();
         let particle_count = self.particles.len();
 
         if let Some(VertexAttributeValues::Float32x3(values)) =
@@ -326,11 +369,11 @@ impl StandardSimulation {
 
             if values.len() >= total {
                 for (index, particle) in self.particles.iter().enumerate() {
-                    let phase = (particle.age / particle.life).clamp(0.0, 1.0);
+                    let phase = particle.properties.phase();
                     let start = index * verts;
 
                     for value in values.iter_mut().skip(start).take(verts) {
-                        *value = [index as f32, phase, particle.radius_scale, 1.0];
+                        *value = [index as f32, phase, particle.properties.radius_scale, 1.0];
                     }
                 }
             }
@@ -349,7 +392,7 @@ impl StandardSimulation {
                 .then_with(|| left.cmp(right))
         });
 
-        let verts = self.vertices_per_particle as u32;
+        let verts = self.template.vertices_per_particle() as u32;
         let mut indices = Vec::with_capacity(order.len() * self.template_indices.len());
 
         for particle in order {
@@ -370,7 +413,7 @@ impl StandardSimulation {
 /// Box transform and dimensions selected for a precipitation volume.
 struct BoxVolume {
     /// Whether the volume is a box emitter.
-    is_box: bool,
+    shape: EmitterShape,
 
     /// Emitter-to-system transform for the volume.
     transform: PrecipitationTransform,
@@ -382,20 +425,15 @@ struct BoxVolume {
 /// Returns box transform and dimensions for a box emitter volume.
 fn box_volume(volume: &PrecipitationVolume) -> BoxVolume {
     match volume {
-        PrecipitationVolume::Box {
-            transform,
-            width,
-            height,
-            depth,
-        } => BoxVolume {
-            is_box: true,
+        PrecipitationVolume::Box { transform, size } => BoxVolume {
+            shape: EmitterShape::new(true),
             transform: *transform,
-            size: Extents::new(*width, *height, *depth),
+            size: Extents::new(size.width, size.height, size.depth),
         },
         PrecipitationVolume::Sphere { transform, .. }
         | PrecipitationVolume::Cylinder { transform, .. }
         | PrecipitationVolume::Mesh { transform, .. } => BoxVolume {
-            is_box: false,
+            shape: EmitterShape::new(false),
             transform: *transform,
             size: Extents::new(0.0, 0.0, 0.0),
         },

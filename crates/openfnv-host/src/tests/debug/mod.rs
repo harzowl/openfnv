@@ -46,7 +46,7 @@ fn assert_root_visible(app: &App, root: Entity, visible: bool) {
 
 /// Asserts whether the F3 overlay resource and root are visible.
 fn assert_overlay(app: &App, root: Entity, visible: bool) {
-    assert_eq!(app.world().resource::<DebugUi>().overlay_visible, visible);
+    assert_eq!(app.world().resource::<DebugUi>().overlay_visible(), visible);
     assert_root_visible(app, root, visible);
 }
 
@@ -91,13 +91,13 @@ fn f4_toggles_panel_and_releases_cursor() {
 
     press_key(&mut app, KeyCode::F4);
 
-    assert!(app.world().resource::<DebugUi>().panel_visible);
+    assert!(app.world().resource::<DebugUi>().panel_visible());
     assert_root_visible(&app, root, true);
     assert_eq!(cursor_state(&app, window), (true, CursorGrabMode::None));
 
     press_key(&mut app, KeyCode::F4);
 
-    assert!(!app.world().resource::<DebugUi>().panel_visible);
+    assert!(!app.world().resource::<DebugUi>().panel_visible());
     assert_root_visible(&app, root, false);
     assert_locked_cursor(&app, window);
 }
@@ -119,7 +119,9 @@ fn f3_toggles_the_overlay_without_changing_the_pause_menu() {
 #[test]
 fn overlay_fps_updates_once_per_second() {
     let (mut app, _window) = started_app();
-    app.world_mut().resource_mut::<DebugUi>().overlay_visible = true;
+    app.world_mut()
+        .resource_mut::<DebugUi>()
+        .set_overlay_visible(true);
 
     advance(&mut app, 0.25);
     assert!(overlay_text(&mut app).starts_with("FPS 0.0\n"));

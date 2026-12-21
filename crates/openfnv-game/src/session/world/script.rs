@@ -20,6 +20,7 @@ impl Session {
         let rotation = player_rotation(self.player.rotation);
         let interior = self.player.worldspace.is_none();
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -34,17 +35,19 @@ impl Session {
         Some(ScriptView {
             feet,
             rotation,
-            interior,
-            raining,
-            snowing,
+            context: openfnv_obscript::ScriptViewContext {
+                interior,
+                raining,
+                snowing,
+                weather_percent: frame.percent,
+                day_of_week: self.time.calendar.days_passed % 7,
+                player_level: 1,
+                frame_delta: 0.0,
+            },
             current_weather,
-            weather_percent: frame.percent,
-            game_time: GameTime::from_hours(self.time.game_hour),
-            day_of_week: self.time.days_passed % 7,
+            game_time: GameTime::from_hours(self.time.calendar.game_hour),
             container: None,
-            player_level: 1,
             player_cell: Some(self.player.cell_id),
-            frame_delta: 0.0,
         })
     }
 
@@ -55,9 +58,10 @@ impl Session {
         let Some(mut view) = self.script_view() else {
             return;
         };
-        view.frame_delta = delta.value();
+        view.context.frame_delta = delta.value();
 
         let mut world = self
+            .world_state
             .world
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -95,13 +99,13 @@ impl Session {
                     weather,
                     override_others,
                 } => {
-                    self.set_weather(weather, override_others);
+                    self.set_weather(weather, override_others.enabled);
                 }
                 WeatherAction::ForceWeather {
                     weather,
                     override_mode,
                 } => {
-                    self.force_weather(weather, override_mode);
+                    self.force_weather(weather, override_mode.enabled);
                 }
                 WeatherAction::ReleaseWeatherOverride => {
                     self.release_weather_override();
@@ -138,6 +142,7 @@ impl Session {
     /// Returns the reference and item script locals shown by `ShowVars`.
     pub fn show_vars(&mut self, owner: openfnv_core::FormId) -> ShowVarsSnapshot {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -150,6 +155,7 @@ impl Session {
     pub fn active_weather_activators(&self) -> Vec<ActiveActivator> {
         self.script.active_activators(
             &self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),

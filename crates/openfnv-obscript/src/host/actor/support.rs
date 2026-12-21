@@ -123,7 +123,7 @@ fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: Actor
     }
 
     if form == PLAYER_REFERENCE
-        && let Some(attribute) = shared.player.special.get(value)
+        && let Some(attribute) = shared.presentation.player.special.get(value)
     {
         return f32::from(attribute);
     }
@@ -188,7 +188,7 @@ pub(crate) fn maximum_value(
 
 /// Returns whether an actor is dead from explicit death or zero health.
 pub(crate) fn is_dead(world: &World, shared: &SharedState, form: FormId) -> bool {
-    let Some(state) = shared.actors.get(&form) else {
+    let Some(state) = shared.actor_state.actors.get(&form) else {
         return false;
     };
 
@@ -258,24 +258,24 @@ pub(crate) fn actor_level_for(
     form: FormId,
     player_level: u32,
 ) -> i32 {
-    let state = shared.actors.get(&form);
+    let state = shared.actor_state.actors.get(&form);
     let player = i32::try_from(player_level).unwrap_or(i32::MAX);
     let Some(base) = actor_base(world, form) else {
         return state
-            .and_then(|state| state.level_override)
+            .and_then(|state| state.level_overrides.level_override)
             .map_or(player, i32::from);
     };
     let level = state
-        .and_then(|state| state.level_override)
+        .and_then(|state| state.level_overrides.level_override)
         .unwrap_or(base.level as u16);
     let pc_mult = state
-        .and_then(|state| state.level_pc_mult)
+        .and_then(|state| state.level_overrides.level_pc_mult)
         .unwrap_or(base.pc_level_mult);
     let min = state
-        .and_then(|state| state.level_calc_min)
+        .and_then(|state| state.level_overrides.level_calc_min)
         .unwrap_or(base.calc_level_min) as i32;
     let max = state
-        .and_then(|state| state.level_calc_max)
+        .and_then(|state| state.level_overrides.level_calc_max)
         .unwrap_or(base.calc_level_max) as i32;
 
     effective_level_for(level, pc_mult, min, max, player_level)
@@ -307,7 +307,7 @@ pub(crate) fn faction_map(
     shared: &SharedState,
     form: FormId,
 ) -> BTreeMap<FormId, i8> {
-    if let Some(state) = shared.actors.get(&form)
+    if let Some(state) = shared.actor_state.actors.get(&form)
         && let Some(map) = &state.factions
     {
         return map.clone();
@@ -327,7 +327,7 @@ pub(crate) fn faction_rank(
     form: FormId,
     faction: FormId,
 ) -> i32 {
-    if let Some(state) = shared.actors.get(&form)
+    if let Some(state) = shared.actor_state.actors.get(&form)
         && let Some(map) = &state.factions
     {
         return map.get(&faction).map_or(-1, |rank| i32::from(*rank));
@@ -349,7 +349,7 @@ pub(crate) fn in_faction(
         return false;
     }
 
-    if let Some(state) = shared.actors.get(&form)
+    if let Some(state) = shared.actor_state.actors.get(&form)
         && let Some(map) = &state.factions
     {
         return map.contains_key(&faction);
@@ -365,7 +365,7 @@ pub(crate) fn disposition(
     form: FormId,
     target: FormId,
 ) -> i32 {
-    if let Some(state) = shared.actors.get(&form)
+    if let Some(state) = shared.actor_state.actors.get(&form)
         && let Some(value) = state.dispositions.get(&target)
     {
         return *value;

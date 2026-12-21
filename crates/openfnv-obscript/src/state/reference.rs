@@ -1,6 +1,7 @@
 //! Per-reference overrides, pending actions, queued moves and weather changes.
 
 use std::collections::BTreeMap;
+use std::ops::{Deref, DerefMut};
 
 use openfnv_core::{FormId, Offset};
 use openfnv_data::Transform;
@@ -103,41 +104,69 @@ impl PendingReferences {
     }
 }
 
+/// Placement, enable, door, destruction and health overrides for a reference.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ReferenceShapeOverrides {
+    /// Explicit enabled state set by `Enable` or `Disable`.
+    pub enabled: Option<bool>,
+
+    /// Replacement rotation and position set by `MoveTo`, `SetPos` or `SetAngle`.
+    pub transform: Option<Transform>,
+
+    /// Replacement uniform scale set by `SetScale`.
+    pub scale: Option<f32>,
+
+    /// Open/close state override set by `SetOpenState` or `SetDefaultOpen`.
+    pub open_state: Option<u8>,
+
+    /// Default-open action flag override set by `SetDefaultOpen`.
+    pub default_open: Option<bool>,
+
+    /// Destruction state override set by `SetDestroyed` or `ClearDestruction`.
+    pub destroyed: Option<bool>,
+
+    /// Health or condition percentage applied by a spawn command.
+    pub health: Option<f32>,
+}
+
+/// Ownership, barter and door-use overrides for a reference.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ReferenceExtraOverrides {
+    /// Actor barter gold override set by `SetBarterGold` or `ModBarterGold`.
+    pub barter_gold: Option<i32>,
+
+    /// Assigned merchant container reference.
+    pub merchant_container: Option<FormId>,
+
+    /// Door minimal-use flag set by `SetMinimalUse`.
+    pub minimal_use: Option<bool>,
+}
+
 /// Script-written state for one placed reference.
 #[derive(Default)]
 pub(crate) struct ReferenceState {
-    /// Explicit enabled state set by `Enable` or `Disable`.
-    pub(crate) enabled: Option<bool>,
+    /// Placement, enable, door, destruction and health overrides.
+    pub(crate) shape: ReferenceShapeOverrides,
 
-    /// Replacement rotation and position set by `MoveTo`, `SetPos` or `SetAngle`.
-    pub(crate) transform: Option<Transform>,
-
-    /// Replacement uniform scale set by `SetScale`.
-    pub(crate) scale: Option<f32>,
-
-    /// Actor barter gold override set by `SetBarterGold` or `ModBarterGold`.
-    pub(crate) barter_gold: Option<i32>,
-
-    /// Assigned merchant container reference.
-    pub(crate) merchant_container: Option<FormId>,
-
-    /// Door minimal-use flag set by `SetMinimalUse`.
-    pub(crate) minimal_use: Option<bool>,
-
-    /// Open/close state override set by `SetOpenState` or `SetDefaultOpen`.
-    pub(crate) open_state: Option<u8>,
-
-    /// Default-open action flag override set by `SetDefaultOpen`.
-    pub(crate) default_open: Option<bool>,
-
-    /// Destruction state override set by `SetDestroyed` or `ClearDestruction`.
-    pub(crate) destroyed: Option<bool>,
+    /// Ownership, barter and door-use overrides.
+    pub(crate) extra: ReferenceExtraOverrides,
 
     /// Lock state override set by `Lock` or `UnLock`.
     pub(crate) lock: Option<LockState>,
+}
 
-    /// Health or condition percentage applied by a spawn command.
-    pub(crate) health: Option<f32>,
+impl Deref for ReferenceState {
+    type Target = ReferenceShapeOverrides;
+
+    fn deref(&self) -> &Self::Target {
+        &self.shape
+    }
+}
+
+impl DerefMut for ReferenceState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.shape
+    }
 }
 
 /// Key identifying one remote script local variable by kind and compiler ID.
@@ -175,6 +204,19 @@ pub(crate) struct QueuedMove {
     pub(crate) offset: Offset,
 }
 
+/// Boolean target-selection mode attached to a weather action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WeatherOverrideFlag {
+    /// Whether the requested weather overrides competing selection.
+    pub enabled: bool,
+}
+
+impl From<bool> for WeatherOverrideFlag {
+    fn from(enabled: bool) -> Self {
+        Self { enabled }
+    }
+}
+
 /// One weather side effect requested by a script command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WeatherAction {
@@ -184,7 +226,7 @@ pub enum WeatherAction {
         weather: FormId,
 
         /// Whether the selection overrides climate and region picks.
-        override_others: bool,
+        override_others: WeatherOverrideFlag,
     },
 
     /// Force one weather immediately.
@@ -193,7 +235,7 @@ pub enum WeatherAction {
         weather: FormId,
 
         /// Whether the forced weather stays pinned until released.
-        override_mode: bool,
+        override_mode: WeatherOverrideFlag,
     },
 
     /// Release a pinned weather override.

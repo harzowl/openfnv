@@ -44,12 +44,15 @@ pub(super) const ACTOR_REF: FormId = FormId::from_raw(0x0100_07f1);
 
 fn item(kind: ItemKind, name: &str, value: i32, weight: f32) -> Item {
     Item {
+        kind,
         editor_id: Some(name.replace(' ', "")),
         name: Some(name.to_string()),
-        kind,
-        value,
-        weight,
-        health: 100,
+        stats: openfnv_data::ItemStats {
+            health: 100,
+            value,
+            weight,
+            ..openfnv_data::ItemStats::default()
+        },
         ..Item::default()
     }
 }
@@ -96,8 +99,7 @@ fn add_reference(world: &mut World, form: FormId, base: FormId) {
                 editor_id: Some("TestReference".to_string()),
                 base,
                 transform: Transform::new(openfnv_data::Position::ZERO, Rotation::ZERO),
-                scale: 1.0,
-                initially_disabled: false,
+
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()
@@ -140,9 +142,8 @@ fn add_list(world: &mut World, form: FormId, forms: Vec<FormId>) {
 fn container_entry(item: FormId, count: i32, condition: f32) -> ContainerEntry {
     ContainerEntry {
         item,
-        count,
+        values: openfnv_data::ContainerEntryValues { count, extra: 0 },
         owner: None,
-        extra: 0,
         condition: Some(condition),
     }
 }
@@ -210,11 +211,13 @@ fn seed_references(world: &mut World) {
 
 fn leveled_entry(level: i16, item: FormId, count: i16) -> LeveledItemEntry {
     LeveledItemEntry {
-        level,
         item,
-        count,
+        values: openfnv_data::LeveledItemEntryValues {
+            level,
+            count,
+            extra: 0,
+        },
         owner: None,
-        extra: 0,
         condition: None,
     }
 }
@@ -276,7 +279,7 @@ fn seed_leveled_lists(world: &mut World) {
     );
 }
 
-fn seed_leveled_actor(world: &mut World) {
+fn seed_leveled_global(world: &mut World) {
     add_form(world, LEVELED_GLOBAL, RecordKind::Global);
 
     let global = world.form(LEVELED_GLOBAL).expect("global form");
@@ -284,21 +287,26 @@ fn seed_leveled_actor(world: &mut World) {
         .set_global(
             global,
             Global {
-                editor_id: Some("ChanceNone".to_string()),
-                value: 100.0,
+                data: openfnv_data::GlobalData {
+                    editor_id: Some("ChanceNone".to_string()),
+                    value: 100.0,
+                },
                 ..Global::default()
             },
         )
         .expect("global");
+}
+
+fn seed_leveled_actor(world: &mut World) {
+    seed_leveled_global(world);
 
     add_form(world, LEVELED_CRATE_BASE, RecordKind::Item);
 
     let mut container = item(ItemKind::Container, "Leveled Crate", 0, 10.0);
     container.contained_items = vec![ContainerEntry {
         item: LEVELED_SINGLE,
-        count: 1,
+        values: openfnv_data::ContainerEntryValues { count: 1, extra: 0 },
         owner: None,
-        extra: 0,
         condition: Some(0.25),
     }];
     add_item(world, LEVELED_CRATE_BASE, container);
@@ -312,13 +320,19 @@ fn seed_leveled_actor(world: &mut World) {
         .set_actor_base(
             actor,
             ActorBase {
-                editor_id: Some("TestActor".to_string()),
-                name: Some("Test Actor".to_string()),
-                barter_gold: 250,
-                level: 5,
-                calc_level_min: 1,
-                calc_level_max: 10,
-                pc_level_mult: false,
+                identity: openfnv_data::ActorIdentity {
+                    name: Some("Test Actor".to_owned()),
+                    editor_id: Some("TestActor".to_owned()),
+                    ..openfnv_data::ActorIdentity::default()
+                },
+                configuration: openfnv_data::ActorConfiguration {
+                    barter_gold: 250,
+                    level: 5,
+                    calc_level_min: 1,
+                    calc_level_max: 10,
+                    pc_level_mult: false,
+                    ..openfnv_data::ActorConfiguration::default()
+                },
                 ..ActorBase::default()
             },
         )
@@ -392,13 +406,7 @@ pub(super) struct Fixture {
 impl Fixture {
     pub(super) fn call(&mut self, index: u16, owner: Option<FormId>, parts: &[Vec<u8>]) -> f64 {
         let data = arguments(parts);
-        let mut host = HostAdapter {
-            world: &mut self.world,
-            view: &self.view,
-            shared: &mut self.shared,
-            seconds_passed: 0.5,
-            processor_count: 1,
-        };
+        let mut host = HostAdapter::timed(&mut self.world, &self.view, &mut self.shared, 0.5, 1);
 
         command::call_function(
             FIRST_FUNCTION + index,
@@ -420,6 +428,7 @@ impl Fixture {
         );
 
         self.shared
+            .inventory_state
             .inventories
             .get(&owner)
             .map(|inventory| inventory.stacks().to_vec())

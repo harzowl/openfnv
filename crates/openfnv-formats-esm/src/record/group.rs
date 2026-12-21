@@ -139,6 +139,19 @@ impl GroupLabel {
     }
 }
 
+/// Position, size and nesting depth of one group header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroupLocation {
+    /// Byte offset of the group header.
+    pub offset: usize,
+
+    /// Size of the group including its header.
+    pub size: u32,
+
+    /// Nesting depth, with top-level groups at zero.
+    pub depth: usize,
+}
+
 /// A group in the plugin index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Group {
@@ -148,14 +161,8 @@ pub struct Group {
     /// The label bytes decoded according to `kind`.
     pub label: GroupLabel,
 
-    /// Byte offset of the group header.
-    pub offset: usize,
-
-    /// Size of the group including its header.
-    pub size: u32,
-
-    /// Nesting depth, with top-level groups at zero.
-    pub depth: usize,
+    /// Header offset, size and nesting depth.
+    pub location: GroupLocation,
 
     /// Index of the parent group, or `None` for a top-level group.
     pub parent: Option<usize>,

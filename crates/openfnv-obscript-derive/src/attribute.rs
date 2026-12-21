@@ -42,13 +42,13 @@ impl Command {
             return self.resolve_parser_status(state);
         }
 
-        if self.unimplemented {
+        if self.flags.unimplemented {
             return self.resolve_non_runnable_status(state);
         }
 
         if state.blocked || state.unused {
             return Err(syn::Error::new(
-                self.name.span(),
+                self.identity.name.span(),
                 "blocked and unused commands must be unimplemented",
             ));
         }
@@ -58,16 +58,16 @@ impl Command {
 
     /// Validates one parser keyword declaration.
     fn resolve_parser_status(&self, state: &AttributeState) -> syn::Result<CommandStatus> {
-        if !self.unimplemented {
+        if !self.flags.unimplemented {
             return Err(syn::Error::new(
-                self.name.span(),
+                self.identity.name.span(),
                 "parser keyword must be unimplemented",
             ));
         }
 
         if state.blocked || state.unused {
             return Err(syn::Error::new(
-                self.name.span(),
+                self.identity.name.span(),
                 "parser keyword cannot be blocked or unused",
             ));
         }
@@ -81,15 +81,39 @@ impl Command {
             (true, false) => Ok(CommandStatus::Blocked),
             (false, true) => Ok(CommandStatus::Unused),
             (true, true) => Err(syn::Error::new(
-                self.name.span(),
+                self.identity.name.span(),
                 "command cannot be both blocked and unused",
             )),
             (false, false) => Err(syn::Error::new(
-                self.name.span(),
+                self.identity.name.span(),
                 "unimplemented command needs blocked = ... or unused",
             )),
         }
     }
+}
+
+/// Parses one string-valued header or text metadata attribute.
+fn parse_text_attr(
+    meta: &ParseNestedMeta<'_>,
+    command: &mut Command,
+    state: &mut AttributeState,
+) -> syn::Result<bool> {
+    if meta.path.is_ident("name") {
+        command.identity.command_name = meta.value()?.parse::<LitStr>()?.value();
+        state.name = true;
+    } else if meta.path.is_ident("alias") {
+        command.text.alias = meta.value()?.parse::<LitStr>()?.value();
+    } else if meta.path.is_ident("description") {
+        command.text.description = meta.value()?.parse::<LitStr>()?.value();
+    } else if meta.path.is_ident("docs") {
+        command.text.documentation = meta.value()?.parse::<LitStr>()?.value();
+    } else if meta.path.is_ident("audit") {
+        command.text.audit = meta.value()?.parse::<LitStr>()?.value();
+    } else {
+        return Ok(false);
+    }
+
+    Ok(true)
 }
 
 /// Parses one command attribute entry.
@@ -101,27 +125,18 @@ pub(crate) fn parse_command_attr(
     if meta.path.is_ident("index") {
         parse_index(meta, command, state)?;
     } else if meta.path.is_ident("opcode") {
-        command.opcode = parse_u16(meta)?;
+        command.identity.opcode = parse_u16(meta)?;
         state.opcode = true;
     } else if meta.path.is_ident("console") {
         set_scope(meta, command, state, CommandScope::Console)?;
     } else if meta.path.is_ident("parser") {
         set_scope(meta, command, state, CommandScope::Parser)?;
-    } else if meta.path.is_ident("name") {
-        command.command_name = meta.value()?.parse::<LitStr>()?.value();
-        state.name = true;
-    } else if meta.path.is_ident("alias") {
-        command.alias = meta.value()?.parse::<LitStr>()?.value();
-    } else if meta.path.is_ident("description") {
-        command.description = meta.value()?.parse::<LitStr>()?.value();
-    } else if meta.path.is_ident("docs") {
-        command.documentation = meta.value()?.parse::<LitStr>()?.value();
-    } else if meta.path.is_ident("audit") {
-        command.audit = meta.value()?.parse::<LitStr>()?.value();
+    } else if parse_text_attr(meta, command, state)? {
+        return Ok(());
     } else if meta.path.is_ident("owner") {
-        command.owner = true;
+        command.flags.owner = true;
     } else if meta.path.is_ident("unimplemented") {
-        command.unimplemented = true;
+        command.flags.unimplemented = true;
     } else if meta.path.is_ident("blocked") {
         let ident = meta.value()?.parse::<Ident>()?;
 
@@ -157,7 +172,7 @@ fn parse_index(
         return Err(meta.error("console and parser commands use opcode instead of index"));
     }
 
-    command.index = parse_u16(meta)?;
+    command.identity.index = parse_u16(meta)?;
     state.index = true;
 
     Ok(())

@@ -1,7 +1,9 @@
 //! Saved quest, script and opening state records.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
-use openfnv_data::Transform;
+use openfnv_data::{DisabledControls, Transform};
 use serde::{Deserialize, Serialize};
 
 use super::ChangedGlobal;
@@ -41,6 +43,22 @@ pub struct SavedObjective {
     pub completed: bool,
 }
 
+/// Saved active, completion and stage state of one quest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct SavedQuestProgress {
+    /// Whether the quest is currently active.
+    #[serde(default)]
+    pub running: bool,
+
+    /// Whether the quest has finished.
+    #[serde(default)]
+    pub completed: bool,
+
+    /// Highest stage index set on the quest.
+    #[serde(default)]
+    pub stage: i32,
+}
+
 /// Saved quest runtime state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedQuestState {
@@ -48,14 +66,9 @@ pub struct SavedQuestState {
     #[serde(with = "crate::serde_fields::form_id")]
     pub quest: FormId,
 
-    /// Whether the quest is currently active.
-    pub running: bool,
-
-    /// Whether the quest has finished.
-    pub completed: bool,
-
-    /// Highest stage index set on the quest.
-    pub stage: i32,
+    /// Active, completion and stage state.
+    #[serde(flatten)]
+    pub progress: SavedQuestProgress,
 
     /// Completed stage indices.
     #[serde(default)]
@@ -64,6 +77,20 @@ pub struct SavedQuestState {
     /// Objective flags.
     #[serde(default)]
     pub objectives: Vec<SavedObjective>,
+}
+
+impl Deref for SavedQuestState {
+    type Target = SavedQuestProgress;
+
+    fn deref(&self) -> &Self::Target {
+        &self.progress
+    }
+}
+
+impl DerefMut for SavedQuestState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.progress
+    }
 }
 
 /// Saved lock override fields.
@@ -79,13 +106,9 @@ pub struct SavedLockState {
     pub broken_stage: u32,
 }
 
-/// Saved script override for one placed reference.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SavedReferenceOverride {
-    /// Placed reference form owning these overrides.
-    #[serde(with = "crate::serde_fields::form_id")]
-    pub form: FormId,
-
+/// Saved placement, enable, scale and destruction overrides for one reference.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct SavedReferencePlacement {
     /// Explicit enabled state.
     #[serde(default)]
     pub enabled: Option<bool>,
@@ -101,7 +124,11 @@ pub struct SavedReferenceOverride {
     /// Destruction state override.
     #[serde(default)]
     pub destroyed: Option<bool>,
+}
 
+/// Saved open-state overrides for one reference door.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SavedReferenceDoor {
     /// Open/close state override.
     #[serde(default)]
     pub open_state: Option<u8>,
@@ -109,7 +136,11 @@ pub struct SavedReferenceOverride {
     /// Default-open override.
     #[serde(default)]
     pub default_open: Option<bool>,
+}
 
+/// Saved lock and health overrides for one reference.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct SavedReferenceCondition {
     /// Lock override.
     #[serde(default)]
     pub lock: Option<SavedLockState>,
@@ -119,18 +150,33 @@ pub struct SavedReferenceOverride {
     pub health: Option<f32>,
 }
 
+/// Saved script override for one placed reference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedReferenceOverride {
+    /// Placed reference form owning these overrides.
+    #[serde(with = "crate::serde_fields::form_id")]
+    pub form: FormId,
+
+    /// Placement, enable, scale and destruction overrides.
+    #[serde(flatten)]
+    pub placement: SavedReferencePlacement,
+
+    /// Door open-state overrides.
+    #[serde(flatten)]
+    pub door: SavedReferenceDoor,
+
+    /// Lock and health overrides.
+    #[serde(flatten)]
+    pub condition: SavedReferenceCondition,
+}
+
 impl Default for SavedReferenceOverride {
     fn default() -> Self {
         Self {
             form: FormId::from_raw(0),
-            enabled: None,
-            transform: None,
-            scale: None,
-            destroyed: None,
-            open_state: None,
-            default_open: None,
-            lock: None,
-            health: None,
+            placement: SavedReferencePlacement::default(),
+            door: SavedReferenceDoor::default(),
+            condition: SavedReferenceCondition::default(),
         }
     }
 }
@@ -148,40 +194,41 @@ pub struct SavedFurniture {
 }
 
 /// Saved disabled player control categories.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SavedControls {
-    /// Movement disabled.
-    #[serde(default)]
-    pub movement: bool,
-
-    /// Pip-Boy disabled.
-    #[serde(default)]
-    pub pipboy: bool,
-
-    /// Fighting disabled.
-    #[serde(default)]
-    pub fighting: bool,
-
-    /// Point-of-view disabled.
-    #[serde(default)]
-    pub pov: bool,
-
-    /// Looking disabled.
-    #[serde(default)]
-    pub looking: bool,
-
-    /// Rollover disabled.
-    #[serde(default)]
-    pub rollover: bool,
-
-    /// Sneaking disabled.
-    #[serde(default)]
-    pub sneaking: bool,
+    /// Shared disabled-control flags.
+    pub controls: DisabledControls,
 }
 
-/// Dynamic script runtime state stored in a save.
+impl Deref for SavedControls {
+    type Target = DisabledControls;
+
+    fn deref(&self) -> &Self::Target {
+        &self.controls
+    }
+}
+
+impl DerefMut for SavedControls {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.controls
+    }
+}
+
+impl From<DisabledControls> for SavedControls {
+    fn from(controls: DisabledControls) -> Self {
+        Self { controls }
+    }
+}
+
+impl From<SavedControls> for DisabledControls {
+    fn from(saved: SavedControls) -> Self {
+        saved.controls
+    }
+}
+
+/// Saved script override, quest, local and furniture collections.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SaveScriptState {
+pub struct SaveScriptRecords {
     /// Script global overrides.
     #[serde(default)]
     pub globals: Vec<ChangedGlobal>,
@@ -205,14 +252,38 @@ pub struct SaveScriptState {
     /// Actor furniture assignments.
     #[serde(default)]
     pub furniture: Vec<SavedFurniture>,
+}
+
+/// Saved script flags controlling objective display, dialogue and audio timing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SaveScriptFlags {
+    /// Automatic objective display flag.
+    #[serde(default)]
+    pub auto_display_objectives: bool,
+
+    /// Whether an actor is in dialogue.
+    #[serde(default)]
+    pub talking: bool,
+
+    /// Whether audio ignores the time multiplier.
+    #[serde(default)]
+    pub audio_ignore_time_multiplier: bool,
+}
+
+/// Dynamic script runtime state stored in a save.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SaveScriptState {
+    /// Script global, quest, local and reference collections.
+    #[serde(flatten)]
+    pub records: SaveScriptRecords,
 
     /// Disabled player controls.
     #[serde(default)]
     pub controls: SavedControls,
 
-    /// Automatic objective display flag.
-    #[serde(default)]
-    pub auto_display_objectives: bool,
+    /// Objective, dialogue and audio timing flags.
+    #[serde(flatten)]
+    pub flags: SaveScriptFlags,
 
     /// Active image-space modifiers.
     #[serde(default, with = "crate::serde_fields::form_id_list")]
@@ -222,36 +293,35 @@ pub struct SaveScriptState {
     #[serde(default)]
     pub player_scale: Option<f32>,
 
-    /// Whether an actor is in dialogue.
-    #[serde(default)]
-    pub talking: bool,
-
     /// Global script time multiplier.
     #[serde(default)]
     pub time_multiplier: Option<f32>,
+}
 
-    /// Whether audio ignores the time multiplier.
-    #[serde(default)]
-    pub audio_ignore_time_multiplier: bool,
+impl Deref for SaveScriptState {
+    type Target = SaveScriptRecords;
+
+    fn deref(&self) -> &Self::Target {
+        &self.records
+    }
+}
+
+impl DerefMut for SaveScriptState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.records
+    }
 }
 
 impl SaveScriptState {
     /// Returns whether every script field is at its default value.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.globals.is_empty()
-            && self.quests.is_empty()
-            && self.quest_locals.is_empty()
-            && self.reference_locals.is_empty()
-            && self.references.is_empty()
-            && self.furniture.is_empty()
+        self.records == SaveScriptRecords::default()
             && self.controls == SavedControls::default()
-            && !self.auto_display_objectives
+            && self.flags == SaveScriptFlags::default()
             && self.image_spaces.is_empty()
             && self.player_scale.is_none()
-            && !self.talking
             && self.time_multiplier.is_none()
-            && !self.audio_ignore_time_multiplier
     }
 }
 

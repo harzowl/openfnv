@@ -13,9 +13,12 @@ fn settings(antialiasing: Antialiasing, vsync: bool) -> RenderSettings {
 fn maps_antialiasing_choices_to_bevy_msaa() {
     assert_eq!(RenderSettings::default().msaa(), Msaa::Off);
     assert_eq!(settings(Antialiasing::Off, true).msaa(), Msaa::Off);
-    assert_eq!(settings(Antialiasing::Msaa2, true).msaa(), Msaa::Sample2);
-    assert_eq!(settings(Antialiasing::Msaa4, true).msaa(), Msaa::Sample4);
-    assert_eq!(settings(Antialiasing::Msaa8, true).msaa(), Msaa::Sample8);
+    assert_eq!(settings(Antialiasing::MsaaTwo, true).msaa(), Msaa::Sample2);
+    assert_eq!(settings(Antialiasing::MsaaFour, true).msaa(), Msaa::Sample4);
+    assert_eq!(
+        settings(Antialiasing::MsaaEight, true).msaa(),
+        Msaa::Sample8
+    );
 }
 
 #[test]
@@ -26,7 +29,7 @@ fn vsync_maps_to_present_modes() {
         PresentMode::AutoVsync
     );
     assert_eq!(
-        settings(Antialiasing::Msaa4, false).present_mode(),
+        settings(Antialiasing::MsaaFour, false).present_mode(),
         PresentMode::AutoNoVsync
     );
 }
@@ -35,9 +38,9 @@ fn vsync_maps_to_present_modes() {
 fn transparency_coverage_follows_msaa() {
     assert!(!RenderSettings::default().transparency_coverage());
     assert!(!settings(Antialiasing::Off, true).transparency_coverage());
-    assert!(settings(Antialiasing::Msaa2, true).transparency_coverage());
-    assert!(settings(Antialiasing::Msaa4, true).transparency_coverage());
-    assert!(settings(Antialiasing::Msaa8, true).transparency_coverage());
+    assert!(settings(Antialiasing::MsaaTwo, true).transparency_coverage());
+    assert!(settings(Antialiasing::MsaaFour, true).transparency_coverage());
+    assert!(settings(Antialiasing::MsaaEight, true).transparency_coverage());
 }
 
 #[test]
@@ -74,5 +77,8 @@ fn in_ui_values_round_trip_through_the_loaded_settings() {
             value: "msaa8".to_string(),
         }
     ));
-    assert_eq!(render.settings().graphics.antialiasing, Antialiasing::Msaa8);
+    assert_eq!(
+        render.settings().graphics.antialiasing,
+        Antialiasing::MsaaEight
+    );
 }

@@ -232,8 +232,10 @@ impl SceneMesh {
         material.alpha_mode = self.material.alpha_mode();
 
         let policy = WorldAlphaPolicy {
-            blend: !matches!(self.material.state.blend, BlendMode::Opaque),
-            alpha_test: self.material.state.alpha_test.map(|test| test.function),
+            behavior: crate::material::world::WorldAlphaBehavior {
+                blend: !matches!(self.material.state.blend, BlendMode::Opaque),
+                alpha_test: self.material.state.alpha_test.map(|test| test.function),
+            },
             coverage: self.material.coverage_mode(),
         };
 
@@ -249,7 +251,7 @@ impl RenderMaterial {
     /// flags; a tested, blended material keeps both the cutoff and the blend.
     pub(crate) fn alpha_mode(&self) -> AlphaMode {
         if let Some(test) = self.state.alpha_test {
-            return AlphaMode::Mask(f32::from(test.threshold) / 255.0);
+            return AlphaMode::Mask(test.threshold.normalized());
         }
 
         if matches!(self.state.blend, BlendMode::Opaque) {
@@ -270,7 +272,7 @@ impl RenderMaterial {
             return CoverageMode::Off;
         };
 
-        if self.no_transparency_multisampling {
+        if self.multisampling.is_disabled() {
             return CoverageMode::Off;
         }
 

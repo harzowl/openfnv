@@ -45,8 +45,9 @@ pub struct MipLevel {
     pub size: usize,
 }
 
-/// Parsed DDS header and payload, with every mip offset precomputed.
-pub struct Dds {
+/// Base dimensions and mip count decoded from a DDS header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TextureDimensions {
     /// Base mip width from the header.
     width: u32,
 
@@ -58,15 +59,31 @@ pub struct Dds {
 
     /// Mip-level count after treating a zero header value as one.
     mipmap_count: u32,
+}
 
-    /// Pixel encoding recognised from the header.
-    format: PixelFormat,
+/// Shared DDS file bytes including the fixed header.
+struct DdsData {
+    /// Raw file bytes, header first.
+    bytes: Arc<[u8]>,
+}
+
+impl DdsData {
+    /// Returns the payload bytes after the fixed header.
+    fn payload(&self) -> &[u8] {
+        &self.bytes[HEADER_SIZE..]
+    }
+}
+
+/// Parsed DDS header and payload, with every mip offset precomputed.
+pub struct Dds {
+    /// Decoded header fields.
+    header: Header,
 
     /// Each level's offset and stored size inside `data`.
     levels: Vec<MipLevel>,
 
     /// Shared DDS file bytes, including the fixed header.
-    data: Arc<[u8]>,
+    data: DdsData,
 }
 
 impl Dds {
@@ -104,13 +121,9 @@ impl Dds {
         }
 
         Ok(Self {
-            width: header.width,
-            height: header.height,
-            depth: header.depth,
-            mipmap_count: header.mipmap_count,
-            format: header.format,
+            header,
             levels: layout.levels,
-            data: bytes,
+            data: DdsData { bytes },
         })
     }
 
@@ -118,32 +131,32 @@ impl Dds {
     /// sizing levels.
     #[must_use]
     pub const fn width(&self) -> u32 {
-        self.width
+        self.header.dimensions.width
     }
 
     /// Height of mip level 0, rounded up to whole 4x4 blocks for block formats.
     #[must_use]
     pub const fn height(&self) -> u32 {
-        self.height
+        self.header.dimensions.height
     }
 
     /// Depth of mip level 0; a zero in the header is normalised to one.
     #[must_use]
     pub const fn depth(&self) -> u32 {
-        self.depth
+        self.header.dimensions.depth
     }
 
     /// Number of mip levels after treating a zero header count as one.
     #[must_use]
     pub const fn mipmap_count(&self) -> u32 {
-        self.mipmap_count
+        self.header.dimensions.mipmap_count
     }
 
     /// Pixel encoding derived from the four-character code, or from the bit
     /// count for uncompressed data.
     #[must_use]
     pub const fn format(&self) -> PixelFormat {
-        self.format
+        self.header.format
     }
 
     /// Mip levels in file order, base level first.
@@ -155,7 +168,7 @@ impl Dds {
     /// Bytes after the header; trailing bytes past the declared mips are kept.
     #[must_use]
     pub fn data(&self) -> &[u8] {
-        &self.data[HEADER_SIZE..]
+        self.data.payload()
     }
 }
 
@@ -164,17 +177,8 @@ impl Dds {
 /// Width, height, depth, mip count and pixel format are validated before mip
 /// byte ranges are computed.
 struct Header {
-    /// Width from header offset `0x10`; zero is rejected.
-    width: u32,
-
-    /// Height from header offset `0x0c`; zero is rejected.
-    height: u32,
-
-    /// Depth from header offset `0x18`; zero means a 2D texture.
-    depth: u32,
-
-    /// Mip count from header offset `0x1c`; zero is treated as one level.
-    mipmap_count: u32,
+    /// Base dimensions and mip count from the header.
+    dimensions: TextureDimensions,
 
     /// Encoding decoded from the pixel-format four-character code at `0x54`.
     format: PixelFormat,
@@ -222,6 +226,13 @@ impl Header {
             });
         }
 
+        let dimensions = TextureDimensions {
+            width,
+            height,
+            depth,
+            mipmap_count,
+        };
+
         let four_cc = u32_at(bytes, 84);
         let four_cc_bytes = four_cc.to_le_bytes();
         let format = match &four_cc_bytes {
@@ -244,13 +255,7 @@ impl Header {
             _ => return Err(DdsError::UnsupportedFormat { four_cc }),
         };
 
-        Ok(Self {
-            width,
-            height,
-            depth,
-            mipmap_count,
-            format,
-        })
+        Ok(Self { dimensions, format })
     }
 }
 
@@ -269,13 +274,14 @@ struct MipLayout {
 /// checked in `usize`, so an absurd width, height or depth fails as truncated
 /// instead of overflowing into a small allocation or total.
 fn mip_levels(header: &Header) -> Result<MipLayout> {
-    let mut levels = Vec::with_capacity(header.mipmap_count as usize);
-    let mut width = header.width;
-    let mut height = header.height;
-    let mut depth = header.depth;
+    let dimensions = header.dimensions;
+    let mut levels = Vec::with_capacity(dimensions.mipmap_count as usize);
+    let mut width = dimensions.width;
+    let mut height = dimensions.height;
+    let mut depth = dimensions.depth;
     let mut offset = 0usize;
 
-    for _ in 0..header.mipmap_count {
+    for _ in 0..dimensions.mipmap_count {
         let size = header
             .format
             .level_size(width, height, depth)

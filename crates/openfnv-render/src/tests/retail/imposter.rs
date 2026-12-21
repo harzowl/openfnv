@@ -136,14 +136,15 @@ fn freeside_window_prepares_inactive_imposter_without_fade() {
         .build(&assets, &models, &|| false)
         .expect("Strip imposter chunk");
 
-    assert!(!chunk.meshes.is_empty());
+    assert!(!chunk.contents.meshes.is_empty());
     assert!(
         chunk
+            .contents
             .imposters
             .iter()
             .all(|imposter| *imposter == Some(strip))
     );
-    assert!(chunk.fades.iter().all(Option::is_none));
+    assert!(chunk.contents.fades.iter().all(Option::is_none));
 }
 
 #[test]

@@ -21,12 +21,12 @@ impl ArmorAddon {
 
         for crate::RecordField {
             signature: subrecord,
-            data: payload,
+            data,
         } in fields
         {
             match subrecord {
-                EDID => addon.editor_id = Some(text(subrecord, payload)?),
-                FULL => addon.name = Some(text(subrecord, payload)?),
+                EDID => addon.editor_id = Some(text(subrecord, data)?),
+                FULL => addon.name = Some(text(subrecord, data)?),
                 _ => {}
             }
         }

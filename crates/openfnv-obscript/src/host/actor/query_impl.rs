@@ -18,7 +18,9 @@ impl ActorQueryHost for HostAdapter<'_> {
     }
 
     fn is_creature(&self, form: FormId) -> Result<bool, ScriptError> {
-        base_matches(self.world, form, |base| base.creature_type.is_some())
+        base_matches(self.world, form, |base| {
+            base.creature.creature_type.is_some()
+        })
     }
 
     fn is_creature_type(&self, form: FormId, kind: i32) -> Result<bool, ScriptError> {
@@ -27,7 +29,8 @@ impl ActorQueryHost for HostAdapter<'_> {
         }
 
         base_matches(self.world, form, |base| {
-            base.creature_type
+            base.creature
+                .creature_type
                 .is_some_and(|value| i32::from(value) == kind)
         })
     }
@@ -41,11 +44,11 @@ impl ActorQueryHost for HostAdapter<'_> {
     }
 
     fn is_race(&self, form: FormId, race: FormId) -> Result<bool, ScriptError> {
-        base_matches(self.world, form, |base| base.race == Some(race))
+        base_matches(self.world, form, |base| base.relations.race == Some(race))
     }
 
     fn is_class(&self, form: FormId, class: FormId) -> Result<bool, ScriptError> {
-        base_matches(self.world, form, |base| base.class == Some(class))
+        base_matches(self.world, form, |base| base.relations.class == Some(class))
     }
 
     fn is_sex(&self, form: FormId, sex: i32) -> Result<bool, ScriptError> {
@@ -57,12 +60,14 @@ impl ActorQueryHost for HostAdapter<'_> {
     }
 
     fn is_voice_type(&self, form: FormId, voice: FormId) -> Result<bool, ScriptError> {
-        base_matches(self.world, form, |base| base.voice_type == Some(voice))
+        base_matches(self.world, form, |base| {
+            base.relations.voice_type == Some(voice)
+        })
     }
 
     fn same_race(&self, left: FormId, right: FormId) -> Result<bool, ScriptError> {
-        let left_race = actor_base(self.world, left).and_then(|base| base.race);
-        let right_race = actor_base(self.world, right).and_then(|base| base.race);
+        let left_race = actor_base(self.world, left).and_then(|base| base.relations.race);
+        let right_race = actor_base(self.world, right).and_then(|base| base.relations.race);
 
         Ok(both_actors(self.world, left, right) && left_race.is_some() && left_race == right_race)
     }
@@ -179,6 +184,7 @@ impl ActorQueryHost for HostAdapter<'_> {
 
         let start = self
             .shared
+            .actor_state
             .actors
             .get(&form)
             .and_then(|state| state.dead_at)
@@ -194,6 +200,7 @@ impl ActorQueryHost for HostAdapter<'_> {
 
         Ok(self
             .shared
+            .actor_state
             .actors
             .get(&form)
             .and_then(|state| state.cause_of_death)
@@ -207,6 +214,7 @@ impl ActorQueryHost for HostAdapter<'_> {
 
         Ok(self
             .shared
+            .actor_state
             .actors
             .get(&target)
             .and_then(|state| state.killer)
@@ -220,6 +228,7 @@ impl ActorQueryHost for HostAdapter<'_> {
 
         let Some(killer) = self
             .shared
+            .actor_state
             .actors
             .get(&target)
             .and_then(|state| state.killer)
@@ -242,7 +251,8 @@ impl HostAdapter<'_> {
         check: impl FnOnce(&Race) -> bool,
     ) -> Result<bool, ScriptError> {
         base_matches(self.world, form, |base| {
-            base.race
+            base.relations
+                .race
                 .and_then(|race| self.world.race_by_form(race))
                 .is_some_and(check)
         })

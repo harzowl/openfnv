@@ -24,7 +24,7 @@ pub(super) fn spawn_actor(
     let layer = RenderLayers::layer(PREVIEW_LAYER);
 
     for part in &actor.parts {
-        let path = &part.model;
+        let path = part.model.path.as_str();
         let Some(model) = cache.model(&source, path) else {
             tracing::warn!(model = path, "preview actor model missing");
 
@@ -36,18 +36,7 @@ pub(super) fn spawn_actor(
         let attachment = preview_attachment(part, &source, &cache);
 
         for source_mesh in &scene.meshes {
-            let texture_path = resolve_actor_texture_path(
-                source_mesh,
-                actor.eye_texture.as_deref(),
-                part.kind == ActorPartKind::Face,
-            );
-            let texture = texture_path
-                .and_then(|path| load_texture_handle(&source, path, &mut stores.images));
-
-            if let Some(handle) = &texture {
-                state.images.push(handle.clone());
-            }
-
+            let texture = load_preview_texture(&source, source_mesh, actor, part, state, stores);
             let has_texture = texture.is_some();
             let texture_slots = [texture];
             let world = attachment
@@ -69,13 +58,36 @@ pub(super) fn spawn_actor(
     }
 }
 
+/// Loads one preview mesh texture and records the owned image handle.
+fn load_preview_texture(
+    source: &openfnv_assets::AssetSource,
+    source_mesh: &openfnv_formats_nif::Mesh,
+    actor: &PreviewActor,
+    part: &openfnv_models::RaceActorPart,
+    state: &mut AppearancePreviewState,
+    stores: &mut PreviewStores<'_>,
+) -> Option<Handle<Image>> {
+    let path = resolve_actor_texture_path(
+        source_mesh,
+        actor.eye_texture.as_deref(),
+        part.kind == ActorPartKind::Face,
+    );
+    let texture = path.and_then(|path| load_texture_handle(source, path, &mut stores.images));
+
+    if let Some(handle) = &texture {
+        state.images.push(handle.clone());
+    }
+
+    texture
+}
+
 /// Resolves the model-space bone matrix for a bone-attached preview part.
 fn preview_attachment(
     part: &openfnv_models::RaceActorPart,
     source: &openfnv_assets::AssetSource,
     cache: &openfnv_models::ModelCache,
 ) -> Option<openfnv_core::TransformMatrix> {
-    let attachment = part.bone_attachment.as_ref()?;
+    let attachment = part.model.bone_attachment.as_ref()?;
     let parent = cache.model(source, &attachment.model)?;
 
     parent.node_matrix(&attachment.bone).copied()

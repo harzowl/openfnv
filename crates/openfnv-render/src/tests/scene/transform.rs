@@ -7,13 +7,22 @@ use openfnv_formats_nif::{Material, Mesh, Scene};
 
 use crate::PlacedMesh;
 
+type PlacementScale = <CollectionPlacement as std::ops::Deref>::Target;
+
+fn reference_metadata(scale: f32) -> openfnv_data::ReferenceMetadata {
+    openfnv_data::ReferenceMetadata {
+        scale,
+        initially_disabled: false,
+        ..Default::default()
+    }
+}
+
 fn reference(transform: Transform, scale: f32) -> Reference {
     Reference {
         editor_id: None,
         base: FormId::from_raw(1),
         transform,
-        scale,
-        initially_disabled: false,
+        metadata: reference_metadata(scale),
         enable_parent: None,
         teleport: None,
         ..Default::default()
@@ -223,7 +232,7 @@ fn places_a_collection_part_under_a_reference() {
             },
             Rotation::ZERO,
         ),
-        scale: 1.0,
+        uniform_scale: PlacementScale { scale: 1.0 },
     };
     let reference = reference(
         Transform::new(
@@ -253,7 +262,7 @@ fn a_part_placement_scales_and_rotates() {
             },
             Rotation::yaw(Radians::new(std::f32::consts::FRAC_PI_2)),
         ),
-        scale: 2.0,
+        uniform_scale: PlacementScale { scale: 2.0 },
     };
 
     close(

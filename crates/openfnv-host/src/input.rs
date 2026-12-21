@@ -12,15 +12,17 @@ use openfnv_game::{Input, MouseMotion};
 #[must_use]
 pub fn map_input(keys: &ButtonInput<KeyCode>) -> Input {
     Input {
-        forward: axis(keys.pressed(KeyCode::KeyW), keys.pressed(KeyCode::KeyS)),
-        right: axis(keys.pressed(KeyCode::KeyD), keys.pressed(KeyCode::KeyA)),
-        jump: keys.just_pressed(KeyCode::Space),
-        activate: keys.just_pressed(KeyCode::KeyE),
-        vertical: axis(
-            keys.pressed(KeyCode::Space),
-            keys.pressed(KeyCode::ControlLeft),
-        ),
-        sprint: keys.pressed(KeyCode::ShiftLeft),
+        controls: openfnv_game::InputControls {
+            forward: axis(keys.pressed(KeyCode::KeyW), keys.pressed(KeyCode::KeyS)),
+            right: axis(keys.pressed(KeyCode::KeyD), keys.pressed(KeyCode::KeyA)),
+            jump: keys.just_pressed(KeyCode::Space),
+            activate: keys.just_pressed(KeyCode::KeyE),
+            vertical: axis(
+                keys.pressed(KeyCode::Space),
+                keys.pressed(KeyCode::ControlLeft),
+            ),
+            sprint: keys.pressed(KeyCode::ShiftLeft),
+        },
         ..Input::default()
     }
 }

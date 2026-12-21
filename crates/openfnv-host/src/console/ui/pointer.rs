@@ -2,13 +2,12 @@
 
 use bevy::input::mouse::{MouseButton, MouseScrollUnit};
 use bevy::prelude::*;
-use bevy::ui::{ComputedNode, RelativeCursorPosition};
 use bevy::window::Window;
 
-use crate::console::ui::params::{ConsoleInput, CursorNodeQuery};
+use crate::console::ui::params::ConsoleInput;
 use crate::console::ui::{
-    CONSOLE_GUTTER_COLUMNS, CONSOLE_LINE_HEIGHT, ConsoleInputRow, ConsoleOutputViewport,
-    ConsoleScrollbarTrack, ConsoleSuggestionList,
+    CONSOLE_LINE_HEIGHT, ConsoleInputRow, ConsoleOutputViewport, ConsoleScrollbarTrack,
+    ConsoleSuggestionList,
 };
 use crate::console::{ConsoleMetrics, ConsoleState};
 
@@ -25,12 +24,9 @@ enum DragTarget {
 /// Minimum pointer travel before a press becomes a text drag selection.
 const DRAG_THRESHOLD: f32 = 4.0;
 
-/// Last click used to count double and triple clicks on one console region.
+/// Timing, position and repeat count of one console click.
 #[derive(Debug, Clone, Copy)]
-struct ClickRecord {
-    /// Region that received the click.
-    target: DragTarget,
-
+struct ClickState {
     /// Time in seconds when the click occurred.
     time: f32,
 
@@ -41,35 +37,33 @@ struct ClickRecord {
     count: u8,
 }
 
-/// Transient pointer state for resizing and text selection drags.
-#[derive(Default)]
-pub(crate) struct ConsoleInteraction {
-    /// Whether the top border is currently being dragged.
-    resizing: bool,
+/// Last click used to count double and triple clicks on one console region.
+#[derive(Debug, Clone, Copy)]
+struct ClickRecord {
+    /// Region that received the click.
+    target: DragTarget,
 
-    /// Whether the scrollbar thumb is currently being dragged.
-    scrollbar_drag: bool,
-
-    /// Text region currently being dragged, if any.
-    drag: Option<DragTarget>,
-
-    /// Window pointer position where a text drag started.
-    drag_origin: Option<Vec2>,
-
-    /// Last click for double/triple-click detection.
-    last_click: Option<ClickRecord>,
+    /// Timing, position and repeat count of the click.
+    state: ClickState,
 }
 
-impl ConsoleInteraction {
-    /// Clears active drag, resize and click state after the console closes.
-    pub(crate) fn reset(&mut self) {
-        self.resizing = false;
-        self.scrollbar_drag = false;
-        self.drag = None;
-        self.drag_origin = None;
-        self.last_click = None;
+impl std::ops::Deref for ClickRecord {
+    type Target = ClickState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.state
     }
 }
+
+impl std::ops::DerefMut for ClickRecord {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.state
+    }
+}
+
+mod interaction;
+
+pub(crate) use interaction::ConsoleInteraction;
 
 impl ConsoleInput<'_, '_> {
     /// Applies mouse resizing, selection clicks/drags and wheel scrolling.
@@ -78,8 +72,18 @@ impl ConsoleInput<'_, '_> {
         console: &mut ConsoleState,
         interaction: &mut ConsoleInteraction,
     ) {
-        let cursor_window = self.windows.iter().next().and_then(Window::cursor_position);
-        let window_height = self.windows.iter().next().map_or(0.0, Window::height);
+        let cursor_window = self
+            .queries
+            .windows
+            .iter()
+            .next()
+            .and_then(Window::cursor_position);
+        let window_height = self
+            .queries
+            .windows
+            .iter()
+            .next()
+            .map_or(0.0, Window::height);
         let left = MouseButton::Left;
 
         if self.mouse.just_released(left) {
@@ -113,7 +117,12 @@ fn start_pointer_press(
     console: &mut ConsoleState,
     interaction: &mut ConsoleInteraction,
 ) {
-    if input.handles.iter().any(|cursor| cursor.cursor_over) {
+    if input
+        .queries
+        .handles
+        .iter()
+        .any(|cursor| cursor.cursor_over)
+    {
         interaction.resizing = true;
         interaction.drag = None;
         interaction.drag_origin = None;
@@ -121,32 +130,17 @@ fn start_pointer_press(
         return;
     }
 
-    if let Some(view) = hovered::<ConsoleSuggestionList>(&input.suggestion_lists)
-        && let Some(local) = local_point(view.cursor, view.node)
-        && let Some(row) = suggestion_row(local, &input.metrics)
-    {
-        interaction.drag = None;
-        interaction.drag_origin = None;
-        console.click_completion_row(row);
-
+    if start_suggestion_press(input, console, interaction) {
         return;
     }
 
-    if console.output_scrollbar().is_some()
-        && let Some(view) = hovered::<ConsoleScrollbarTrack>(&input.scrollbar_tracks)
-        && let Some(local) = local_point(view.cursor, view.node)
-    {
-        interaction.scrollbar_drag = true;
-        interaction.drag = None;
-        interaction.drag_origin = None;
-        scrollbar_pointer(local, view.node, console);
-
+    if start_scrollbar_press(input, console, interaction) {
         return;
     }
 
-    if let Some(view) = hovered::<ConsoleOutputViewport>(&input.output_views)
+    if let Some(view) = HoveredView::hovered::<ConsoleOutputViewport>(&input.queries.output_views)
         && let Some(local) = local_point(view.cursor, view.node)
-        && let Some(cell) = output_cell(console, local, &input.metrics)
+        && let Some(cell) = OutputCell::from_point(console, local, &input.metrics)
     {
         let count = click_count(interaction, DragTarget::Output, &input.time, cursor_window);
         interaction.drag = Some(DragTarget::Output);
@@ -156,11 +150,64 @@ fn start_pointer_press(
         return;
     }
 
-    if let Some(view) = hovered::<ConsoleInputRow>(&input.input_rows)
+    start_input_selection(input, cursor_window, console, interaction);
+}
+
+/// Activates a suggestion row when the pointer is over the completion popup.
+fn start_suggestion_press(
+    input: &ConsoleInput<'_, '_>,
+    console: &mut ConsoleState,
+    interaction: &mut ConsoleInteraction,
+) -> bool {
+    if let Some(view) =
+        HoveredView::hovered::<ConsoleSuggestionList>(&input.queries.suggestion_lists)
+        && let Some(local) = local_point(view.cursor, view.node)
+        && let Some(row) = suggestion_row(local, &input.metrics)
+    {
+        interaction.drag = None;
+        interaction.drag_origin = None;
+        console.click_completion_row(row);
+
+        return true;
+    }
+
+    false
+}
+
+/// Begins a scrollbar drag when the pointer is over the output scrollbar track.
+fn start_scrollbar_press(
+    input: &ConsoleInput<'_, '_>,
+    console: &mut ConsoleState,
+    interaction: &mut ConsoleInteraction,
+) -> bool {
+    if console.output_scrollbar().is_some()
+        && let Some(view) =
+            HoveredView::hovered::<ConsoleScrollbarTrack>(&input.queries.scrollbar_tracks)
+        && let Some(local) = local_point(view.cursor, view.node)
+    {
+        interaction.scrollbar_drag = true;
+        interaction.drag = None;
+        interaction.drag_origin = None;
+        scrollbar_pointer(local, view.node, console);
+
+        return true;
+    }
+
+    false
+}
+
+/// Starts one input-line selection click when the pointer is over the input row.
+fn start_input_selection(
+    input: &ConsoleInput<'_, '_>,
+    cursor_window: Option<Vec2>,
+    console: &mut ConsoleState,
+    interaction: &mut ConsoleInteraction,
+) {
+    if let Some(view) = HoveredView::hovered::<ConsoleInputRow>(&input.queries.input_rows)
         && let Some(local) = local_point(view.cursor, view.node)
     {
         let count = click_count(interaction, DragTarget::Input, &input.time, cursor_window);
-        let column = input_column(console, local, &input.metrics);
+        let column = console.input_column(local, &input.metrics);
         interaction.drag = Some(DragTarget::Input);
         interaction.drag_origin = cursor_window;
         select_input_click(console, count, column);
@@ -209,7 +256,7 @@ fn handle_wheel_scroll(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState)
 
     let rows = wheel_rows(input);
 
-    if hovered::<ConsoleSuggestionList>(&input.suggestion_lists).is_some() {
+    if HoveredView::hovered::<ConsoleSuggestionList>(&input.queries.suggestion_lists).is_some() {
         let direction = if input.scroll.delta.y > 0.0 { -1 } else { 1 };
 
         console.scroll_completion(direction * rows as isize);
@@ -217,7 +264,7 @@ fn handle_wheel_scroll(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState)
         return;
     }
 
-    if !input.roots.iter().any(|cursor| cursor.cursor_over) {
+    if !input.queries.roots.iter().any(|cursor| cursor.cursor_over) {
         return;
     }
 
@@ -241,7 +288,7 @@ fn wheel_rows(input: &ConsoleInput<'_, '_>) -> usize {
 
 /// Updates hovered suggestion row from the pointer position.
 fn update_popup_hover(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let row = hovered::<ConsoleSuggestionList>(&input.suggestion_lists)
+    let row = HoveredView::hovered::<ConsoleSuggestionList>(&input.queries.suggestion_lists)
         .and_then(|view| local_point(view.cursor, view.node))
         .and_then(|local| suggestion_row(local, &input.metrics));
 
@@ -262,7 +309,7 @@ fn suggestion_row(local: Vec2, metrics: &ConsoleMetrics) -> Option<usize> {
 
 /// Continues a scrollbar drag from the hovering track coordinates.
 fn drag_scrollbar(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some(view) = input.scrollbar_tracks.iter().next() else {
+    let Some(view) = input.queries.scrollbar_tracks.iter().next() else {
         return;
     };
     let Some(local) = local_point(view.cursor, view.node) else {
@@ -316,7 +363,7 @@ fn select_input_click(console: &mut ConsoleState, count: u8, column: usize) {
 
 /// Extends an output selection while the pointer moves.
 fn drag_output(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some(view) = input.output_views.iter().next() else {
+    let Some(view) = input.queries.output_views.iter().next() else {
         return;
     };
 
@@ -324,14 +371,14 @@ fn drag_output(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
         return;
     };
 
-    if let Some(cell) = output_cell(console, local, &input.metrics) {
+    if let Some(cell) = OutputCell::from_point(console, local, &input.metrics) {
         console.extend_output_selection(cell.line, cell.column);
     }
 }
 
 /// Extends an input selection while the pointer moves.
 fn drag_input(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some(view) = input.input_rows.iter().next() else {
+    let Some(view) = input.queries.input_rows.iter().next() else {
         return;
     };
 
@@ -339,7 +386,7 @@ fn drag_input(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
         return;
     };
 
-    let column = input_column(console, local, &input.metrics);
+    let column = console.input_column(local, &input.metrics);
     console.drag_input_column(column);
 }
 
@@ -354,117 +401,9 @@ fn resize_console(cursor_window: Option<Vec2>, window_height: f32, console: &mut
     }
 }
 
-/// Cursor coordinates and node geometry for the hovered console region.
-struct HoveredView<'a> {
-    /// Cursor coordinates normalized within the hovered node.
-    cursor: &'a RelativeCursorPosition,
+mod geometry;
 
-    /// Computed geometry of the hovered node.
-    node: &'a ComputedNode,
-}
-
-/// Returns the hovered node and cursor coordinates for one console region.
-fn hovered<'a, T: Component>(
-    views: &'a Query<CursorNodeQuery, With<T>>,
-) -> Option<HoveredView<'a>> {
-    let view = views.iter().next()?;
-
-    view.cursor.cursor_over.then_some(HoveredView {
-        cursor: view.cursor,
-        node: view.node,
-    })
-}
-
-/// Counts consecutive clicks on the same region and within the double-click window.
-fn click_count(
-    interaction: &mut ConsoleInteraction,
-    target: DragTarget,
-    time: &Time,
-    position: Option<Vec2>,
-) -> u8 {
-    let now = time.elapsed_secs();
-    let repeat = interaction.last_click.is_some_and(|last| {
-        last.target == target
-            && now - last.time <= 0.4
-            && last
-                .position
-                .zip(position)
-                .is_none_or(|(a, b)| a.distance(b) <= 8.0)
-    });
-    let count = if repeat {
-        interaction
-            .last_click
-            .map_or(1, |last| (last.count + 1).min(3))
-    } else {
-        1
-    };
-
-    interaction.last_click = Some(ClickRecord {
-        target,
-        time: now,
-        position,
-        count,
-    });
-
-    count
-}
-
-/// Returns whether pointer travel from drag start has exceeded `threshold`.
-fn drag_exceeded(origin: Option<Vec2>, cursor: Option<Vec2>, threshold: f32) -> bool {
-    origin
-        .zip(cursor)
-        .is_some_and(|(origin, cursor)| origin.distance(cursor) >= threshold)
-}
-
-/// Converts normalized cursor coordinates into logical pixels inside a node.
-fn local_point(cursor: &RelativeCursorPosition, node: &ComputedNode) -> Option<Vec2> {
-    let normalized = cursor.normalized?;
-    let size = node.size() * node.inverse_scale_factor();
-
-    Some((normalized + Vec2::splat(0.5)) * size)
-}
-
-/// Visible output line and character cell selected by one logical point.
-struct OutputCell {
-    /// Absolute visible output line index.
-    line: usize,
-
-    /// Zero-based character cell offset from the start of the output line.
-    column: usize,
-}
-
-/// Maps a logical point in the output viewport to a visible line and character cell.
-fn output_cell(
-    console: &ConsoleState,
-    local: Vec2,
-    metrics: &ConsoleMetrics,
-) -> Option<OutputCell> {
-    let visible = console.visible_output_lines().len();
-
-    if visible == 0 {
-        return None;
-    }
-
-    let row = ((local.y / metrics.line_height()).floor() as isize)
-        .clamp(0, visible.saturating_sub(1) as isize) as usize;
-    let line = console.output_visible_start() + row;
-    let gutter = metrics.cell_width() * CONSOLE_GUTTER_COLUMNS;
-    let column = (((local.x - gutter) / metrics.cell_width()).floor() as isize).max(0) as usize;
-
-    Some(OutputCell { line, column })
-}
-
-/// Maps a logical point in the input row to a character column, accounting for horizontal scroll.
-fn input_column(console: &ConsoleState, local: Vec2, metrics: &ConsoleMetrics) -> usize {
-    let gutter = metrics.cell_width() * CONSOLE_GUTTER_COLUMNS;
-    let boundary = ((local.x - gutter) / metrics.cell_width() + 0.5).floor() as isize;
-
-    if boundary <= 0 {
-        console.input_view_start()
-    } else {
-        console.input_view_start() + boundary as usize
-    }
-}
+use geometry::{HoveredView, OutputCell, click_count, drag_exceeded, local_point};
 
 #[cfg(test)]
 mod tests {

@@ -2,7 +2,7 @@
 
 use openfnv_core::FormId;
 
-use crate::form::{Form, FormHandle};
+use crate::form::{Form, FormHandle, FormLink};
 use crate::world::World;
 
 /// Key for an exterior cell grid bucket in a worldspace index.
@@ -33,10 +33,23 @@ impl GridKey {
 #[derive(Clone, Copy)]
 pub struct FormEntry<'a> {
     /// Handle identifying the form in the world arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Form header referenced by `handle`.
     pub form: &'a Form,
+}
+impl std::ops::Deref for FormEntry<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for FormEntry<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 impl World {
@@ -55,8 +68,8 @@ impl World {
     /// Iterates form headers in insertion order.
     pub fn forms(&self) -> impl Iterator<Item = FormEntry<'_>> {
         self.forms.iter().map(|entry| FormEntry {
-            handle: entry.handle,
-            form: entry.value,
+            link: FormLink::new(entry.handle),
+            form: entry.value.get(),
         })
     }
 }

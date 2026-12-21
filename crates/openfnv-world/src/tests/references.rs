@@ -15,8 +15,7 @@ fn reference(base: FormId, x: f32, y: f32) -> ReferenceData {
         editor_id: None,
         base,
         transform: Transform::new(Position::from_xy(x, y), Rotation::default()),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport: None,
         ..Default::default()
@@ -55,7 +54,7 @@ fn filters_initially_disabled_references() {
         reference(FormId::from_raw(0x801), 10.0, 10.0),
     );
     let mut disabled_value = reference(FormId::from_raw(0x801), 20.0, 20.0);
-    disabled_value.initially_disabled = true;
+    disabled_value.metadata.initially_disabled = true;
 
     let disabled = place(&mut world, 0xa01, stat, cell, disabled_value);
 
@@ -68,21 +67,21 @@ fn filters_initially_disabled_references() {
 fn follows_enable_parent_and_inverts() {
     let (mut world, _space, stat, cell) = exterior();
     let mut root_value = reference(FormId::from_raw(0x801), 10.0, 10.0);
-    root_value.initially_disabled = true;
+    root_value.metadata.initially_disabled = true;
 
     let root = place(&mut world, 0xa00, stat, cell, root_value);
     let mut follower_value = reference(FormId::from_raw(0x801), 20.0, 20.0);
     follower_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0xa00),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
 
     let follower = place(&mut world, 0xa01, stat, cell, follower_value);
     let mut opposite_value = reference(FormId::from_raw(0x801), 30.0, 30.0);
-    opposite_value.initially_disabled = true;
+    opposite_value.metadata.initially_disabled = true;
     opposite_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0xa00),
-        opposite: true,
+        state: openfnv_data::EnableParentState { opposite: true },
     });
 
     let opposite = place(&mut world, 0xa02, stat, cell, opposite_value);
@@ -98,15 +97,15 @@ fn falls_back_to_own_flag_when_parent_is_missing() {
     let mut missing_value = reference(FormId::from_raw(0x801), 10.0, 10.0);
     missing_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0xdead),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
 
     let missing = place(&mut world, 0xa00, stat, cell, missing_value);
     let mut non_reference_value = reference(FormId::from_raw(0x801), 20.0, 20.0);
-    non_reference_value.initially_disabled = true;
+    non_reference_value.metadata.initially_disabled = true;
     non_reference_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0x801),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
 
     let non_reference = place(&mut world, 0xa01, stat, cell, non_reference_value);
@@ -121,14 +120,14 @@ fn stops_on_enable_parent_cycles() {
     let mut first_value = reference(FormId::from_raw(0x801), 10.0, 10.0);
     first_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0xa01),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
 
     let first = place(&mut world, 0xa00, stat, cell, first_value);
     let mut second_value = reference(FormId::from_raw(0x801), 20.0, 20.0);
     second_value.enable_parent = Some(EnableParent {
         parent: FormId::from_raw(0xa00),
-        opposite: false,
+        state: openfnv_data::EnableParentState { opposite: false },
     });
 
     let second = place(&mut world, 0xa01, stat, cell, second_value);
@@ -167,7 +166,7 @@ fn filters_persistent_references_by_position_and_state() {
     );
 
     let mut disabled_value = reference(FormId::from_raw(0x801), 30.0, 30.0);
-    disabled_value.initially_disabled = true;
+    disabled_value.metadata.initially_disabled = true;
     place(&mut world, 0xb02, stat, persistent, disabled_value);
 
     assert_eq!(

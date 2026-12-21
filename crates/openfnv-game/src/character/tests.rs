@@ -192,7 +192,7 @@ fn extreme_special_uses_script_comparison_order() {
         sheet.most_extreme_special(),
         crate::ExtremeSpecial {
             attribute: ActorValue::Intelligence,
-            deviation: 2.5,
+            offset: crate::SpecialDeviation { deviation: 2.5 },
         }
     );
 
@@ -202,7 +202,7 @@ fn extreme_special_uses_script_comparison_order() {
         sheet.most_extreme_special(),
         crate::ExtremeSpecial {
             attribute: ActorValue::Agility,
-            deviation: -4.5,
+            offset: crate::SpecialDeviation { deviation: -4.5 },
         }
     );
 }

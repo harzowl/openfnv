@@ -3,6 +3,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use crate::plugin::name::PluginName;
+use crate::record::offset::ByteIndex;
 use crate::record::signature::Signature;
 
 /// A plugin could not be read or interpreted.
@@ -135,7 +137,7 @@ pub enum EsmError {
     #[error("subrecord {signature} at offset {offset} runs past the record")]
     SubrecordOverrun {
         /// Subrecord header offset.
-        offset: usize,
+        offset: ByteIndex,
 
         /// Subrecord signature involved in the failure.
         signature: Signature,
@@ -196,7 +198,7 @@ pub enum EsmError {
         form_id: openfnv_core::FormId,
 
         /// Plugin filename that failed the load-order check.
-        plugin: String,
+        plugin: PluginName,
     },
 
     /// The load order exceeds what a FormID high byte can address.

@@ -2,6 +2,7 @@
 
 use openfnv_core::FormId;
 use openfnv_data::{ActorValue, GameSettingValue};
+use openfnv_save::CharacterProgression;
 use openfnv_world::World;
 
 use super::appearance::Appearance;
@@ -10,11 +11,11 @@ use super::skill::Skill;
 use super::special::Special;
 use super::{DEFAULT_NAME, DEFAULT_RACE, MAX_NAME_BYTES, PLAYER_BASE, TAG_COUNT, TRAIT_MAX};
 
-/// Saved character fields passed to [`CharacterSheet::restore`].
+/// Shared character identity, SPECIAL, skills, traits and appearance fields.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct CharacterRestore {
-    /// Saved player name before validation cleanup.
-    pub(crate) name: String,
+pub(crate) struct CharacterFields {
+    /// Player name, Hardcore mode, level and experience progression.
+    pub(crate) progression: CharacterProgression,
 
     /// Saved player sex selection.
     pub(crate) sex: Sex,
@@ -31,17 +32,18 @@ pub(crate) struct CharacterRestore {
     /// Saved trait perk forms.
     pub(crate) traits: Vec<FormId>,
 
-    /// Saved Hardcore mode flag.
-    pub(crate) hardcore: bool,
-
-    /// Saved experience level.
-    pub(crate) level: u32,
-
-    /// Saved experience points.
-    pub(crate) xp: u32,
-
     /// Saved appearance preset selections.
     pub(crate) appearance: Appearance,
+}
+
+/// Saved character fields passed to [`CharacterSheet::restore`].
+pub(crate) type CharacterRestore = CharacterFields;
+
+/// Signed deviation from the neutral SPECIAL midpoint.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SpecialDeviation {
+    /// Signed deviation from the neutral 5.5 midpoint in SPECIAL points.
+    pub deviation: f32,
 }
 
 /// The SPECIAL attribute farthest from the neutral 5.5 midpoint.
@@ -50,42 +52,29 @@ pub struct ExtremeSpecial {
     /// Attribute whose allocation deviates most from 5.5.
     pub attribute: ActorValue,
 
-    /// Signed deviation from the neutral 5.5 midpoint in SPECIAL points.
-    pub deviation: f32,
+    /// Signed deviation from the neutral midpoint.
+    pub offset: SpecialDeviation,
+}
+
+impl std::ops::Deref for ExtremeSpecial {
+    type Target = SpecialDeviation;
+
+    fn deref(&self) -> &Self::Target {
+        &self.offset
+    }
+}
+
+impl std::ops::DerefMut for ExtremeSpecial {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.offset
+    }
 }
 
 /// One player character's creation and identity state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacterSheet {
-    /// Player full name shown in dialogs and save headers.
-    name: String,
-
-    /// Player sex selected in the Reflectron.
-    sex: Sex,
-
-    /// Selected playable race form.
-    race: FormId,
-
-    /// Allocated SPECIAL attribute values.
-    special: Special,
-
-    /// Tagged skills in selection order.
-    tags: Vec<Skill>,
-
-    /// Selected trait perk forms.
-    traits: Vec<FormId>,
-
-    /// Whether Hardcore survival rules are enabled.
-    hardcore: bool,
-
-    /// Character experience level, starting at one.
-    level: u32,
-
-    /// Accumulated experience points.
-    xp: u32,
-
-    /// Appearance preset selections from character creation.
-    appearance: Appearance,
+    /// Shared identity, progression, SPECIAL, skill, trait and appearance fields.
+    fields: CharacterFields,
 }
 
 #[bon::bon]
@@ -95,16 +84,20 @@ impl CharacterSheet {
     #[builder(start_fn = builder, finish_fn = build)]
     pub fn create(name: impl Into<String>, default_race: FormId) -> Self {
         Self {
-            name: name.into(),
-            sex: Sex::Male,
-            race: default_race,
-            special: Special::default(),
-            tags: Vec::new(),
-            traits: Vec::new(),
-            hardcore: false,
-            level: 1,
-            xp: 0,
-            appearance: Appearance::default(),
+            fields: CharacterFields {
+                progression: CharacterProgression {
+                    name: name.into(),
+                    hardcore: false,
+                    level: 1,
+                    xp: 0,
+                },
+                sex: Sex::Male,
+                race: default_race,
+                special: Special::default(),
+                tags: Vec::new(),
+                traits: Vec::new(),
+                appearance: Appearance::default(),
+            },
         }
     }
 
@@ -115,31 +108,35 @@ impl CharacterSheet {
     /// limits. Used only by save restoration.
     #[must_use]
     pub(crate) fn restore(state: CharacterRestore) -> Self {
-        let name = if Self::valid_name(&state.name) {
-            state.name
+        let CharacterFields {
+            mut progression,
+            sex,
+            race,
+            special,
+            mut tags,
+            mut traits,
+            appearance,
+        } = state;
+        progression.name = if Self::valid_name(&progression.name) {
+            progression.name
         } else {
             DEFAULT_NAME.to_string()
         };
-        let mut tags = state.tags;
-
+        progression.level = progression.level.max(1);
         tags.truncate(TAG_COUNT);
         tags.dedup();
-
-        let mut traits = state.traits;
-
         traits.truncate(TRAIT_MAX);
 
         Self {
-            name,
-            sex: state.sex,
-            race: state.race,
-            special: state.special,
-            tags,
-            traits,
-            hardcore: state.hardcore,
-            level: state.level.max(1),
-            xp: state.xp,
-            appearance: state.appearance,
+            fields: CharacterFields {
+                progression,
+                sex,
+                race,
+                special,
+                tags,
+                traits,
+                appearance,
+            },
         }
     }
 
@@ -176,7 +173,7 @@ impl CharacterSheet {
     /// Returns the current player name.
     #[must_use]
     pub fn name(&self) -> &str {
-        &self.name
+        &self.fields.progression.name
     }
 
     /// Replaces the name when it passes the name-entry validation.
@@ -187,7 +184,7 @@ impl CharacterSheet {
             return false;
         }
 
-        self.name = name;
+        self.fields.progression.name = name;
 
         true
     }
@@ -207,67 +204,71 @@ impl CharacterSheet {
     /// Returns the player sex.
     #[must_use]
     pub const fn sex(&self) -> Sex {
-        self.sex
+        self.fields.sex
     }
 
     /// Sets the player sex.
     pub fn set_sex(&mut self, sex: Sex) {
-        self.sex = sex;
+        self.fields.sex = sex;
     }
 
     /// Returns the selected race form.
     #[must_use]
     pub const fn race(&self) -> FormId {
-        self.race
+        self.fields.race
     }
 
     /// Selects a playable race form.
     pub fn set_race(&mut self, race: FormId) {
-        self.race = race;
+        self.fields.race = race;
     }
 
     /// Returns the current SPECIAL allocation.
     #[must_use]
     pub const fn special(&self) -> &Special {
-        &self.special
+        &self.fields.special
     }
 
     /// Returns the mutable SPECIAL allocation for the creation screen.
     #[must_use]
     pub fn special_mut(&mut self) -> &mut Special {
-        &mut self.special
+        &mut self.fields.special
     }
 
     /// Returns the committed tag skills in selection order.
     #[must_use]
     pub fn tags(&self) -> &[Skill] {
-        &self.tags
+        &self.fields.tags
     }
 
     /// Returns tagged skills converted to actor-value indices in slot order.
     pub(crate) fn tag_actor_values(&self) -> Vec<ActorValue> {
-        self.tags.iter().map(|skill| skill.actor_value()).collect()
+        self.fields
+            .tags
+            .iter()
+            .map(|skill| skill.actor_value())
+            .collect()
     }
 
     /// Returns whether a skill is tagged.
     #[must_use]
     pub fn is_tagged(&self, skill: Skill) -> bool {
-        self.tags.contains(&skill)
+        self.fields.tags.contains(&skill)
     }
 
     /// Toggles one tag skill while keeping the three-tag maximum.
     pub fn toggle_tag(&mut self, skill: Skill) -> bool {
-        if let Some(index) = self.tags.iter().position(|entry| *entry == skill) {
-            self.tags.remove(index);
+        if let Some(index) = self.fields.tags.iter().position(|entry| *entry == skill) {
+            self.fields.tags.remove(index);
 
             return true;
         }
 
-        if self.tags.len() >= TAG_COUNT {
+        if self.fields.tags.len() >= TAG_COUNT {
             return false;
         }
 
-        self.tags.push(skill);
+        self.fields.tags.push(skill);
 
         true
     }
@@ -283,99 +284,104 @@ impl CharacterSheet {
             return false;
         }
 
-        self.tags = tags.to_vec();
+        self.fields.tags = tags.to_vec();
 
         true
     }
 
     /// Clears all selected tag skills.
     pub fn reset_tags(&mut self) {
-        self.tags.clear();
+        self.fields.tags.clear();
     }
 
     /// Returns whether all three tag points are assigned.
     #[must_use]
     pub fn tags_complete(&self) -> bool {
-        self.tags.len() == TAG_COUNT
+        self.fields.tags.len() == TAG_COUNT
     }
 
     /// Returns the selected trait perk forms.
     #[must_use]
     pub fn traits(&self) -> &[FormId] {
-        &self.traits
+        &self.fields.traits
     }
 
     /// Returns whether a trait is selected.
     #[must_use]
     pub fn has_trait(&self, trait_id: FormId) -> bool {
-        self.traits.contains(&trait_id)
+        self.fields.traits.contains(&trait_id)
     }
 
     /// Toggles one trait up to the two-trait maximum.
     pub fn toggle_trait(&mut self, trait_id: FormId) -> bool {
-        if let Some(index) = self.traits.iter().position(|entry| *entry == trait_id) {
-            self.traits.remove(index);
+        if let Some(index) = self
+            .fields
+            .traits
+            .iter()
+            .position(|entry| *entry == trait_id)
+        {
+            self.fields.traits.remove(index);
 
             return true;
         }
 
-        if self.traits.len() >= TRAIT_MAX {
+        if self.fields.traits.len() >= TRAIT_MAX {
             return false;
         }
 
-        self.traits.push(trait_id);
+        self.fields.traits.push(trait_id);
 
         true
     }
 
     /// Clears all selected traits.
     pub fn reset_traits(&mut self) {
-        self.traits.clear();
+        self.fields.traits.clear();
     }
 
     /// Returns whether Hardcore mode is enabled.
     #[must_use]
     pub const fn hardcore(&self) -> bool {
-        self.hardcore
+        self.fields.progression.hardcore
     }
 
     /// Enables or disables Hardcore survival rules.
     pub fn set_hardcore(&mut self, enabled: bool) {
-        self.hardcore = enabled;
+        self.fields.progression.hardcore = enabled;
     }
 
     /// Returns the character experience level, starting at one.
     #[must_use]
     pub const fn level(&self) -> u32 {
-        self.level
+        self.fields.progression.level
     }
 
     /// Returns current experience points.
     #[must_use]
     pub const fn xp(&self) -> u32 {
-        self.xp
+        self.fields.progression.xp
     }
 
     /// Returns the committed appearance selections.
     #[must_use]
     pub const fn appearance(&self) -> &Appearance {
-        &self.appearance
+        &self.fields.appearance
     }
 
     /// Replaces the committed appearance preset selections.
     pub fn set_appearance(&mut self, appearance: Appearance) {
-        self.appearance = appearance;
+        self.fields.appearance = appearance;
     }
 
     /// Replaces the selected trait perks up to the two-trait limit.
     pub fn set_traits(&mut self, traits: &[FormId]) {
-        self.traits = traits.iter().copied().take(TRAIT_MAX).collect();
+        self.fields.traits = traits.iter().copied().take(TRAIT_MAX).collect();
     }
 
     /// Returns mutable appearance selections for the preview screen.
     #[must_use]
     pub fn appearance_mut(&mut self) -> &mut Appearance {
-        &mut self.appearance
+        &mut self.fields.appearance
     }
 
     /// Returns the most extreme SPECIAL attribute and its signed deviation.
@@ -395,19 +401,21 @@ impl CharacterSheet {
         ];
         let mut best = ExtremeSpecial {
             attribute: ActorValue::Intelligence,
-            deviation: self.special.intelligence as f32 - 5.5,
+            offset: SpecialDeviation {
+                deviation: self.fields.special.intelligence as f32 - 5.5,
+            },
         };
         let mut magnitude = best.deviation.abs();
 
         for attribute in order.into_iter().skip(1) {
-            let value = self.special.get(attribute).map_or(0.0, f32::from) - 5.5;
+            let value = self.fields.special.get(attribute).map_or(0.0, f32::from) - 5.5;
             let next = value.abs();
 
             if next > magnitude {
                 magnitude = next;
                 best = ExtremeSpecial {
                     attribute,
-                    deviation: value,
+                    offset: SpecialDeviation { deviation: value },
                 };
             }
         }

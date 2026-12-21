@@ -41,7 +41,7 @@ Review: every command has one canonical definition, and no command supplies a pa
 
 Follow shared [Rust style](docs/repo-kit/rules/rust/style.md), [Rustdoc](docs/repo-kit/rules/rust/rustdoc.md), [module layout](docs/repo-kit/rules/rust/layout.md) and [function ownership](docs/repo-kit/rules/rust/function-ownership.md).
 
-- `directory_layout.toml` configures the shared directory layout check over `crates`, `apps`, `xtask` and `tools`. Split directories over the direct source-file budget or containing numbered sibling chunks by semantic subsystem or test domain; keep any exemptions explicit and reviewed. `tools/lint.sh` and `tools/check.sh` run the check.
+- `cargo run --package xtask -- check` runs the shared directory layout check with repo-kit defaults over the workspace roots. Split over-budget directories or numbered sibling chunks by semantic subsystem or test domain; over-budget directories warn, while numbered sibling chunks fail.
 
 For the shared type and unit checks, OpenFNV adds:
 

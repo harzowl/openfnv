@@ -14,18 +14,30 @@ impl ObjectLodStream {
         materials: &mut Assets<WorldMaterial>,
     ) {
         for block in self.current.values_mut() {
-            advance_block_fade(&mut block.fade, &block.materials, delta_seconds, materials);
+            advance_block_fade(
+                &mut block.record.fade,
+                &block.record.materials,
+                delta_seconds,
+                materials,
+            );
         }
 
         for block in &mut self.retiring {
-            advance_block_fade(&mut block.fade, &block.materials, delta_seconds, materials);
+            advance_block_fade(
+                &mut block.record.fade,
+                &block.record.materials,
+                delta_seconds,
+                materials,
+            );
         }
     }
 
     /// Returns a current block's fade alpha for tests.
     #[cfg(test)]
     pub(crate) fn block_fade_alpha(&self, key: super::ObjectBlockKey) -> Option<f32> {
-        self.current.get(&key).map(|block| block.fade.alpha())
+        self.current
+            .get(&key)
+            .map(|block| block.record.fade.alpha())
     }
 
     /// Returns the number of blocks waiting to be released for tests.

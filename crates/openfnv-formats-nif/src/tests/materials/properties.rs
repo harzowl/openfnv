@@ -45,7 +45,7 @@ fn parses_alpha_state() {
     assert_eq!(alpha.flags, flags);
     assert_eq!(alpha.threshold, 128);
     assert!(alpha.blending());
-    assert!(alpha.alpha_test());
+    assert!(alpha.test());
     assert!(alpha.no_sort());
     assert_eq!(alpha.source_blend(), 6);
     assert_eq!(alpha.destination_blend(), 7);

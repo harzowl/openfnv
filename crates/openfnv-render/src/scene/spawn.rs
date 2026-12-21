@@ -13,6 +13,10 @@ use crate::scene::imposter::SceneImposter;
 use crate::scene::worker::{PreparedChunk, PreparedMaterial, PreparedMesh};
 use crate::terrain::material::{TerrainMaterial, TerrainUniform};
 
+mod chunk_root;
+
+pub(crate) use chunk_root::ChunkRoot;
+
 /// One material asset owned by a spawned chunk.
 pub(crate) enum SpawnedMaterial {
     /// A static or untextured world material.
@@ -34,7 +38,7 @@ pub(crate) struct SpawnedChunk {
     pub(crate) key: ChunkKey,
 
     /// Parent used to hide the whole chunk at once.
-    pub(crate) root: Entity,
+    pub(crate) root: ChunkRoot,
 
     /// Mesh entities, children of the root.
     pub(crate) entities: Vec<Entity>,
@@ -52,16 +56,37 @@ pub(crate) struct SpawnedChunk {
     pub(crate) fade: AlphaFade,
 }
 
+/// Prepared chunk reference and next-mesh cursor for one spawning chunk.
+pub(crate) struct ChunkSpawnCursor {
+    /// Prepared chunk data shared with the worker cache.
+    chunk: Arc<PreparedChunk>,
+
+    /// Index of the next mesh to spawn.
+    next_mesh: usize,
+}
+
+impl ChunkSpawnCursor {
+    /// Starts a spawn cursor at the first mesh of one prepared chunk.
+    fn new(chunk: Arc<PreparedChunk>) -> Self {
+        Self {
+            chunk,
+            next_mesh: 0,
+        }
+    }
+
+    /// Returns whether every prepared mesh has been spawned.
+    fn is_complete(&self) -> bool {
+        self.next_mesh >= self.chunk.meshes.len()
+    }
+}
+
 /// One chunk currently being spawned under the main-thread budget.
 pub(crate) struct SpawningChunk {
-    /// Prepared chunk data shared with the worker cache.
-    pub(crate) chunk: Arc<PreparedChunk>,
+    /// Prepared chunk data and next-mesh cursor.
+    pub(crate) cursor: ChunkSpawnCursor,
 
     /// Handles matching the chunk texture indices.
     pub(crate) images: Vec<Option<Handle<Image>>>,
-
-    /// Index of the next mesh to spawn.
-    pub(crate) next_mesh: usize,
 
     /// Entities and assets added so far.
     pub(crate) handles: SpawnedChunk,
@@ -82,14 +107,21 @@ pub(crate) struct SpawningWindow {
     pub(crate) spawned: Vec<SpawnedChunk>,
 }
 
-/// Shared per-window material and fade options for scene spawning.
-#[derive(Clone, Copy)]
-pub(crate) struct SpawnOptions {
+/// Per-window material and fade tuning for scene spawning.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SceneSpawnTuning {
     /// Whether alpha-tested materials use the MSAA coverage path.
     pub(crate) transparency_coverage: bool,
 
     /// Category multiplier for placed model fades.
     pub(crate) object_fade_multiplier: f32,
+}
+
+/// Shared per-window material and fade options for scene spawning.
+#[derive(Clone, Copy)]
+pub(crate) struct SpawnOptions {
+    /// Material and fade tuning for spawned scene meshes.
+    pub(crate) tuning: SceneSpawnTuning,
 
     /// Lighting inputs applied to new terrain materials.
     pub(crate) terrain_uniform: TerrainUniform,
@@ -110,6 +142,13 @@ pub(crate) struct SpawnAssets<'a> {
     pub(crate) images: &'a mut Assets<Image>,
 }
 
+/// Spawn visibility role for one world-material mesh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WorldMeshRole {
+    /// Whether the mesh is a region imposter starting hidden.
+    imposter: bool,
+}
+
 /// World material inputs captured before spawning a prepared mesh.
 struct WorldMeshSpawn<'a> {
     /// Static or untextured world material.
@@ -121,8 +160,8 @@ struct WorldMeshSpawn<'a> {
     /// Solid fallback colour when a named texture does not resolve.
     fallback_color: Option<ByteRgba>,
 
-    /// Whether the mesh is a region imposter starting hidden.
-    imposter: bool,
+    /// Imposter visibility role for the mesh.
+    role: WorldMeshRole,
 }
 
 /// Consumes the frame's mesh budget across entering chunks.
@@ -151,7 +190,7 @@ pub(crate) fn spawn_budget(
 
         spawn_prepared_meshes(commands, active, &mut assets, &mut remaining, options);
 
-        if active.next_mesh >= active.chunk.meshes.len() {
+        if active.cursor.is_complete() {
             finish_chunk(spawning);
         } else if remaining == 0 {
             break;
@@ -189,10 +228,12 @@ fn start_chunk(
         })
         .collect();
 
+    let key = chunk.key;
+
     SpawningChunk {
         handles: SpawnedChunk {
-            key: chunk.key,
-            root,
+            key,
+            root: ChunkRoot::new(root),
             entities: Vec::new(),
             meshes: Vec::new(),
             materials: Vec::new(),
@@ -200,8 +241,7 @@ fn start_chunk(
             fade: AlphaFade::hidden(),
         },
         images: mapped,
-        next_mesh: 0,
-        chunk,
+        cursor: ChunkSpawnCursor::new(chunk),
     }
 }
 
@@ -214,54 +254,89 @@ fn spawn_prepared_meshes(
     options: SpawnOptions,
 ) {
     while *remaining > 0 {
-        let chunk = Arc::clone(&spawning.chunk);
-        let Some(prepared) = chunk.meshes.get(spawning.next_mesh) else {
+        let chunk = Arc::clone(&spawning.cursor.chunk);
+        let Some(prepared) = chunk.meshes.get(spawning.cursor.next_mesh) else {
             break;
         };
-        spawning.next_mesh += 1;
+        spawning.cursor.next_mesh += 1;
         *remaining -= 1;
 
         let mesh = assets.meshes.add(prepared.mesh.clone());
-        let root = spawning.handles.root;
-        let spawned = match &prepared.material {
-            PreparedMaterial::World {
-                material,
-                texture,
-                fallback_color,
-            } => spawn_world_mesh(
-                commands,
-                root,
-                &spawning.images,
-                mesh.clone(),
-                WorldMeshSpawn {
-                    material: material.as_ref(),
-                    texture: *texture,
-                    fallback_color: *fallback_color,
+        spawn_prepared_mesh(commands, spawning, prepared, mesh, assets, options);
+    }
+}
+
+/// Spawns one prepared mesh and records its fade or imposter state.
+fn spawn_prepared_mesh(
+    commands: &mut Commands,
+    spawning: &mut SpawningChunk,
+    prepared: &PreparedMesh,
+    mesh: Handle<Mesh>,
+    assets: &mut SpawnAssets<'_>,
+    options: SpawnOptions,
+) {
+    let root = spawning.handles.root.entity();
+    let spawned = spawn_prepared_material(
+        commands,
+        root,
+        &spawning.images,
+        mesh.clone(),
+        prepared,
+        assets,
+        options,
+    );
+
+    finish_spawned_mesh(
+        commands,
+        spawning,
+        prepared,
+        spawned.entity.entity(),
+        mesh,
+        spawned.material,
+        options,
+    );
+}
+
+/// Spawns one prepared mesh with its world or terrain material.
+fn spawn_prepared_material(
+    commands: &mut Commands,
+    root: Entity,
+    images: &[Option<Handle<Image>>],
+    mesh: Handle<Mesh>,
+    prepared: &PreparedMesh,
+    assets: &mut SpawnAssets<'_>,
+    options: SpawnOptions,
+) -> SpawnedMesh {
+    match &prepared.material {
+        PreparedMaterial::World {
+            material,
+            texture,
+            fallback_color,
+        } => spawn_world_mesh(
+            commands,
+            root,
+            images,
+            mesh,
+            WorldMeshSpawn {
+                material: material.as_ref(),
+                texture: *texture,
+                fallback_color: *fallback_color,
+                role: WorldMeshRole {
                     imposter: prepared.imposter.is_some(),
                 },
-                assets.materials,
-                options,
-            ),
-            PreparedMaterial::Terrain { layers } => spawn_terrain_mesh(
-                commands,
-                root,
-                &spawning.images,
-                mesh.clone(),
-                layers,
-                assets.terrain_materials,
-                options.terrain_uniform,
-            ),
-        };
-
-        finish_spawned_mesh(
+            },
+            assets.materials,
+            options.tuning,
+        ),
+        PreparedMaterial::Terrain { layers } => spawn_terrain_mesh(
             commands,
-            spawning,
-            prepared,
-            spawned.entity,
+            root,
+            images,
             mesh,
-            spawned.material,
-            options,
-        );
+            layers,
+            assets.terrain_materials,
+            options.terrain_uniform,
+        ),
     }
 }
 
@@ -281,7 +356,7 @@ fn finish_spawned_mesh(
             .insert((SceneImposter::new(reference), Visibility::Hidden));
     } else if let Some(fade) = prepared.fade {
         commands.entity(entity).insert((
-            SceneFade::new(fade, options.object_fade_multiplier),
+            SceneFade::new(fade, options.tuning.object_fade_multiplier),
             Visibility::Hidden,
         ));
     }
@@ -291,10 +366,29 @@ fn finish_spawned_mesh(
     spawning.handles.materials.push(material);
 }
 
+/// Child mesh entity handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SpawnedEntity {
+    /// Child mesh entity handle.
+    entity: Entity,
+}
+
+impl SpawnedEntity {
+    /// Wraps one spawned mesh entity.
+    const fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    /// Returns the wrapped mesh entity handle.
+    const fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
 /// Spawned mesh entity paired with its owned material asset.
 struct SpawnedMesh {
     /// Child mesh entity parented under the chunk root.
-    entity: Entity,
+    entity: SpawnedEntity,
 
     /// World or terrain material handle owned by the spawned mesh.
     material: SpawnedMaterial,
@@ -308,7 +402,7 @@ fn spawn_world_mesh(
     mesh: Handle<Mesh>,
     spawn: WorldMeshSpawn<'_>,
     materials: &mut Assets<WorldMaterial>,
-    options: SpawnOptions,
+    tuning: SceneSpawnTuning,
 ) -> SpawnedMesh {
     let mut material = spawn.material.clone();
     let texture = spawn.texture.and_then(|index| images.get(index)?.clone());
@@ -325,10 +419,10 @@ fn spawn_world_mesh(
         ));
     }
 
-    material.set_coverage_enabled(options.transparency_coverage);
+    material.set_coverage_enabled(tuning.transparency_coverage);
     material.set_chunk_fade_alpha(0.0);
 
-    if spawn.imposter {
+    if spawn.role.imposter {
         material.set_fade_alpha(0.0);
     }
 
@@ -336,7 +430,7 @@ fn spawn_world_mesh(
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
 
     SpawnedMesh {
-        entity,
+        entity: SpawnedEntity::new(entity),
         material: SpawnedMaterial::World { handle },
     }
 }
@@ -359,7 +453,7 @@ fn spawn_terrain_mesh(
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
 
     SpawnedMesh {
-        entity,
+        entity: SpawnedEntity::new(entity),
         material: SpawnedMaterial::Terrain { handle },
     }
 }

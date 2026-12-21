@@ -27,7 +27,7 @@ impl Session {
         edit: impl FnOnce(&mut ScriptRuntime, &mut World, &ScriptView) -> R,
     ) -> Option<R> {
         let view = self.script_view()?;
-        let mut guard = super::super::lock_world(&self.world);
+        let mut guard = super::super::lock_world(&self.world_state.world);
         let result = edit(&mut self.script, &mut guard, &view);
         drop(guard);
         self.sync_player_speed_multiplier();
@@ -93,8 +93,11 @@ impl Session {
     #[must_use]
     pub fn actor_time_dead(&self, form: FormId) -> Option<f32> {
         self.with_world(|world| {
-            self.script
-                .actor_time_dead(world, form, GameTime::from_hours(self.time.game_hour))
+            self.script.actor_time_dead(
+                world,
+                form,
+                GameTime::from_hours(self.time.calendar.game_hour),
+            )
         })
     }
 

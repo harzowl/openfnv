@@ -3,6 +3,7 @@ use openfnv::core::Seconds;
 use std::io;
 use std::path::PathBuf;
 
+use openfnv::assets::{ArchiveFailure, ArchiveName};
 use openfnv::formats::bsa::BsaError;
 use openfnv::formats::esm::EsmError;
 use openfnv::game::Input;
@@ -14,14 +15,23 @@ fn missing() -> io::Error {
     io::Error::from(io::ErrorKind::NotFound)
 }
 
+fn archive_error_message(failure: ArchiveFailure) -> String {
+    StartupError::Assets {
+        source: AssetError::Archive { failure },
+    }
+    .to_string()
+}
+
 #[test]
 fn plugin_io_error_hides_host_path_and_points_to_setting() {
     let error = StartupError::Plugin {
-        name: BASE_PLUGIN,
-        source: EsmError::Io {
-            path: PathBuf::from("/host/game/FalloutNV.esm"),
-            source: missing(),
-        },
+        failure: NamedFailure::new(
+            BASE_PLUGIN,
+            EsmError::Io {
+                path: PathBuf::from("/host/game/FalloutNV.esm"),
+                source: missing(),
+            },
+        ),
     };
     let message = error.to_string();
 
@@ -32,16 +42,14 @@ fn plugin_io_error_hides_host_path_and_points_to_setting() {
 
 #[test]
 fn archive_io_error_hides_host_path() {
-    let error = StartupError::Assets {
-        source: AssetError::Archive {
-            name: "Fallout - Meshes.bsa".to_string(),
-            source: BsaError::Io {
-                path: PathBuf::from("/host/game/Fallout - Meshes.bsa"),
-                source: missing(),
-            },
+    let failure = ArchiveFailure {
+        name: ArchiveName::from("Fallout - Meshes.bsa"),
+        source: BsaError::Io {
+            path: PathBuf::from("/host/game/Fallout - Meshes.bsa"),
+            source: missing(),
         },
     };
-    let message = error.to_string();
+    let message = archive_error_message(failure);
 
     assert!(message.contains("Fallout - Meshes.bsa"), "{message}");
     assert!(!message.contains("/host/game"), "{message}");
@@ -49,16 +57,14 @@ fn archive_io_error_hides_host_path() {
 
 #[test]
 fn archive_format_error_hides_host_path() {
-    let error = StartupError::Assets {
-        source: AssetError::Archive {
-            name: "Fallout - Textures.bsa".to_string(),
-            source: BsaError::Invalid {
-                path: PathBuf::from("/host/game/Fallout - Textures.bsa"),
-                reason: "bad header",
-            },
+    let failure = ArchiveFailure {
+        name: ArchiveName::from("Fallout - Textures.bsa"),
+        source: BsaError::Invalid {
+            path: PathBuf::from("/host/game/Fallout - Textures.bsa"),
+            reason: "bad header",
         },
     };
-    let message = error.to_string();
+    let message = archive_error_message(failure);
 
     assert!(message.contains("bad header"), "{message}");
     assert!(!message.contains("/host/game"), "{message}");
@@ -77,11 +83,9 @@ fn missing_game_data_returns_clean_plugin_error() {
     };
 
     assert!(matches!(
-        error,
-        StartupError::Plugin {
-            name: BASE_PLUGIN,
-            source: EsmError::Io { .. }
-        }
+        &error,
+        StartupError::Plugin { failure }
+            if failure.name() == BASE_PLUGIN && matches!(failure.source(), EsmError::Io { .. })
     ));
 
     let message = error.to_string();
@@ -92,10 +96,12 @@ fn missing_game_data_returns_clean_plugin_error() {
 #[test]
 fn load_error_has_a_clear_message() {
     let error = StartupError::Load {
-        plugins: BASE_PLUGIN,
-        source: LoadError::MissingCell {
-            cell: FormId::from_raw(0x000d_aebb),
-        },
+        failure: NamedFailure::new(
+            BASE_PLUGIN,
+            LoadError::MissingCell {
+                cell: FormId::from_raw(0x000d_aebb),
+            },
+        ),
     };
 
     assert!(error.to_string().contains("cannot load FalloutNV.esm"));
@@ -135,7 +141,7 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
     let rain = session
         .with_world(|world| {
             world.weather_records().find_map(|entry| {
-                (entry.weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
+                (entry.weather.identity.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
                     .then(|| world.form_data(entry.handle).map(|data| data.id()))
                     .flatten()
             })

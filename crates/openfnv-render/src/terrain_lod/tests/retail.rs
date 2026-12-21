@@ -9,7 +9,8 @@ use super::*;
 use crate::{GameAssets, SessionHost};
 
 use crate::terrain_lod::objects::{
-    CellCoordinate, ObjectBlockCache, ObjectBlockKey, ObjectBlockRequest, prepared_object_block,
+    CellCoordinate, ObjectBlockCache, ObjectBlockDetail, ObjectBlockKey, ObjectBlockRequest,
+    prepared_object_block,
 };
 use crate::terrain_lod::settings::object_block_model_path;
 use crate::terrain_lod::stream::ObjectLodStream;
@@ -77,6 +78,31 @@ fn wait_for_app(app: &mut App, mut ready: impl FnMut(&App) -> bool, label: &str)
     }
 }
 
+/// Asserts one LOD mesh's morph heights and world positions match the retail chunk.
+fn assert_lod_mesh_heights(mesh: &Mesh) {
+    let Some(VertexAttributeValues::Float32(morphs)) = mesh.attribute(ATTRIBUTE_MORPH_HEIGHT)
+    else {
+        panic!("lod mesh has no morph heights");
+    };
+    let Some(VertexAttributeValues::Float32x3(positions)) =
+        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+    else {
+        panic!("lod mesh has no positions");
+    };
+    assert_eq!(morphs.len(), positions.len());
+    assert!(
+        morphs
+            .iter()
+            .zip(positions)
+            .all(|(morph, position)| (morph - position[1]).abs() < 0.01)
+    );
+    assert!(
+        positions
+            .iter()
+            .any(|position| (position[0] + 81920.0).abs() < 160.0)
+    );
+}
+
 #[test]
 fn loads_retail_lod_settings_and_extracts_a_lod_mesh_and_textures() {
     let Some((_world, assets, root_id, name, settings)) = goodsprings_lod() else {
@@ -107,28 +133,7 @@ fn loads_retail_lod_settings_and_extracts_a_lod_mesh_and_textures() {
         mesh.attribute(Mesh::ATTRIBUTE_UV_0),
         Some(VertexAttributeValues::Float32x2(_))
     ));
-
-    let Some(VertexAttributeValues::Float32(morphs)) = mesh.attribute(ATTRIBUTE_MORPH_HEIGHT)
-    else {
-        panic!("lod mesh has no morph heights");
-    };
-    let Some(VertexAttributeValues::Float32x3(positions)) =
-        mesh.attribute(Mesh::ATTRIBUTE_POSITION)
-    else {
-        panic!("lod mesh has no positions");
-    };
-    assert_eq!(morphs.len(), positions.len());
-    assert!(
-        morphs
-            .iter()
-            .zip(positions)
-            .all(|(morph, position)| (morph - position[1]).abs() < 0.01)
-    );
-    assert!(
-        positions
-            .iter()
-            .any(|position| (position[0] + 81920.0).abs() < 160.0)
-    );
+    assert_lod_mesh_heights(mesh);
     assert!(settings.select_nodes(goodsprings_view()).contains(&node));
 }
 
@@ -146,10 +151,27 @@ fn loads_the_shared_retail_lod_noise_map_when_available() {
     assert_eq!(dds.height(), 512);
 }
 
+/// Waits for the terrain LOD worker to return one completed window.
+fn poll_lod_window(
+    service: &mut crate::terrain_lod::TerrainLodService,
+) -> crate::terrain_lod::TerrainLodWindow {
+    use std::time::{Duration, Instant};
+
+    let deadline = Instant::now() + Duration::from_secs(30);
+
+    loop {
+        if let Some(response) = service.poll() {
+            return response.result.expect("lod window");
+        }
+
+        assert!(Instant::now() < deadline, "terrain lod worker timed out");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn worker_prepares_selected_lod_chunks_when_available() {
     use std::sync::{Arc, RwLock};
-    use std::time::{Duration, Instant};
 
     let Some((world, assets, root_id, name, settings)) = goodsprings_lod() else {
         return;
@@ -174,29 +196,18 @@ fn worker_prepares_selected_lod_chunks_when_available() {
 
     service.request(request);
 
-    let deadline = Instant::now() + Duration::from_secs(30);
+    let window = poll_lod_window(&mut service);
 
-    loop {
-        if let Some(response) = service.poll() {
-            let window = response.result.expect("lod window");
-
-            assert_eq!(window.chunks.len(), expected_chunks);
-            assert!(window.blocks.is_empty());
-            assert!(window.chunks.len() > 10);
-            assert!(window.chunks.iter().all(|chunk| !chunk.is_empty()));
-            assert!(
-                window
-                    .chunks
-                    .iter()
-                    .all(|chunk| chunk.diffuse.is_some() && chunk.normal.is_some())
-            );
-
-            return;
-        }
-
-        assert!(Instant::now() < deadline, "terrain lod worker timed out");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    assert_eq!(window.chunks.len(), expected_chunks);
+    assert!(window.blocks.is_empty());
+    assert!(window.chunks.len() > 10);
+    assert!(window.chunks.iter().all(|chunk| !chunk.is_empty()));
+    assert!(
+        window
+            .chunks
+            .iter()
+            .all(|chunk| chunk.diffuse.is_some() && chunk.normal.is_some())
+    );
 }
 
 /// Advances the headless app until every requested LOD node is visible.
@@ -303,16 +314,16 @@ fn selects_retail_object_blocks_around_goodsprings() {
             x: -16,
             y: 0,
         },
-        high: false,
+        detail: ObjectBlockDetail::new(false),
     };
 
     assert!(blocks.contains(&tower));
     assert!(blocks.iter().all(|block| block.node.level == 4));
-    assert!(blocks.iter().any(|block| block.high));
+    assert!(blocks.iter().any(|block| block.detail.is_high()));
     assert!(blocks.iter().all(|block| {
         let distance = block.node.distance(spawn.0, spawn.1);
-        distance < lod.block_load_distance
-            && block.high == (distance >= lod.block_load_distance_low)
+        distance < lod.distances.block_load_distance
+            && block.detail.is_high() == (distance >= lod.distances.block_load_distance_low)
     }));
 }
 
@@ -329,7 +340,7 @@ fn extracts_the_retail_goodsprings_water_tower_from_its_object_block() {
             x: -16,
             y: 0,
         },
-        high: false,
+        detail: ObjectBlockDetail::new(false),
     };
     let mut cache = ObjectBlockCache::default();
     let block = prepared_object_block(&assets, &mut cache, root_id, &name, request);
@@ -372,7 +383,7 @@ pub(super) fn tower_block_key(root_id: FormId) -> ObjectBlockKey {
             x: -16,
             y: 0,
         },
-        high: false,
+        detail: ObjectBlockDetail::new(false),
     }
 }
 

@@ -41,7 +41,7 @@ pub(crate) struct SkyCloudMaterial {
     pub(crate) transition_texture: Option<Handle<Image>>,
 
     /// Transparent phase sort bias.
-    depth_bias: f32,
+    bias: SkyDepthBias,
 }
 
 impl SkyCloudMaterial {
@@ -55,7 +55,7 @@ impl SkyCloudMaterial {
             },
             base_color_texture: None,
             transition_texture: None,
-            depth_bias,
+            bias: SkyDepthBias::new(depth_bias),
         }
     }
 
@@ -87,7 +87,7 @@ fn cloud_alpha(_material: &SkyCloudMaterial) -> AlphaMode {
 
 /// Returns the cloud material's transparent sort bias.
 fn cloud_bias(material: &SkyCloudMaterial) -> f32 {
-    material.depth_bias
+    material.bias.value()
 }
 
 /// Draws both cloud faces so the dome is visible from inside.

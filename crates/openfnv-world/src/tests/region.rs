@@ -31,7 +31,7 @@ fn weather_region(
         shapes: vec![square()],
         weathers: vec![ClimateWeather {
             weather: id(weather),
-            chance: 100,
+            fallback: openfnv_data::ClimateChance { chance: 100 },
             global: None,
         }],
         weather_override,

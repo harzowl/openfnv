@@ -10,46 +10,51 @@ use super::{PLAYER_REFERENCE, ScriptHost};
 
 impl ScriptHost for HostAdapter<'_> {
     fn push_action(&mut self, action: ScriptAction) -> Result<(), ScriptError> {
-        self.shared.actions.push(action);
+        self.shared.presentation.actions.push(action);
 
         Ok(())
     }
 
     fn take_button_pressed(&mut self) -> i32 {
-        let value = self.shared.button_pressed;
-        self.shared.button_pressed = -1;
+        let value = self.shared.presentation.ui_flags.button_pressed;
+        self.shared.presentation.ui_flags.button_pressed = -1;
 
         value
     }
 
     fn player_profile(&self) -> PlayerProfile {
-        self.shared.player.clone()
+        self.shared.presentation.player.clone()
     }
 
     fn set_player_profile(&mut self, profile: PlayerProfile) {
-        self.shared.player = profile;
+        self.shared.presentation.player = profile;
     }
 
     fn sex_change(&mut self, actor: FormId, male: bool) -> Result<(), ScriptError> {
         if actor == PLAYER_REFERENCE {
-            self.shared.player.sex_male = male;
+            self.shared.presentation.player.sex_male = male;
         } else if require_actor(self.world, actor)? {
-            self.shared.actors.entry(actor).or_default().sex_override = Some(!male);
+            self.shared
+                .actor_state
+                .actors
+                .entry(actor)
+                .or_default()
+                .sex_override = Some(!male);
         }
 
         Ok(())
     }
 
     fn in_chargen(&self) -> bool {
-        self.shared.player.in_chargen
+        self.shared.presentation.player.in_chargen
     }
 
     fn set_in_chargen(&mut self, value: bool) {
-        self.shared.player.in_chargen = value;
+        self.shared.presentation.player.in_chargen = value;
     }
 
     fn is_player_tag_skill(&self, skill: openfnv_data::ActorValue) -> bool {
-        self.shared.player.tag_skills.contains(&skill)
+        self.shared.presentation.player.tag_skills.contains(&skill)
     }
 
     fn set_player_tag_skill(
@@ -62,7 +67,7 @@ impl ScriptHost for HostAdapter<'_> {
         if let Some(slot) = slot
             && slot < 3
         {
-            let tags = &mut self.shared.player.tag_skills;
+            let tags = &mut self.shared.presentation.player.tag_skills;
 
             while tags.len() <= slot {
                 tags.push(skill);
@@ -79,39 +84,39 @@ impl ScriptHost for HostAdapter<'_> {
     }
 
     fn is_hardcore(&self) -> bool {
-        self.shared.player.hardcore
+        self.shared.presentation.player.hardcore
     }
 
     fn set_hardcore(&mut self, enabled: bool) {
-        self.shared.player.hardcore = enabled;
+        self.shared.presentation.player.hardcore = enabled;
     }
 
     fn player_controls(&self) -> DisabledControls {
-        self.shared.controls
+        self.shared.presentation.controls
     }
 
     fn set_player_controls(&mut self, controls: DisabledControls) {
-        self.shared.controls = controls;
+        self.shared.presentation.controls = controls;
     }
 
     fn is_talking(&self, actor: FormId) -> bool {
         let _ = actor;
 
-        self.shared.talking
+        self.shared.presentation.ui_flags.talking
     }
 
     fn is_action_ref(&self, owner: FormId, target: FormId) -> bool {
         let _ = owner;
 
-        self.shared.action_ref == Some(target)
+        self.shared.presentation.action_ref == Some(target)
     }
 
     fn current_furniture_ref(&self, actor: FormId) -> Option<FormId> {
-        self.shared.furniture.get(&actor).copied()
+        self.shared.reference_state.furniture.get(&actor).copied()
     }
 
     fn is_image_space_active(&self, modifier: FormId) -> bool {
-        self.shared.image_spaces.contains(&modifier)
+        self.shared.presentation.image_spaces.contains(&modifier)
     }
 
     fn apply_image_space(
@@ -119,13 +124,14 @@ impl ScriptHost for HostAdapter<'_> {
         modifier: FormId,
         duration: Option<openfnv_core::Seconds>,
     ) -> Result<(), ScriptError> {
-        if !self.shared.image_spaces.contains(&modifier) {
-            self.shared.image_spaces.push(modifier);
+        if !self.shared.presentation.image_spaces.contains(&modifier) {
+            self.shared.presentation.image_spaces.push(modifier);
         }
 
         let duration = duration.map(|seconds| seconds.value());
 
         self.shared
+            .presentation
             .actions
             .push(ScriptAction::ApplyImageSpaceModifier { modifier, duration });
 
@@ -133,8 +139,12 @@ impl ScriptHost for HostAdapter<'_> {
     }
 
     fn remove_image_space(&mut self, modifier: FormId) -> Result<(), ScriptError> {
-        self.shared.image_spaces.retain(|entry| *entry != modifier);
         self.shared
+            .presentation
+            .image_spaces
+            .retain(|entry| *entry != modifier);
+        self.shared
+            .presentation
             .actions
             .push(ScriptAction::RemoveImageSpaceModifier { modifier });
 
@@ -171,10 +181,11 @@ impl ScriptHost for HostAdapter<'_> {
         self.shared.record_stage(quest, stage, stage_index);
 
         self.shared
+            .quest_state
             .queued_stages
             .push_back(super::super::state::QueuedStage {
                 quest,
-                stage: stage_index,
+                stage_index: crate::state::QueuedStageIndex { stage: stage_index },
             });
 
         Ok(())
@@ -185,7 +196,7 @@ impl ScriptHost for HostAdapter<'_> {
 
         if !state.running {
             state.running = true;
-            self.shared.quest_starts.push(quest);
+            self.shared.quest_state.quest_starts.push(quest);
         }
 
         Ok(())
@@ -241,7 +252,7 @@ impl ScriptHost for HostAdapter<'_> {
     fn complete_all_objectives(&mut self, quest: FormId) -> Result<(), ScriptError> {
         self.check_quest(quest)?;
 
-        if let Some(runtime) = self.shared.quests.get_mut(&quest) {
+        if let Some(runtime) = self.shared.quest_state.quests.get_mut(&quest) {
             for objective in runtime.objectives.values_mut() {
                 objective.completed = true;
             }
@@ -256,6 +267,7 @@ impl ScriptHost for HostAdapter<'_> {
 
         for objective in objectives {
             self.shared
+                .quest_state
                 .quests
                 .entry(quest)
                 .or_default()
@@ -269,6 +281,6 @@ impl ScriptHost for HostAdapter<'_> {
     }
 
     fn set_auto_display_objectives(&mut self, enabled: bool) {
-        self.shared.auto_display_objectives = enabled;
+        self.shared.quest_state.auto_display_objectives = enabled;
     }
 }

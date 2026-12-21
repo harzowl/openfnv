@@ -1,5 +1,7 @@
 //! Player pose, cell identity, flight and jump state owned by the session.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{FormId, PlanarDirection, Position};
 use openfnv_data::Rotation;
 use openfnv_physics::{Character, PhysicsWorld};
@@ -7,10 +9,25 @@ use openfnv_world::{CellHandle, FormHandle};
 
 use crate::session::{Input, LOOK_LIMIT, Pose};
 
-/// Mutable player cell, pose, character and movement-latch state.
-pub(crate) struct PlayerState {
+/// Cell handle, free-flight, pending-collision and jump latch state.
+pub(crate) struct PlayerCellState {
     /// Cell containing the player; replaced on teleport.
     pub(crate) cell: CellHandle,
+
+    /// Temporary free-flight mode.
+    pub(crate) flying: bool,
+
+    /// Whether a prepared physics world is still on its way.
+    pub(crate) physics_pending: bool,
+
+    /// A jump request latched until a fixed step consumes it.
+    pub(crate) jump_requested: bool,
+}
+
+/// Mutable player cell, pose, character and movement-latch state.
+pub(crate) struct PlayerState {
+    /// Cell and movement-latch state.
+    pub(crate) cell_state: PlayerCellState,
 
     /// Cached FormID used by save and door checks.
     pub(crate) cell_id: FormId,
@@ -23,15 +40,20 @@ pub(crate) struct PlayerState {
 
     /// Player yaw and pitch in radians, shared with the camera.
     pub(crate) rotation: Rotation,
+}
 
-    /// Temporary free-flight mode.
-    pub(crate) flying: bool,
+impl Deref for PlayerState {
+    type Target = PlayerCellState;
 
-    /// Whether a prepared physics world is still on its way.
-    pub(crate) physics_pending: bool,
+    fn deref(&self) -> &Self::Target {
+        &self.cell_state
+    }
+}
 
-    /// A jump request latched until a fixed step consumes it.
-    pub(crate) jump_requested: bool,
+impl DerefMut for PlayerState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.cell_state
+    }
 }
 
 impl PlayerState {
@@ -44,14 +66,16 @@ impl PlayerState {
         rotation: Rotation,
     ) -> Self {
         Self {
-            cell,
+            cell_state: PlayerCellState {
+                cell,
+                flying: false,
+                physics_pending: false,
+                jump_requested: false,
+            },
             cell_id,
             worldspace,
             character,
             rotation,
-            flying: false,
-            physics_pending: false,
-            jump_requested: false,
         }
     }
 
@@ -62,8 +86,10 @@ impl PlayerState {
         Some(Pose {
             cell: self.cell_id,
             transform: openfnv_data::Transform::new(position, self.rotation),
-            eye_height: self.character.eye_height(),
-            center_height: self.character.center_height(),
+            height: crate::session::input::PoseOffsets {
+                eye_height: self.character.eye_height(),
+                center_height: self.character.center_height(),
+            },
         })
     }
 
@@ -97,7 +123,7 @@ impl PlayerState {
 
     /// Returns whether free-flight mode is active.
     pub(crate) const fn is_flying(&self) -> bool {
-        self.flying
+        self.cell_state.flying
     }
 
     /// Holds player physics until the host swaps in prepared collision.
@@ -112,7 +138,7 @@ impl PlayerState {
 
     /// Returns the latched jump request for the first step of a frame.
     pub(crate) const fn jump_for_step(&self, index: u32) -> bool {
-        self.jump_requested && index == 0
+        self.cell_state.jump_requested && index == 0
     }
 
     /// Clears the pending jump request after fixed steps are emitted.
@@ -134,7 +160,7 @@ impl PlayerState {
 
     /// Returns the current cell handle.
     pub(crate) const fn cell(&self) -> CellHandle {
-        self.cell
+        self.cell_state.cell
     }
 }
 

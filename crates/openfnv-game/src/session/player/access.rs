@@ -56,7 +56,8 @@ impl Session {
     /// setting override it.
     #[must_use]
     pub fn camera_fov_degrees(&self) -> f32 {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fDefaultWorldFOV")
@@ -67,7 +68,8 @@ impl Session {
     /// Returns the camera near plane in world units from `fNearDistance`.
     #[must_use]
     pub fn camera_near(&self) -> f32 {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fNearDistance")
@@ -83,10 +85,7 @@ impl Session {
     #[must_use]
     pub fn camera_far(&self) -> f32 {
         let limit = MAX_SCENE_FAR_DISTANCE;
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let world = self.read_world();
         let cell = world.cell(self.player.cell);
 
         if self.player.worldspace.is_none() {
@@ -156,19 +155,19 @@ impl Session {
     /// Returns whole game days passed since the session started.
     #[must_use]
     pub const fn days_passed(&self) -> u32 {
-        self.time.days_passed
+        self.time.calendar.days_passed
     }
 
     /// Returns the global time multiplier requested by scripts.
     #[must_use]
     pub const fn global_time_multiplier(&self) -> f32 {
-        self.time.global_time_multiplier
+        self.time.scale.global_time_multiplier
     }
 
     /// Returns whether audio should ignore the global time multiplier.
     #[must_use]
     pub const fn audio_ignores_time_multiplier(&self) -> bool {
-        self.time.audio_ignore_time_multiplier
+        self.time.scale.audio_ignore_time_multiplier
     }
 
     /// Sets the global time multiplier and audio ignore flag.
@@ -202,7 +201,7 @@ impl Session {
     /// Returns whether an imposter reference is in an active cell region list.
     #[must_use]
     pub fn is_imposter_active(&self, reference: FormId) -> bool {
-        self.active_imposters.contains(&reference)
+        self.world_state.active_imposters.contains(&reference)
     }
 
     /// Returns the current cell, which follows the player across the exterior grid.
@@ -214,12 +213,12 @@ impl Session {
     /// Returns the exterior cell window radius used for terrain.
     #[must_use]
     pub const fn cell_radius(&self) -> i32 {
-        self.cell_radius
+        self.world_state.cell_radius
     }
 
     /// Changes the exterior cell window radius for future terrain rebuilds.
     pub fn set_cell_radius(&mut self, cell_radius: i32) {
-        self.cell_radius = cell_radius;
+        self.world_state.cell_radius = cell_radius;
 
         if let Err(error) = self.ensure_window(self.player.cell) {
             tracing::warn!(%error, "cell window payload could not be loaded");
@@ -231,10 +230,7 @@ impl Session {
     /// The guard never escapes the closure, so callers cannot hold the world
     /// lock across parsing, asset preparation or other expensive work.
     pub fn with_world<R>(&self, f: impl FnOnce(&World) -> R) -> R {
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let world = self.read_world();
 
         f(&world)
     }
@@ -245,6 +241,7 @@ impl Session {
     /// lock across parsing, asset preparation or other expensive work.
     pub fn with_world_mut<R>(&mut self, f: impl FnOnce(&mut World) -> R) -> R {
         let mut world = self
+            .world_state
             .world
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -255,7 +252,7 @@ impl Session {
     /// Returns a handle that a background scene or collision builder can own.
     #[must_use]
     pub fn world_handle(&self) -> std::sync::Arc<std::sync::RwLock<World>> {
-        std::sync::Arc::clone(&self.world)
+        std::sync::Arc::clone(&self.world_state.world)
     }
 
     /// Applies a mouse-look delta to the player rotation.

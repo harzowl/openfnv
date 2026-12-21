@@ -38,8 +38,7 @@ const IMAGE_SPACE_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
 
 /// Clamped HDR exposure bounds for the final combine.
 ///
-/// The two debug settings remain independent schema keys; this owner orders
-/// and clamps them at the shader-uniform boundary.
+/// The two debug settings stay independent; this owner clamps them at the uniform boundary.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ExposureBounds {
     /// Smallest allowed exposure multiplier.
@@ -103,41 +102,45 @@ impl Default for ImageSpaceUniform {
 impl ImageSpaceUniform {
     /// Builds the uniform from a resolved image-space look and graphics options.
     pub(crate) fn from_look(look: crate::image_space::ImageSpaceLook, graphics: &Graphics) -> Self {
-        let enabled = |bit: u32| f32::from(u8::from(look.shader_constants & bit != 0));
-        let bloom_mode = graphics.auto_exposure || graphics.bloom;
-        let bright_scale = if bloom_mode { look.bright_scale } else { 0.0 };
-        let hdr_enable = f32::from(u8::from(graphics.auto_exposure));
+        let enabled = |bit: u32| f32::from(u8::from(look.lighting.shader_constants & bit != 0));
+        let bloom_mode = graphics.effects.auto_exposure || graphics.effects.bloom;
+        let bright_scale = if bloom_mode {
+            look.bloom.bright_scale
+        } else {
+            0.0
+        };
+        let hdr_enable = f32::from(u8::from(graphics.effects.auto_exposure));
 
         Self {
             tint: crate::math::vec4_rgba(
-                look.tint.red,
-                look.tint.green,
-                look.tint.blue,
-                look.tint.alpha,
+                look.color.tint.red,
+                look.color.tint.green,
+                look.color.tint.blue,
+                look.color.tint.alpha,
             ),
             fade: crate::math::vec4_rgba(
-                look.fade.red,
-                look.fade.green,
-                look.fade.blue,
-                look.fade.alpha,
+                look.color.fade.red,
+                look.color.fade.green,
+                look.color.fade.blue,
+                look.color.fade.alpha,
             ),
             cinematic: shader_vec4(
-                look.saturation,
-                look.contrast_pivot,
-                look.contrast,
-                look.brightness,
+                look.grade.saturation,
+                look.grade.contrast_pivot,
+                look.grade.contrast,
+                look.grade.brightness,
             ),
             enables: shader_vec4(enabled(0x1), enabled(0x2), enabled(0x4), enabled(0x8)),
             bloom: shader_vec4(
-                look.bright_clamp,
+                look.bloom.bright_clamp,
                 bright_scale,
-                look.blur_radius.clamp(0.0, MAX_BLUR_RADIUS),
-                look.upper_luminance_clamp,
+                look.bloom.blur_radius.clamp(0.0, MAX_BLUR_RADIUS),
+                look.exposure.upper_luminance_clamp,
             ),
             hdr: crate::math::vec4_xyz(
-                look.target_luminance.max(1e-3),
+                look.exposure.target_luminance.max(1e-3),
                 hdr_enable,
-                look.eye_adapt_speed,
+                look.exposure.eye_adapt_speed,
             ),
             exposure: crate::math::vec4_xy(MIN_HDR_EXPOSURE, MAX_HDR_EXPOSURE),
         }
@@ -150,12 +153,12 @@ impl ImageSpaceUniform {
         debug: &Debug,
     ) -> Self {
         if debug.hdr_override {
-            look.target_luminance = debug.hdr_target_luminance;
-            look.upper_luminance_clamp = debug.hdr_upper_luminance_clamp;
-            look.eye_adapt_speed = debug.hdr_eye_adapt_speed;
-            look.bright_clamp = debug.hdr_bright_clamp;
-            look.bright_scale = debug.hdr_bright_scale;
-            look.blur_radius = debug.hdr_blur_radius;
+            look.exposure.target_luminance = debug.hdr_target_luminance;
+            look.exposure.upper_luminance_clamp = debug.hdr_upper_luminance_clamp;
+            look.exposure.eye_adapt_speed = debug.hdr_eye_adapt_speed;
+            look.bloom.bright_clamp = debug.hdr_bright_clamp;
+            look.bloom.bright_scale = debug.hdr_bright_scale;
+            look.bloom.blur_radius = debug.hdr_blur_radius;
         }
 
         let mut uniform = Self::from_look(look, graphics);
@@ -262,11 +265,32 @@ pub(crate) struct ImageSpacePipeline {
     fullscreen_shader: FullscreenShader,
 }
 
+/// Render target format of one specialized image-space pass.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct PassTargetFormat {
+    /// Render target texture format of the pass.
+    format: TextureFormat,
+}
+
+impl PassTargetFormat {
+    /// Builds the target format for one pass.
+    #[must_use]
+    const fn new(format: TextureFormat) -> Self {
+        Self { format }
+    }
+
+    /// Returns the render target texture format.
+    #[must_use]
+    const fn format(self) -> TextureFormat {
+        self.format
+    }
+}
+
 /// Per-view specialized pipeline key.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ImageSpacePipelineKey {
     /// Render target format of the pass being specialized.
-    target_format: TextureFormat,
+    target_format: PassTargetFormat,
 
     /// Pass variant selecting the fragment entry point.
     pass: ImageSpacePass,
@@ -284,7 +308,7 @@ impl SpecializedRenderPipeline for ImageSpacePipeline {
                 shader: IMAGE_SPACE_SHADER_HANDLE,
                 entry_point: Some(key.pass.entry_point().into()),
                 targets: vec![Some(ColorTargetState {
-                    format: key.target_format,
+                    format: key.target_format.format(),
                     blend: None,
                     write_mask: ColorWrites::ALL,
                 })],
@@ -371,7 +395,7 @@ fn specialize_pass(
         pipeline_cache,
         pipeline,
         ImageSpacePipelineKey {
-            target_format: pass.target_format(target_format),
+            target_format: PassTargetFormat::new(pass.target_format(target_format)),
             pass,
         },
     )

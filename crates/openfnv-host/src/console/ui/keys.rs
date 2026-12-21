@@ -153,25 +153,28 @@ fn apply_edit_key(key: KeyCode, console: &mut ConsoleState, modifiers: Modifiers
         KeyCode::PageDown => {
             console.scroll_output_page_down();
         }
-        KeyCode::Backspace => {
-            if modifiers.word() {
-                console.delete_input_word_back();
-            } else {
-                console.pop_input();
-            }
-        }
-        KeyCode::Delete => {
-            if modifiers.shift && !modifiers.control {
-                return;
-            }
-
-            if modifiers.word() {
-                console.delete_input_word_forward();
-            } else {
-                console.delete_input_forward();
-            }
-        }
+        KeyCode::Backspace => apply_delete_key(console, modifiers, false),
+        KeyCode::Delete => apply_delete_key(console, modifiers, true),
         _ => {}
+    }
+}
+
+/// Applies one backward or forward deletion key action.
+fn apply_delete_key(console: &mut ConsoleState, modifiers: Modifiers, forward: bool) {
+    if forward {
+        if modifiers.shift && !modifiers.control {
+            return;
+        }
+
+        if modifiers.word() {
+            console.delete_input_word_forward();
+        } else {
+            console.delete_input_forward();
+        }
+    } else if modifiers.word() {
+        console.delete_input_word_back();
+    } else {
+        console.pop_input();
     }
 }
 

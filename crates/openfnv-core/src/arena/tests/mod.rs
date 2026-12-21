@@ -38,7 +38,10 @@ fn remove_invalidates_the_handle_and_keeps_order() {
     assert_eq!(arena.get(second), None);
     assert_eq!(arena.len(), 2);
     assert_eq!(
-        arena.iter().map(|entry| *entry.value).collect::<Vec<_>>(),
+        arena
+            .iter()
+            .map(|entry| *entry.value.get())
+            .collect::<Vec<_>>(),
         [1, 3]
     );
     assert_eq!(

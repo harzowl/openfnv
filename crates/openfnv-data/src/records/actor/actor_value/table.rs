@@ -194,34 +194,34 @@ pub enum ActorValue {
     EmpResist,
 
     /// Script-visible variable one.
-    Variable01,
+    VariableOne,
 
     /// Script-visible variable two.
-    Variable02,
+    VariableTwo,
 
     /// Script-visible variable three.
-    Variable03,
+    VariableThree,
 
     /// Script-visible variable four.
-    Variable04,
+    VariableFour,
 
     /// Script-visible variable five.
-    Variable05,
+    VariableFive,
 
     /// Script-visible variable six.
-    Variable06,
+    VariableSix,
 
     /// Script-visible variable seven.
-    Variable07,
+    VariableSeven,
 
     /// Script-visible variable eight.
-    Variable08,
+    VariableEight,
 
     /// Script-visible variable nine.
-    Variable09,
+    VariableNine,
 
     /// Script-visible variable ten.
-    Variable10,
+    VariableTen,
 
     /// Whether crippled limb conditions are ignored by movement checks.
     IgnoreCrippledLimbs,
@@ -304,16 +304,16 @@ impl ActorValue {
         Self::FrostResist,
         Self::EnergyResist,
         Self::EmpResist,
-        Self::Variable01,
-        Self::Variable02,
-        Self::Variable03,
-        Self::Variable04,
-        Self::Variable05,
-        Self::Variable06,
-        Self::Variable07,
-        Self::Variable08,
-        Self::Variable09,
-        Self::Variable10,
+        Self::VariableOne,
+        Self::VariableTwo,
+        Self::VariableThree,
+        Self::VariableFour,
+        Self::VariableFive,
+        Self::VariableSix,
+        Self::VariableSeven,
+        Self::VariableEight,
+        Self::VariableNine,
+        Self::VariableTen,
         Self::IgnoreCrippledLimbs,
         Self::Dehydration,
         Self::Hunger,

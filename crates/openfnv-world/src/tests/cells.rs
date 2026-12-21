@@ -52,18 +52,22 @@ fn finds_a_cell_by_grid_coordinate() {
     assert_eq!(world.cell_in_grid(space_form, -17, 0), None);
 }
 
+fn water_worldspace() -> Worldspace {
+    Worldspace {
+        inheritance: openfnv_data::WorldspaceInheritance {
+            default_water_height: -2300.0,
+            ..openfnv_data::WorldspaceInheritance::default()
+        },
+        ..Worldspace::default()
+    }
+}
+
 #[test]
 fn resolves_cell_water_height_from_cell_or_worldspace() {
     let mut world = World::new();
     let space_form = add(&mut world, 0x900, RecordKind::Worldspace);
     world
-        .set_worldspace(
-            space_form,
-            Worldspace {
-                default_water_height: -2300.0,
-                ..Worldspace::default()
-            },
-        )
+        .set_worldspace(space_form, water_worldspace())
         .expect("worldspace");
 
     let wet = CellData {

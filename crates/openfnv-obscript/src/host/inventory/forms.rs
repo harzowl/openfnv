@@ -125,27 +125,27 @@ fn apply_base_entry(stacks: &mut [InventoryStack], entry: &openfnv_data::Contain
 
 /// Ensures one holder has a cached runtime inventory, seeding from its base.
 pub(crate) fn ensure_inventory(world: &World, shared: &mut SharedState, form: FormId, level: u32) {
-    let SharedState {
-        inventories,
-        random,
-        globals,
-        ..
-    } = shared;
-
-    if inventories.contains_key(&form) {
+    if shared.inventory_state.inventories.contains_key(&form) {
         return;
     }
 
-    let base = InventoryState::seed_base(world, form, level, random, globals);
-    inventories.insert(form, base);
+    let base = InventoryState::seed_base(
+        world,
+        form,
+        level,
+        &mut shared.clock.random,
+        &shared.global_vars.globals,
+    );
+    shared.inventory_state.inventories.insert(form, base);
 }
 
 /// Returns a reference's barter gold override or base actor value.
 pub(super) fn barter_value(world: &World, shared: &SharedState, form: FormId) -> i32 {
     if let Some(value) = shared
+        .reference_state
         .references
         .get(&form)
-        .and_then(|state| state.barter_gold)
+        .and_then(|state| state.extra.barter_gold)
     {
         return value;
     }

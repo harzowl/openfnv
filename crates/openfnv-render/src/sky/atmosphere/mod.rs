@@ -1,7 +1,9 @@
 //! Atmosphere dome material that depth-tests behind opaque terrain.
 
+pub(crate) mod cloud_scroll;
 pub(crate) mod color;
 pub(crate) mod exterior_fog;
+pub(crate) mod fog;
 pub(crate) mod frame;
 pub(crate) mod interior;
 
@@ -30,7 +32,7 @@ pub(crate) struct SkyAtmosphereMaterial {
     uniform: SkyAtmosphereUniform,
 
     /// Transparent phase sort bias.
-    depth_bias: f32,
+    bias: SkyDepthBias,
 }
 
 impl SkyAtmosphereMaterial {
@@ -41,7 +43,7 @@ impl SkyAtmosphereMaterial {
             uniform: SkyAtmosphereUniform {
                 tint: crate::math::vec4_rgba(1.0, 1.0, 1.0, 1.0),
             },
-            depth_bias,
+            bias: SkyDepthBias::new(depth_bias),
         }
     }
 }
@@ -53,7 +55,7 @@ fn atmosphere_alpha(_material: &SkyAtmosphereMaterial) -> AlphaMode {
 
 /// Returns the atmosphere material's transparent sort bias.
 fn atmosphere_bias(material: &SkyAtmosphereMaterial) -> f32 {
-    material.depth_bias
+    material.bias.value()
 }
 
 /// Draws both dome faces with far-plane depth testing.

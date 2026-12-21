@@ -1,8 +1,6 @@
 //! Essential, death, resurrection and killer commands.
 
-use super::super::flag;
 use super::super::prelude::*;
-use crate::host::PLAYER_REFERENCE;
 
 /// Converts an optional zero form ID to `None`.
 fn optional_form(form: FormId) -> Option<FormId> {
@@ -30,14 +28,14 @@ struct SetEssential {
 
     /// Optional non-zero value sets essential; omitted defaults to essential.
     #[arg(integer, optional, default = 1)]
-    value: i32,
+    value: ValueArg,
 }
 
 impl ExecuteCommand for SetEssential {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_actor_base_essential(self.base, self.value != 0)?;
+            .set_actor_base_essential(self.base, self.value.value() != 0)?;
 
         Ok(0.0)
     }
@@ -113,16 +111,16 @@ struct KillActor {
 
     /// Optional body-part selector retained for combat parity.
     #[arg(integer, optional, default = -1)]
-    body_part: i32,
+    body_part: BodyPartArg,
 
     /// Optional dismemberment flag retained for combat parity.
     #[arg(integer, optional, default = -1)]
-    dismember: i32,
+    dismember: DismemberArg,
 }
 
 impl ExecuteCommand for KillActor {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = (self.body_part, self.dismember);
+        let _ = (self.body_part.value(), self.dismember.value());
 
         context
             .host

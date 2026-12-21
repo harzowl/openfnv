@@ -211,27 +211,18 @@ impl ImageSpaceModifiers {
     }
 }
 
-/// Packed `WTHR` `DATA` bytes with named accessors.
+/// Core wind, transition, glare and precipitation bytes from packed `DATA`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct WeatherData {
-    /// Wind speed byte at payload offset 0.
+struct WeatherDataCore {
+    /// Measured wind strength at offset 0 of the packed `DATA` record, shared
+    /// by all weather states.
     wind_speed: u8,
-
-    /// Payload byte at offset 1 retained without semantic interpretation.
-    reserved_first: u8,
-
-    /// Payload byte at offset 2 retained without semantic interpretation.
-    reserved_second: u8,
 
     /// Weather transition spread byte at offset 3.
     transition_spread: u8,
 
-    /// Byte at offset 4 carrying the raw sun-glare value scaled between the
-    /// configured glare limits when the sky look resolves the sun disc.
+    /// Brightness control byte at offset 4, scaled between configured limits by the sky look.
     sun_glare: u8,
-
-    /// Payload byte at offset 5 retained without semantic interpretation.
-    reserved_third: u8,
 
     /// Precipitation fade-in threshold byte at offset 6.
     precipitation_begin: u8,
@@ -239,39 +230,56 @@ pub struct WeatherData {
     /// Precipitation fade-out threshold byte at offset 7.
     precipitation_end: u8,
 
-    /// Payload byte at offset 8 retained without semantic interpretation.
-    reserved_fourth: u8,
-
-    /// Payload byte at offset 9 retained without semantic interpretation.
-    reserved_fifth: u8,
-
-    /// Payload byte at offset 10 retained without semantic interpretation.
-    reserved_sixth: u8,
-
     /// Rain and snow flag byte at offset 11.
     precipitation_flags: u8,
+}
 
-    /// Lightning red channel byte at offset 12.
-    lightning_red: u8,
+/// Uninterpreted `DATA` data bytes retained for lossless decoding.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct WeatherDataReserved {
+    /// Payload byte at offset 1.
+    first: u8,
 
-    /// Lightning green channel byte at offset 13.
-    lightning_green: u8,
+    /// Payload byte at offset 2.
+    second: u8,
 
-    /// Lightning blue channel byte at offset 14.
-    lightning_blue: u8,
+    /// Payload byte at offset 5.
+    third: u8,
+
+    /// Payload byte at offset 8.
+    fourth: u8,
+
+    /// Payload byte at offset 9.
+    fifth: u8,
+
+    /// Payload byte at offset 10.
+    sixth: u8,
+}
+
+/// Packed `WTHR` `DATA` bytes with named accessors.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WeatherData {
+    /// Wind, transition, glare and precipitation bytes.
+    core: WeatherDataCore,
+
+    /// Uninterpreted data bytes retained in file order.
+    reserved: WeatherDataReserved,
+
+    /// Lightning colour channels from data offsets 12, 13 and 14; alpha stays zero.
+    lightning: ByteRgba,
 }
 
 impl WeatherData {
     /// Wind speed byte, used to scale cloud scrolling.
     #[must_use]
     pub const fn wind_speed(self) -> u8 {
-        self.wind_speed
+        self.core.wind_speed
     }
 
     /// Weather transition spread byte.
     #[must_use]
     pub const fn transition_spread(self) -> u8 {
-        self.transition_spread
+        self.core.transition_spread
     }
 
     /// Raw sun-glare byte from `DNAM`.
@@ -280,34 +288,34 @@ impl WeatherData {
     /// look resolves the sun disc.
     #[must_use]
     pub const fn sun_glare(self) -> u8 {
-        self.sun_glare
+        self.core.sun_glare
     }
 
     /// Current weather precipitation fade-in threshold byte.
     #[must_use]
     pub const fn precipitation_begin(self) -> u8 {
-        self.precipitation_begin
+        self.core.precipitation_begin
     }
 
     /// Previous weather precipitation fade-out threshold byte.
     #[must_use]
     pub const fn precipitation_end(self) -> u8 {
-        self.precipitation_end
+        self.core.precipitation_end
     }
 
     /// Rain and snow flag byte.
     #[must_use]
     pub const fn flags(self) -> u8 {
-        self.precipitation_flags
+        self.core.precipitation_flags
     }
 
     /// Lightning colour limits as normalized channels.
     #[must_use]
     pub fn lightning_color(self) -> Rgb {
         Rgb::new(
-            f32::from(self.lightning_red) / 255.0,
-            f32::from(self.lightning_green) / 255.0,
-            f32::from(self.lightning_blue) / 255.0,
+            f32::from(self.lightning.red) / 255.0,
+            f32::from(self.lightning.green) / 255.0,
+            f32::from(self.lightning.blue) / 255.0,
         )
     }
 
@@ -315,7 +323,7 @@ impl WeatherData {
     #[must_use]
     pub fn scaled_transition_spread(self, maximum: GameTime, minimum: GameTime) -> GameTime {
         GameTime::from_hours(scaled_byte(
-            self.transition_spread,
+            self.core.transition_spread,
             maximum.hours(),
             minimum.hours(),
         ))
@@ -324,43 +332,43 @@ impl WeatherData {
     /// Scales the sun glare byte into `minimum..=maximum`.
     #[must_use]
     pub fn scaled_sun_glare(self, maximum: f32, minimum: f32) -> f32 {
-        scaled_byte(self.sun_glare, maximum, minimum)
+        scaled_byte(self.core.sun_glare, maximum, minimum)
     }
 
     /// Replaces the transition spread byte.
     pub const fn set_transition_spread(&mut self, value: u8) {
-        self.transition_spread = value;
+        self.core.transition_spread = value;
     }
 
     /// Replaces the sun glare byte.
     pub const fn set_sun_glare(&mut self, value: u8) {
-        self.sun_glare = value;
+        self.core.sun_glare = value;
     }
 
     /// Replaces the rain/snow flag byte.
     pub const fn set_flags(&mut self, value: u8) {
-        self.precipitation_flags = value;
+        self.core.precipitation_flags = value;
     }
 
     /// Replaces the wind speed byte.
     pub const fn set_wind_speed(&mut self, value: u8) {
-        self.wind_speed = value;
+        self.core.wind_speed = value;
     }
 
     /// Replaces the precipitation threshold bytes.
     pub const fn set_precipitation_thresholds(&mut self, thresholds: PrecipitationThresholds) {
-        self.precipitation_begin = thresholds.begin;
-        self.precipitation_end = thresholds.end;
+        self.core.precipitation_begin = thresholds.begin;
+        self.core.precipitation_end = thresholds.end;
     }
 
     /// Replaces the lightning colour bytes.
     pub const fn set_lightning(&mut self, red: u8, green: u8, blue: u8) {
-        self.lightning_red = red;
-        self.lightning_green = green;
-        self.lightning_blue = blue;
+        self.lightning.red = red;
+        self.lightning.green = green;
+        self.lightning.blue = blue;
     }
 
-    /// Decodes a 15-byte or legacy 12-byte `DATA` payload.
+    /// Decodes a 15-byte or legacy 12-byte `DATA` data.
     pub(crate) fn from_payload(data: &[u8]) -> Option<Self> {
         let mut raw = [0u8; 15];
 
@@ -374,21 +382,23 @@ impl WeatherData {
         }
 
         Some(Self {
-            wind_speed: raw[0],
-            reserved_first: raw[1],
-            reserved_second: raw[2],
-            transition_spread: raw[3],
-            sun_glare: raw[4],
-            reserved_third: raw[5],
-            precipitation_begin: raw[6],
-            precipitation_end: raw[7],
-            reserved_fourth: raw[8],
-            reserved_fifth: raw[9],
-            reserved_sixth: raw[10],
-            precipitation_flags: raw[11],
-            lightning_red: raw[12],
-            lightning_green: raw[13],
-            lightning_blue: raw[14],
+            core: WeatherDataCore {
+                wind_speed: raw[0],
+                transition_spread: raw[3],
+                sun_glare: raw[4],
+                precipitation_begin: raw[6],
+                precipitation_end: raw[7],
+                precipitation_flags: raw[11],
+            },
+            reserved: WeatherDataReserved {
+                first: raw[1],
+                second: raw[2],
+                third: raw[5],
+                fourth: raw[8],
+                fifth: raw[9],
+                sixth: raw[10],
+            },
+            lightning: ByteRgba::new(raw[12], raw[13], raw[14], 0),
         })
     }
 }

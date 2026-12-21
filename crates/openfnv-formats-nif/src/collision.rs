@@ -84,7 +84,7 @@ pub enum CollisionShape {
     /// A sphere centred on the body origin.
     Sphere {
         /// Radius before body scaling.
-        radius: f32,
+        radius: Radius,
     },
 
     /// A capsule around a line segment.
@@ -96,7 +96,7 @@ pub enum CollisionShape {
         second: Position,
 
         /// Smaller of the two stored endpoint radii.
-        radius: f32,
+        radius: Radius,
     },
 
     /// A triangle mesh in shape space.
@@ -109,9 +109,9 @@ pub enum CollisionShape {
     },
 }
 
-/// One active collision object with its rigid body and shape.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CollisionBody {
+/// Block references describing one collision object and its rigid body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CollisionBlockRefs {
     /// Index of the `bhkCollisionObject` block.
     pub collision_object: u32,
 
@@ -120,6 +120,13 @@ pub struct CollisionBody {
 
     /// Target scene object, when the reference is not null.
     pub target: Option<u32>,
+}
+
+/// One active collision object with its rigid body and shape.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CollisionBody {
+    /// Collision-object, rigid-body and target block references.
+    pub blocks: CollisionBlockRefs,
 
     /// Shape decoded from the body reference.
     pub shape: CollisionShape,
@@ -271,9 +278,11 @@ impl Nif {
             };
 
             bodies.push(CollisionBody {
-                collision_object: index as u32,
-                body: object.body,
-                target: (object.target != u32::MAX).then_some(object.target),
+                blocks: CollisionBlockRefs {
+                    collision_object: index as u32,
+                    body: object.body,
+                    target: (object.target != u32::MAX).then_some(object.target),
+                },
                 shape,
                 transform,
                 offset: body.offset,
@@ -314,7 +323,9 @@ impl Nif {
         let _surface = cursor.u32()?;
         let radius = cursor.f32()?;
 
-        Ok(CollisionShape::Sphere { radius })
+        Ok(CollisionShape::Sphere {
+            radius: Radius::new(radius),
+        })
     }
 
     /// Reads a capsule's endpoints and radius.
@@ -328,7 +339,7 @@ impl Nif {
         Ok(CollisionShape::Capsule {
             first,
             second,
-            radius: first_radius.min(second_radius),
+            radius: Radius::new(first_radius.min(second_radius)),
         })
     }
 

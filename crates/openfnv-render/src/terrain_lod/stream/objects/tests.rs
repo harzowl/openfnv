@@ -1,7 +1,8 @@
 use super::*;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
 use crate::terrain_lod::objects::{
-    CellCoordinate, PreparedObjectBlock, PreparedObjectMaterial, PreparedObjectSegment,
+    CellCoordinate, ObjectBlockDetail, PreparedMaterialIndex, PreparedObjectBlock,
+    PreparedObjectMaterial, PreparedObjectSegment,
 };
 use crate::terrain_lod::tree::LodNodeKey;
 use bevy::pbr::StandardMaterial;
@@ -62,7 +63,7 @@ fn key(x: i16, high: bool) -> ObjectBlockKey {
     ObjectBlockKey {
         worldspace: FormId::from_raw(0x800),
         node: LodNodeKey { level: 4, x, y: 0 },
-        high,
+        detail: ObjectBlockDetail::new(high),
     }
 }
 
@@ -72,8 +73,10 @@ fn material() -> PreparedObjectMaterial {
         material: WorldMaterial::new(
             StandardMaterial::default(),
             WorldAlphaPolicy {
-                blend: false,
-                alpha_test: None,
+                behavior: crate::material::world::WorldAlphaBehavior {
+                    blend: false,
+                    alpha_test: None,
+                },
                 coverage: CoverageMode::Off,
             },
         ),
@@ -94,7 +97,7 @@ fn block(key: ObjectBlockKey, cells: &[Option<CellCoordinate>]) -> Arc<PreparedO
             .iter()
             .map(|cell| PreparedObjectSegment {
                 cell: *cell,
-                material: 0,
+                material: PreparedMaterialIndex::new(0),
                 mesh: mesh(),
             })
             .collect(),
@@ -229,12 +232,12 @@ fn spawns_and_fades_every_material_in_a_block() {
         segments: vec![
             PreparedObjectSegment {
                 cell: Some(CellCoordinate::new(0, 0)),
-                material: 0,
+                material: PreparedMaterialIndex::new(0),
                 mesh: mesh(),
             },
             PreparedObjectSegment {
                 cell: Some(CellCoordinate::new(1, 0)),
-                material: 1,
+                material: PreparedMaterialIndex::new(1),
                 mesh: mesh(),
             },
         ],

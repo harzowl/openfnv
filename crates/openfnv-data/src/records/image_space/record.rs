@@ -1,12 +1,15 @@
 //! Image-space base records (`IMGS`) and modifiers (`IMAD`).
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{Rgba, Seconds};
 use openfnv_formats_esm::Signature;
 
 use crate::bytes;
 use crate::error::Result;
 use crate::records::parameter_data::{
-    ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceQuad, ImageSpaceTriple,
+    ImageSpaceBlocks, ImageSpaceFirst, ImageSpaceGrade, ImageSpaceParameterData, ImageSpaceQuad,
+    ImageSpaceTriple,
 };
 use crate::signature::{DNAM, EDID, NAM3, TNAM};
 
@@ -37,8 +40,7 @@ impl ImageSpace {
     }
 }
 
-/// Decodes one complete 152-byte parameter block, returning `None` on a
-/// different payload size.
+/// Decodes one complete 152-byte parameter block, or `None` for another size.
 pub(crate) fn fixed_parameter_data(data: &[u8]) -> Option<ImageSpaceParameterData> {
     if data.len() != 152 {
         return None;
@@ -47,13 +49,13 @@ pub(crate) fn fixed_parameter_data(data: &[u8]) -> Option<ImageSpaceParameterDat
     Some(parameter_data(data))
 }
 
-/// Decodes an `IMGS` `DNAM` payload.
+/// Decodes an `IMGS` `DNAM` data.
 ///
 /// Full 152-byte records hold the complete parameter structure. Shorter
 /// records are expanded the way `TESImageSpace::Load` does: the first
 /// fourteen floats are copied into `First`, `First[14]` becomes one, and the
 /// remaining bytes shift one float later from `Second` onward. Bytes absent
-/// from the file are zero when the payload is shorter than the structure.
+/// from the file are zero when the data is shorter than the structure.
 fn parameter_data(data: &[u8]) -> ImageSpaceParameterData {
     let mut raw = [0u8; 152];
 
@@ -68,12 +70,14 @@ fn parameter_data(data: &[u8]) -> ImageSpaceParameterData {
     }
 
     ImageSpaceParameterData {
-        first: first_parameters(&raw),
-        second: triple_parameters(&raw, 60),
-        third: triple_parameters(&raw, 72),
-        fourth: quad_parameters(&raw, 84),
+        blocks: ImageSpaceBlocks {
+            first: first_parameters(&raw),
+            second: triple_parameters(&raw, 60),
+            third: triple_parameters(&raw, 72),
+            fourth: quad_parameters(&raw, 84),
+            shader_constants: u32::from_le_bytes([raw[148], raw[149], raw[150], raw[151]]),
+        },
         color_and_alpha: grade_parameters(&raw),
-        shader_constants: u32::from_le_bytes([raw[148], raw[149], raw[150], raw[151]]),
     }
 }
 
@@ -142,14 +146,35 @@ fn grade_parameters(raw: &[u8]) -> ImageSpaceGrade {
     }
 }
 
+/// Time coordinate of one image-space keyframe.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ImageSpaceKeyTime {
+    /// Key time in seconds, or a normalized effect time when overridden.
+    pub time: f32,
+}
+
 /// One timed RGBA colour key in an image-space modifier.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ImageSpaceColorKey {
     /// Key time in seconds, or a normalized effect time when overridden.
-    pub time: f32,
+    pub timing: ImageSpaceKeyTime,
 
     /// Red, green, blue and alpha channels.
     pub color: Rgba,
+}
+
+impl Deref for ImageSpaceColorKey {
+    type Target = ImageSpaceKeyTime;
+
+    fn deref(&self) -> &Self::Target {
+        &self.timing
+    }
+}
+
+impl DerefMut for ImageSpaceColorKey {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.timing
+    }
 }
 
 /// One timed float key in an image-space modifier row channel.
@@ -200,7 +225,7 @@ pub struct ImageSpaceModifier {
     /// Tint colour keys from `TNAM`.
     pub tint_keys: Vec<ImageSpaceColorKey>,
 
-    /// Fade colour keys from `NAM3`.
+    /// Colour keyframes for the fade overlay decoded from `NAM3`.
     pub fade_keys: Vec<ImageSpaceColorKey>,
 }
 
@@ -286,13 +311,27 @@ impl ImageSpaceModifier {
     }
 }
 
-/// Row and column addressed by one `IAD` chunk signature.
-struct ImageSpaceSlot {
+/// Zero-based parameter track row validated below 21.
+struct ImageSpaceRowIndex {
     /// Zero-based parameter track row, validated below 21.
     row: usize,
+}
+
+/// Row and column addressed by one `IAD` chunk signature.
+struct ImageSpaceSlot {
+    /// Zero-based parameter track row.
+    row_index: ImageSpaceRowIndex,
 
     /// Track column selected by the top two signature bits.
     column: ImageSpaceColumn,
+}
+
+impl Deref for ImageSpaceSlot {
+    type Target = ImageSpaceRowIndex;
+
+    fn deref(&self) -> &Self::Target {
+        &self.row_index
+    }
 }
 
 /// Maps an `IAD` chunk signature to its row and column.
@@ -311,7 +350,10 @@ fn iad_slot(signature: Signature) -> Option<ImageSpaceSlot> {
         _ => return None,
     };
 
-    (row < 21).then_some(ImageSpaceSlot { row, column })
+    (row < 21).then_some(ImageSpaceSlot {
+        row_index: ImageSpaceRowIndex { row },
+        column,
+    })
 }
 
 /// Reads eight-byte time/value keyframes.
@@ -334,7 +376,9 @@ fn color_keys(signature: Signature, data: &[u8]) -> Result<Vec<ImageSpaceColorKe
 
     for entry in data.as_chunks::<20>().0 {
         keys.push(ImageSpaceColorKey {
-            time: bytes::f32_value(signature, &entry[..4])?,
+            timing: ImageSpaceKeyTime {
+                time: bytes::f32_value(signature, &entry[..4])?,
+            },
             color: Rgba::new(
                 bytes::f32_value(signature, &entry[4..8])?,
                 bytes::f32_value(signature, &entry[8..12])?,

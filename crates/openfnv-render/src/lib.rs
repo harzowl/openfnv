@@ -7,6 +7,7 @@
 
 mod actors;
 mod appearance;
+mod bind_group_layout;
 mod camera;
 mod color;
 mod image_space;
@@ -38,7 +39,8 @@ pub use session::SessionHost;
 pub use settings::RenderSettings;
 pub use sky::Sky;
 pub use state::{
-    AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,
+    AlphaTest, AlphaThreshold, BlendFactor, BlendMode, Compare, CullMode, DepthState, DepthWrites,
+    RenderState, ShaderModel,
 };
 pub use terrain::TerrainMesh;
 pub use transform::PlacedMesh;

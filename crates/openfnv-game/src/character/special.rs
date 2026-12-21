@@ -1,5 +1,7 @@
 //! SPECIAL attribute allocation and budget tracking.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_data::{ActorAttributes, ActorValue};
 
 /// Lowest SPECIAL value allowed by the allocator.
@@ -14,38 +16,36 @@ const SPECIAL_BUDGET: u32 = 40;
 /// The seven SPECIAL attributes allocated in character creation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Special {
-    /// Strength SPECIAL score driving melee damage and carry weight.
-    pub strength: u8,
+    /// Shared SPECIAL attribute values decoded from actor records.
+    attributes: ActorAttributes,
+}
 
-    /// Perception SPECIAL score governing accuracy and exploration skills.
-    pub perception: u8,
+impl Deref for Special {
+    type Target = ActorAttributes;
 
-    /// Endurance SPECIAL score driving health and survival skills.
-    pub endurance: u8,
+    fn deref(&self) -> &Self::Target {
+        &self.attributes
+    }
+}
 
-    /// Charisma SPECIAL score governing dialogue and barter skills.
-    pub charisma: u8,
-
-    /// Intelligence SPECIAL score governing technical and medical skills.
-    pub intelligence: u8,
-
-    /// Agility SPECIAL score driving action points and ranged skills.
-    pub agility: u8,
-
-    /// Luck SPECIAL score affecting critical chance and all skills.
-    pub luck: u8,
+impl DerefMut for Special {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.attributes
+    }
 }
 
 impl Default for Special {
     fn default() -> Self {
         Self {
-            strength: 5,
-            perception: 5,
-            endurance: 5,
-            charisma: 5,
-            intelligence: 5,
-            agility: 5,
-            luck: 5,
+            attributes: ActorAttributes {
+                strength: 5,
+                perception: 5,
+                endurance: 5,
+                charisma: 5,
+                intelligence: 5,
+                agility: 5,
+                luck: 5,
+            },
         }
     }
 }
@@ -55,13 +55,13 @@ impl Special {
     #[must_use]
     pub const fn get(&self, attribute: ActorValue) -> Option<u8> {
         let entries = [
-            (ActorValue::Strength, self.strength),
-            (ActorValue::Perception, self.perception),
-            (ActorValue::Endurance, self.endurance),
-            (ActorValue::Charisma, self.charisma),
-            (ActorValue::Intelligence, self.intelligence),
-            (ActorValue::Agility, self.agility),
-            (ActorValue::Luck, self.luck),
+            (ActorValue::Strength, self.attributes.strength),
+            (ActorValue::Perception, self.attributes.perception),
+            (ActorValue::Endurance, self.attributes.endurance),
+            (ActorValue::Charisma, self.attributes.charisma),
+            (ActorValue::Intelligence, self.attributes.intelligence),
+            (ActorValue::Agility, self.attributes.agility),
+            (ActorValue::Luck, self.attributes.luck),
         ];
         let mut index = 0;
 
@@ -81,13 +81,13 @@ impl Special {
     /// Returns the sum of all seven SPECIAL attributes.
     #[must_use]
     pub const fn total(&self) -> u32 {
-        self.strength as u32
-            + self.perception as u32
-            + self.endurance as u32
-            + self.charisma as u32
-            + self.intelligence as u32
-            + self.agility as u32
-            + self.luck as u32
+        self.attributes.strength as u32
+            + self.attributes.perception as u32
+            + self.attributes.endurance as u32
+            + self.attributes.charisma as u32
+            + self.attributes.intelligence as u32
+            + self.attributes.agility as u32
+            + self.attributes.luck as u32
     }
 
     /// Returns the remaining allocator points, possibly negative after restore.
@@ -147,13 +147,13 @@ impl Special {
     /// Applies a signed delta to one attribute field.
     fn change(&mut self, attribute: ActorValue, delta: i8) -> bool {
         let slot = match attribute {
-            ActorValue::Strength => &mut self.strength,
-            ActorValue::Perception => &mut self.perception,
-            ActorValue::Endurance => &mut self.endurance,
-            ActorValue::Charisma => &mut self.charisma,
-            ActorValue::Intelligence => &mut self.intelligence,
-            ActorValue::Agility => &mut self.agility,
-            ActorValue::Luck => &mut self.luck,
+            ActorValue::Strength => &mut self.attributes.strength,
+            ActorValue::Perception => &mut self.attributes.perception,
+            ActorValue::Endurance => &mut self.attributes.endurance,
+            ActorValue::Charisma => &mut self.attributes.charisma,
+            ActorValue::Intelligence => &mut self.attributes.intelligence,
+            ActorValue::Agility => &mut self.attributes.agility,
+            ActorValue::Luck => &mut self.attributes.luck,
             _ => return false,
         };
 
@@ -169,38 +169,12 @@ impl Special {
 
 impl From<Special> for ActorAttributes {
     fn from(value: Special) -> Self {
-        Self {
-            strength: value.strength,
-            perception: value.perception,
-            endurance: value.endurance,
-            charisma: value.charisma,
-            intelligence: value.intelligence,
-            agility: value.agility,
-            luck: value.luck,
-        }
+        value.attributes
     }
 }
 
 impl From<ActorAttributes> for Special {
-    fn from(value: ActorAttributes) -> Self {
-        let ActorAttributes {
-            strength,
-            perception,
-            endurance,
-            charisma,
-            intelligence,
-            agility,
-            luck,
-        } = value;
-
-        Self {
-            strength,
-            perception,
-            endurance,
-            charisma,
-            intelligence,
-            agility,
-            luck,
-        }
+    fn from(attributes: ActorAttributes) -> Self {
+        Self { attributes }
     }
 }

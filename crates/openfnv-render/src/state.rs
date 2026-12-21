@@ -137,6 +137,33 @@ impl Compare {
     }
 }
 
+/// Alpha cutoff in the NIF `0..=255` alpha range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct AlphaThreshold {
+    /// Raw NIF alpha cutoff byte.
+    value: u8,
+}
+
+impl AlphaThreshold {
+    /// Builds an alpha cutoff from its raw NIF byte.
+    #[must_use]
+    pub const fn new(value: u8) -> Self {
+        Self { value }
+    }
+
+    /// Returns the raw NIF cutoff byte.
+    #[must_use]
+    pub const fn value(self) -> u8 {
+        self.value
+    }
+
+    /// Returns the cutoff normalized to the zero-to-one alpha range.
+    #[must_use]
+    pub fn normalized(self) -> f32 {
+        f32::from(self.value) / 255.0
+    }
+}
+
 /// Alpha-test state: fragments failing the comparison are discarded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AlphaTest {
@@ -144,28 +171,37 @@ pub struct AlphaTest {
     pub function: Compare,
 
     /// Threshold in the NIF `0..=255` alpha range.
-    pub threshold: u8,
+    pub threshold: AlphaThreshold,
 }
 
-/// Depth test and write state for a surface.
+/// Whether depth is tested and whether passing fragments write depth.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct DepthState {
+pub struct DepthWrites {
     /// Whether the fragment's depth is compared against the buffer.
     pub test: bool,
 
     /// Whether a passing fragment updates the buffer.
     pub write: bool,
+}
 
+/// Depth test and write state for a surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct DepthState {
     /// How the fragment depth is compared.
     pub function: Compare,
+
+    /// Whether depth is tested and written.
+    pub writes: DepthWrites,
 }
 
 impl Default for DepthState {
     fn default() -> Self {
         Self {
-            test: true,
-            write: true,
             function: Compare::LessEqual,
+            writes: DepthWrites {
+                test: true,
+                write: true,
+            },
         }
     }
 }

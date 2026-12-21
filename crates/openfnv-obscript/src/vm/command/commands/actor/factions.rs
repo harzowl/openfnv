@@ -1,8 +1,6 @@
 //! Actor faction membership and inter-faction reaction commands.
 
-use super::super::flag;
 use super::super::prelude::*;
-use crate::host::PLAYER_REFERENCE;
 
 /// Reports whether the caller and another actor share a faction.
 #[derive(Debug, ObscriptCommand)]
@@ -118,14 +116,14 @@ struct SetFactionRank {
 
     /// New signed rank.
     #[arg(integer)]
-    rank: i32,
+    rank: RankArg,
 }
 
 impl ExecuteCommand for SetFactionRank {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_faction_rank(context.owner()?, self.faction, self.rank)?;
+            .set_faction_rank(context.owner()?, self.faction, self.rank.value())?;
 
         Ok(0.0)
     }
@@ -141,14 +139,14 @@ struct ModFactionRank {
 
     /// Signed rank delta.
     #[arg(integer)]
-    delta: i32,
+    delta: DeltaArg,
 }
 
 impl ExecuteCommand for ModFactionRank {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .mod_faction_rank(context.owner()?, self.faction, self.delta)?;
+            .mod_faction_rank(context.owner()?, self.faction, self.delta.value())?;
 
         Ok(0.0)
     }
@@ -164,14 +162,14 @@ struct AddToFaction {
 
     /// Starting signed rank.
     #[arg(integer)]
-    rank: i32,
+    rank: RankArg,
 }
 
 impl ExecuteCommand for AddToFaction {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .add_to_faction(context.owner()?, self.faction, self.rank)?;
+            .add_to_faction(context.owner()?, self.faction, self.rank.value())?;
 
         Ok(0.0)
     }

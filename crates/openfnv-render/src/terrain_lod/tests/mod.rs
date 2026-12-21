@@ -185,6 +185,21 @@ fn selects_retail_quadtree_leaves_around_goodsprings() {
     );
 }
 
+/// Asserts the recorded leaf count per quadtree level for the Goodsprings view.
+fn assert_recorded_leaf_counts(nodes: &[LodNodeKey]) {
+    let mut counts = BTreeMap::new();
+
+    for node in nodes {
+        *counts.entry(node.level).or_insert(0usize) += 1;
+    }
+
+    assert_eq!(counts.get(&4), Some(&40));
+    assert_eq!(counts.get(&8), Some(&30));
+    assert_eq!(counts.get(&16), Some(&22));
+    assert_eq!(counts.get(&32), Some(&8));
+    assert_eq!(nodes.len(), 100);
+}
+
 #[test]
 fn selection_matches_the_recorded_goodsprings_quadtree() {
     let settings = wasteland_settings();
@@ -199,17 +214,8 @@ fn selection_matches_the_recorded_goodsprings_quadtree() {
         morph_end_distance_mult: MORPH_END_DISTANCE_MULT,
     };
     let nodes = settings.select_nodes(view);
-    let mut counts = BTreeMap::new();
 
-    for node in &nodes {
-        *counts.entry(node.level).or_insert(0usize) += 1;
-    }
-
-    assert_eq!(counts.get(&4), Some(&40));
-    assert_eq!(counts.get(&8), Some(&30));
-    assert_eq!(counts.get(&16), Some(&22));
-    assert_eq!(counts.get(&32), Some(&8));
-    assert_eq!(nodes.len(), 100);
+    assert_recorded_leaf_counts(&nodes);
 
     let node = LodNodeKey {
         level: 4,
@@ -264,8 +270,8 @@ fn square_distance_is_compared_as_a_distance_not_a_square() {
 
 #[test]
 fn high_detail_range_matches_the_recorded_loaded_window() {
-    let high_detail =
-        goodsprings_view().high_detail_uniform(openfnv_settings::Lod::default().land_drop_amount);
+    let high_detail = goodsprings_view()
+        .high_detail_uniform(openfnv_settings::Lod::default().terrain.land_drop_amount);
 
     assert_eq!(high_detail.x, -71680.0);
     assert_eq!(high_detail.y, 2048.0);
@@ -291,7 +297,10 @@ fn object_lod_toggles_control_block_selection() {
         settings
             .select_object_blocks(
                 &openfnv_settings::Lod {
-                    use_distant_object_blocks: false,
+                    terrain: openfnv_settings::LodTerrain {
+                        use_distant_object_blocks: false,
+                        ..lod.terrain
+                    },
                     ..lod
                 },
                 spawn.0,
@@ -303,7 +312,10 @@ fn object_lod_toggles_control_block_selection() {
         settings
             .select_object_blocks(
                 &openfnv_settings::Lod {
-                    display_lod_buildings: false,
+                    terrain: openfnv_settings::LodTerrain {
+                        display_lod_buildings: false,
+                        ..lod.terrain
+                    },
                     ..lod
                 },
                 spawn.0,
@@ -371,7 +383,10 @@ fn child_worldspaces_can_inherit_parent_lod() {
             child,
             Worldspace {
                 parent: Some(FormId::from_raw(0x800)),
-                parent_use_flags: 1 << 1,
+                inheritance: openfnv_data::WorldspaceInheritance {
+                    parent_use_flags: 1 << 1,
+                    ..Default::default()
+                },
                 ..Worldspace::default()
             },
         )
@@ -381,7 +396,10 @@ fn child_worldspaces_can_inherit_parent_lod() {
             sibling,
             Worldspace {
                 parent: Some(FormId::from_raw(0x800)),
-                parent_use_flags: 1,
+                inheritance: openfnv_data::WorldspaceInheritance {
+                    parent_use_flags: 1,
+                    ..Default::default()
+                },
                 ..Worldspace::default()
             },
         )

@@ -1,7 +1,6 @@
 //! actor
 
-use super::super::{flag, prelude::*};
-use crate::state::ScriptAction;
+use super::super::prelude::*;
 
 /// Plays an idle on the calling actor.
 #[derive(Debug, ObscriptCommand)]
@@ -23,7 +22,7 @@ impl ExecuteCommand for PlayIdle {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context.host.push_action(ScriptAction::PlayIdle {
             actor: context.owner()?,
-            idle: self.idle,
+            idle: crate::state::IdleEditorId { idle: self.idle },
         })?;
 
         Ok(0.0)
@@ -47,12 +46,12 @@ struct Look {
 
     /// Optional non-zero flag.
     #[arg(integer, optional, default = 0)]
-    flag: i32,
+    flag: FlagArg,
 }
 
 impl ExecuteCommand for Look {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.flag;
+        let _ = self.flag.value();
         context.host.push_action(ScriptAction::LookAt {
             actor: context.owner()?,
             target: self.target,
@@ -238,16 +237,16 @@ struct SayTo {
 
     /// Opaque SayTo speaker flag retained for parity.
     #[arg(integer, optional, default = 0)]
-    first: i32,
+    first: FirstArg,
 
     /// Opaque SayTo target flag retained for parity.
     #[arg(integer, optional, default = 0)]
-    second: i32,
+    second: SecondArg,
 }
 
 impl ExecuteCommand for SayTo {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = (self.first, self.second);
+        let _ = (self.first.value(), self.second.value());
         context.host.push_action(ScriptAction::SayTo {
             speaker: context.owner()?,
             target: self.target,
@@ -325,12 +324,12 @@ struct Activate {
 
     /// Optional non-zero flag.
     #[arg(integer, optional, default = 0)]
-    flag: i32,
+    flag: FlagArg,
 }
 
 impl ExecuteCommand for Activate {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.flag;
+        let _ = self.flag.value();
         let owner = context.owner().ok();
         let target = (self.target.raw() != 0).then_some(self.target);
         let reference = owner.or(target).ok_or(ScriptError::MissingOwner)?;

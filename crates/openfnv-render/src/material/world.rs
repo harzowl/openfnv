@@ -26,6 +26,11 @@ use bevy::shader::{Shader, ShaderRef};
 
 use crate::state::Compare;
 
+mod state;
+
+use state::{AlphaFadeLevels, CoverageSetting, WorldMaterialBinding, WorldMaterialKey};
+pub(crate) use state::{WorldAlphaBehavior, WorldAlphaPolicy};
+
 /// The compiled scene-material shader.
 pub(crate) const WORLD_MATERIAL_SHADER_HANDLE: Handle<Shader> = Handle::Uuid(
     Uuid::from_u128(0x3B6D_4E1A_7C92_4F08_9A15_2D3E_6B74_8C50),
@@ -46,33 +51,14 @@ pub(crate) enum CoverageMode {
     Discard,
 }
 
-/// The NIF alpha behavior that determines pipeline state and shader branches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct WorldAlphaPolicy {
-    /// Whether surviving fragments blend with their output alpha.
-    pub(crate) blend: bool,
-
-    /// Comparison used by the NIF alpha test, when enabled.
-    pub(crate) alpha_test: Option<Compare>,
-
-    /// Coverage behavior allowed for this material by its NIF state.
-    pub(crate) coverage: CoverageMode,
-}
-
-/// Data carried by the material specialization key.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct WorldMaterialKey {
-    /// Key for the inner standard material's bind group and texture flags.
-    base: <StandardMaterial as AsBindGroup>::Data,
+/// Inner standard material and its static alpha blend flag.
+#[derive(Clone, Debug, Reflect)]
+struct WorldMaterialBase {
+    /// The standard PBR material and its bind group.
+    base: StandardMaterial,
 
     /// Whether surviving fragments blend with their output alpha.
     blend: bool,
-
-    /// Comparison used by the NIF alpha test, when enabled.
-    alpha_test: Option<Compare>,
-
-    /// Coverage mode currently enabled by renderer settings.
-    coverage: CoverageMode,
 }
 
 /// A converted world material.
@@ -82,30 +68,18 @@ pub(crate) struct WorldMaterialKey {
 /// NIF state and bindless batching keeps its standard bind group.
 #[derive(Clone, Debug, Reflect)]
 pub(crate) struct WorldMaterial {
-    /// The standard PBR material and its bind group.
-    base: StandardMaterial,
-
-    /// Whether surviving fragments blend with their output alpha.
-    blend: bool,
+    /// The standard PBR material and its static blend flag.
+    base: WorldMaterialBase,
 
     /// Comparison used by the NIF alpha test, when enabled.
     #[reflect(ignore)]
     alpha_test: Option<Compare>,
 
-    /// Coverage behavior allowed for this material by its NIF state.
-    coverage_policy: CoverageMode,
+    /// Coverage policy and currently enabled coverage mode.
+    coverage: CoverageSetting,
 
-    /// Coverage mode currently enabled by renderer settings.
-    coverage: CoverageMode,
-
-    /// Cached display-space alpha from the base colour, before fade scaling.
-    base_alpha: f32,
-
-    /// Per-node fade multiplier applied to the material alpha.
-    fade_alpha: f32,
-
-    /// Per-chunk handover fade multiplier applied to the material alpha.
-    chunk_fade_alpha: f32,
+    /// Base alpha and per-node handover fade levels.
+    alpha: AlphaFadeLevels,
 }
 
 impl WorldMaterial {
@@ -115,126 +89,107 @@ impl WorldMaterial {
         let base_alpha = base.base_color.alpha();
 
         Self {
-            base,
-            blend: policy.blend,
-            alpha_test: policy.alpha_test,
-            coverage_policy: policy.coverage,
-            coverage: CoverageMode::Off,
-            base_alpha,
-            fade_alpha: 1.0,
-            chunk_fade_alpha: 1.0,
+            base: WorldMaterialBase {
+                base,
+                blend: policy.behavior.blend,
+            },
+            alpha_test: policy.behavior.alpha_test,
+            coverage: CoverageSetting::new(policy.coverage),
+            alpha: AlphaFadeLevels::new(base_alpha),
         }
     }
 
     /// Applies the current transparency multisampling setting.
     pub(crate) fn set_coverage_enabled(&mut self, enabled: bool) {
-        let coverage = if enabled {
-            self.coverage_policy
-        } else {
-            CoverageMode::Off
-        };
-
-        if self.coverage == coverage {
-            return;
-        }
-
-        self.coverage = coverage;
+        self.coverage.set_enabled(enabled);
     }
 
     /// Returns the inner standard material.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn base(&self) -> &StandardMaterial {
-        &self.base
+        &self.base.base
     }
 
     /// Returns the inner standard material for mutation.
     pub(crate) fn base_mut(&mut self) -> &mut StandardMaterial {
-        &mut self.base
+        &mut self.base.base
     }
 
     /// Replaces the base colour while retaining its original alpha for fades.
     pub(crate) fn set_base_color(&mut self, color: Color) {
-        self.base_alpha = color.alpha();
+        self.alpha.set_base(color.alpha());
         self.apply_fade_alpha();
     }
 
     /// Scales the material's output alpha for a BSFadeNode or object LOD fade.
     pub(crate) fn set_fade_alpha(&mut self, alpha: f32) {
-        let alpha = alpha.clamp(0.0, 1.0);
-
-        if (self.fade_alpha - alpha).abs() <= f32::EPSILON {
-            return;
+        if self.alpha.set_fade(alpha) {
+            self.apply_fade_alpha();
         }
-
-        self.fade_alpha = alpha;
-        self.apply_fade_alpha();
     }
 
     /// Scales the material's output alpha for a full-detail chunk handover.
     pub(crate) fn set_chunk_fade_alpha(&mut self, alpha: f32) {
-        let alpha = alpha.clamp(0.0, 1.0);
-
-        if (self.chunk_fade_alpha - alpha).abs() <= f32::EPSILON {
-            return;
+        if self.alpha.set_chunk_fade(alpha) {
+            self.apply_fade_alpha();
         }
-
-        self.chunk_fade_alpha = alpha;
-        self.apply_fade_alpha();
     }
 
     /// Writes the combined fade alpha into the base colour.
     fn apply_fade_alpha(&mut self) {
-        let alpha = self.base_alpha * self.fade_alpha * self.chunk_fade_alpha;
+        let alpha = self.alpha.combined();
 
-        self.base.base_color = self.base.base_color.with_alpha(alpha);
+        self.base.base.base_color = self.base.base.base_color.with_alpha(alpha);
     }
 
     /// Returns the fade multiplier applied to the material alpha.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn fade_alpha(&self) -> f32 {
-        self.fade_alpha
+        self.alpha.fade_alpha
     }
 
     /// Returns the chunk handover multiplier applied to the material alpha.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn chunk_fade_alpha(&self) -> f32 {
-        self.chunk_fade_alpha
+        self.alpha.chunk_fade_alpha
     }
 
     /// Returns the coverage mode selected by the renderer settings.
     #[cfg(test)]
     #[must_use]
     pub(crate) fn coverage(&self) -> CoverageMode {
-        self.coverage
+        self.coverage.active()
     }
 
     /// Returns whether this material uses transparency multisampling.
     fn uses_coverage(&self) -> bool {
-        self.coverage != CoverageMode::Off
+        self.coverage.uses_coverage()
     }
 
     /// Returns whether this material is drawn through the alpha blend path.
     fn blends(&self) -> bool {
-        self.blend || self.fade_alpha < 1.0 || self.chunk_fade_alpha < 1.0
+        self.base.blend || self.alpha.fades()
     }
 
     /// Returns the key bits that drive shader branches for this material.
     fn key(&self) -> WorldMaterialKey {
         WorldMaterialKey {
-            base: self.base.bind_group_data(),
-            blend: self.blends(),
+            binding: WorldMaterialBinding {
+                base: self.base.base.bind_group_data(),
+                blend: self.blends(),
+            },
             alpha_test: self.alpha_test,
-            coverage: self.coverage,
+            coverage: self.coverage.active(),
         }
     }
 }
 
 impl VisitAssetDependencies for WorldMaterial {
     fn visit_dependencies(&self, visit: &mut impl FnMut(UntypedAssetId)) {
-        self.base.visit_dependencies(visit);
+        self.base.base.visit_dependencies(visit);
     }
 }
 
@@ -269,6 +224,7 @@ impl AsBindGroup for WorldMaterial {
         output: &mut BindGroupBuilder,
     ) -> Result<(), AsBindGroupError> {
         self.base
+            .base
             .build_bind_group(layout, render_device, param, force_non_bindless, output)
     }
 
@@ -304,20 +260,20 @@ impl Material for WorldMaterial {
         if self.uses_coverage() {
             AlphaMode::AlphaToCoverage
         } else {
-            self.base.alpha_mode
+            self.base.base.alpha_mode
         }
     }
 
     fn opaque_render_method(&self) -> OpaqueRendererMethod {
-        self.base.opaque_render_method()
+        self.base.base.opaque_render_method()
     }
 
     fn depth_bias(&self) -> f32 {
-        self.base.depth_bias()
+        self.base.base.depth_bias()
     }
 
     fn reads_view_transmission_texture(&self) -> bool {
-        self.base.reads_view_transmission_texture()
+        self.base.base.reads_view_transmission_texture()
     }
 
     fn enable_prepass() -> bool {
@@ -358,7 +314,7 @@ impl Material for WorldMaterial {
             layout,
             MaterialPipelineKey::<StandardMaterial> {
                 mesh_key: key.mesh_key,
-                bind_group_data: data.base,
+                bind_group_data: data.binding.base,
             },
         )?;
 
@@ -379,7 +335,7 @@ impl Material for WorldMaterial {
         if let Some(fragment) = descriptor.fragment.as_mut() {
             fragment.shader_defs.push(msaa_def.into());
 
-            if data.blend {
+            if data.binding.blend {
                 fragment.shader_defs.push("WORLD_BLEND".into());
             }
 

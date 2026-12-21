@@ -1,15 +1,14 @@
 //! Declarative command definition metadata shared by all command scopes.
 
+use std::ops::Deref;
+
 use super::parameter::CommandArgument;
 use super::status::{CommandBlocker, CommandStatus};
 use crate::vm::command::CommandMetadata;
 
-/// One declarative command definition exposed to parsers and checks.
+/// Opcode, canonical names and help text of one command definition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CommandDefinition {
-    /// Retail command family that owns the definition.
-    pub scope: crate::CommandScope,
-
+pub struct CommandHeader {
     /// Retail opcode in the table's code space.
     pub opcode: u16,
 
@@ -24,6 +23,39 @@ pub struct CommandDefinition {
 
     /// Public documentation link for the command.
     pub documentation: &'static str,
+}
+
+/// Ownership, audit and runnable-state flags of one command definition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandOwnership {
+    /// Whether execution requires an owning reference.
+    pub owner: bool,
+
+    /// Owning and test source paths separated by `;` for runnable commands.
+    pub audit: &'static str,
+
+    /// Whether the definition is explicit non-runnable state.
+    pub unimplemented: bool,
+}
+
+/// Positional argument and fallback parameter schemas of one command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandArgumentSchema {
+    /// Derived positional argument schema.
+    pub arguments: &'static [CommandArgument],
+
+    /// Fallback parameter descriptors for non-runnable declarations.
+    pub parameters: &'static [crate::CommandParameterDescriptor],
+}
+
+/// One declarative command definition exposed to parsers and checks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CommandDefinition {
+    /// Retail command family that owns the definition.
+    pub scope: crate::CommandScope,
+
+    /// Opcode, names and help text.
+    pub header: CommandHeader,
 
     /// Audit status of the declaration.
     pub status: CommandStatus,
@@ -31,20 +63,19 @@ pub struct CommandDefinition {
     /// Prerequisite subsystem for blocked declarations.
     pub blocker: Option<CommandBlocker>,
 
-    /// Whether execution requires an owning reference.
-    pub owner: bool,
+    /// Ownership, audit paths and runnable flag.
+    pub ownership: CommandOwnership,
 
-    /// Owning and test source paths separated by `;` for runnable commands.
-    pub audit: &'static str,
+    /// Positional argument and fallback parameter schemas.
+    pub schema: CommandArgumentSchema,
+}
 
-    /// Derived positional argument schema.
-    pub arguments: &'static [CommandArgument],
+impl Deref for CommandDefinition {
+    type Target = CommandHeader;
 
-    /// Fallback parameter descriptors for non-runnable declarations.
-    pub parameters: &'static [crate::CommandParameterDescriptor],
-
-    /// Whether the definition is explicit non-runnable state.
-    pub unimplemented: bool,
+    fn deref(&self) -> &Self::Target {
+        &self.header
+    }
 }
 
 impl CommandDefinition {
@@ -56,18 +87,24 @@ impl CommandDefinition {
     ) -> Self {
         Self {
             scope,
-            opcode,
-            name: T::NAME,
-            alias: T::ALIAS,
-            description: T::DESCRIPTION,
-            documentation: T::DOCUMENTATION,
+            header: CommandHeader {
+                opcode,
+                name: T::NAME,
+                alias: T::ALIAS,
+                description: T::DESCRIPTION,
+                documentation: T::DOCUMENTATION,
+            },
             status: T::STATUS,
             blocker: T::BLOCKER,
-            owner: T::OWNER,
-            audit: T::AUDIT,
-            arguments: T::ARGS,
-            parameters: T::PARAMETERS,
-            unimplemented,
+            ownership: CommandOwnership {
+                owner: T::OWNER,
+                audit: T::AUDIT,
+                unimplemented,
+            },
+            schema: CommandArgumentSchema {
+                arguments: T::ARGS,
+                parameters: T::PARAMETERS,
+            },
         }
     }
 

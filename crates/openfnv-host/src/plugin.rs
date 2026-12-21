@@ -125,7 +125,7 @@ fn step_session(
 
     host.input = map_input(&keys);
 
-    if !debug_ui.is_some_and(|ui| ui.panel_visible) {
+    if !debug_ui.is_some_and(|ui| ui.panel_visible()) {
         host.input.look = look_rotation(motion.delta);
     }
 
@@ -154,7 +154,7 @@ fn update_cursor(
     host: Option<Res<SessionHost>>,
     mut cursors: Query<&mut CursorOptions, With<PrimaryWindow>>,
 ) {
-    let panel_open = debug_ui.is_some_and(|ui| ui.panel_visible);
+    let panel_open = debug_ui.is_some_and(|ui| ui.panel_visible());
     let opening = host
         .as_deref()
         .and_then(|host| host.session.as_ref())
@@ -275,7 +275,7 @@ fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<Collisi
     let _span = tracing::trace_span!("apply_collision").entered();
 
     while let Some(prepared) = service.poll() {
-        if prepared.generation != service.generation() {
+        if prepared.generation() != service.generation() {
             continue;
         }
 
@@ -287,25 +287,18 @@ fn apply_collision(mut host: ResMut<SessionHost>, service: Option<ResMut<Collisi
             continue;
         }
 
-        let physics = match prepared.result {
+        let cell = prepared.cell;
+        let radius = prepared.radius();
+        let physics = match prepared.into_result() {
             Ok(physics) => physics,
             Err(error) => {
-                tracing::warn!(
-                    cell = prepared.cell.raw(),
-                    radius = prepared.radius,
-                    %error,
-                    "collision build failed"
-                );
+                tracing::warn!(cell = cell.raw(), radius, %error, "collision build failed");
                 continue;
             }
         };
 
-        if session.replace_physics(physics, prepared.cell) {
-            tracing::info!(
-                cell = prepared.cell.raw(),
-                radius = prepared.radius,
-                "collision ready"
-            );
+        if session.replace_physics(physics, cell) {
+            tracing::info!(cell = cell.raw(), radius, "collision ready");
         }
     }
 }

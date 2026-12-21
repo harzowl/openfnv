@@ -21,8 +21,7 @@ fn teleport_reference(
         editor_id: None,
         base,
         transform: Transform::new(position, Rotation::ZERO),
-        scale: 1.0,
-        initially_disabled: false,
+
         enable_parent: None,
         teleport,
         ..Default::default()

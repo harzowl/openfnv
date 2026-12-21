@@ -7,6 +7,10 @@ use openfnv_world::World;
 
 use crate::scene::assets::to_bevy_direction;
 
+mod disc;
+
+use disc::SunDiscOpacity;
+
 /// Engine default for `fSunAlphaTransTime`, absent from the base plugins.
 const DEFAULT_SUN_ALPHA_TRANS_TIME: f32 = 2.0;
 
@@ -53,6 +57,33 @@ pub(crate) struct Timing {
     pub sunset_end: f32,
 }
 
+/// Normalized share assigned to the leading state in a blend.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BlendShare {
+    /// Share in the normalized zero-to-one range.
+    share: f32,
+}
+
+impl BlendShare {
+    /// Builds a blend share from its leading-state value.
+    #[must_use]
+    pub(crate) const fn new(share: f32) -> Self {
+        Self { share }
+    }
+
+    /// Returns the leading-state share.
+    #[must_use]
+    pub(crate) const fn value(self) -> f32 {
+        self.share
+    }
+
+    /// Returns the complementary trailing-state share.
+    #[must_use]
+    pub(crate) const fn inverse(self) -> f32 {
+        1.0 - self.share
+    }
+}
+
 /// Time-slot pair and first-slot weight for one weather blend.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct WeatherBlend {
@@ -63,7 +94,7 @@ pub(crate) struct WeatherBlend {
     pub(crate) second: WeatherSlot,
 
     /// Share assigned to the first slot.
-    pub(crate) weight: f32,
+    pub(crate) weight: BlendShare,
 }
 
 impl WeatherBlend {
@@ -73,7 +104,7 @@ impl WeatherBlend {
         Self {
             first,
             second,
-            weight,
+            weight: BlendShare::new(weight),
         }
     }
 }
@@ -87,7 +118,33 @@ pub(crate) struct WeatherMix<'a> {
     pub previous: Option<&'a Weather>,
 
     /// Share of the current weather.
-    pub percent: f32,
+    pub percent: BlendShare,
+}
+
+/// Disc and glare opacity resolved for the sun at one hour.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SunVisibility {
+    /// Base disc opacity from the sunrise and sunset transition window.
+    pub(crate) disc_alpha: f32,
+
+    /// Glare opacity from the weather glare byte scaled by the disc alpha.
+    pub(crate) glare_alpha: f32,
+}
+
+/// Billboard extents and glare response resolved from world settings.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SunBillboardTuning {
+    /// Half extent of the sun base quad in retail sky units.
+    pub(crate) base_size: f32,
+
+    /// Half extent of the sun glare quad in retail sky units.
+    pub(crate) glare_size: f32,
+
+    /// Smallest glare scale before the glare node is culled.
+    pub(crate) minimum_glare_scale: f32,
+
+    /// Glare scale change per real second while occlusion changes.
+    pub(crate) reduce_glare_speed: f32,
 }
 
 /// Sun inputs resolved for the active weather and hour.
@@ -102,11 +159,8 @@ pub(crate) struct SunLook {
     /// Blended weather sun colour as normalized retail channel values.
     pub(crate) color: Rgb,
 
-    /// Base disc opacity from the sunrise and sunset transition window.
-    pub(crate) disc_alpha: f32,
-
-    /// Glare opacity from the weather glare byte scaled by the disc alpha.
-    pub(crate) glare_alpha: f32,
+    /// Disc and glare opacity for the sun billboards.
+    pub(crate) visibility: SunVisibility,
 
     /// Climate texture for the sun base quad.
     pub(crate) base_texture: Option<String>,
@@ -114,17 +168,8 @@ pub(crate) struct SunLook {
     /// Climate texture for the sun glare quad.
     pub(crate) glare_texture: Option<String>,
 
-    /// Half extent of the sun base quad in retail sky units.
-    pub(crate) base_size: f32,
-
-    /// Half extent of the sun glare quad in retail sky units.
-    pub(crate) glare_size: f32,
-
-    /// Smallest glare scale before the glare node is culled.
-    pub(crate) minimum_glare_scale: f32,
-
-    /// Glare scale change per real second while occlusion changes.
-    pub(crate) reduce_glare_speed: f32,
+    /// Billboard extents and glare response tuning.
+    pub(crate) tuning: SunBillboardTuning,
 }
 
 impl SunLook {
@@ -135,14 +180,18 @@ impl SunLook {
             light: Direction::z_axis(),
             billboard: Position::from_xz(0.0, 1.0),
             color: crate::sky::Sky::neutral_sunlight(),
-            disc_alpha: 0.0,
-            glare_alpha: 0.0,
+            visibility: SunVisibility {
+                disc_alpha: 0.0,
+                glare_alpha: 0.0,
+            },
             base_texture: None,
             glare_texture: None,
-            base_size: DEFAULT_SUN_BASE_SIZE,
-            glare_size: DEFAULT_SUN_GLARE_SIZE,
-            minimum_glare_scale: DEFAULT_MINIMUM_GLARE_SCALE,
-            reduce_glare_speed: DEFAULT_REDUCE_GLARE_SPEED,
+            tuning: SunBillboardTuning {
+                base_size: DEFAULT_SUN_BASE_SIZE,
+                glare_size: DEFAULT_SUN_GLARE_SIZE,
+                minimum_glare_scale: DEFAULT_MINIMUM_GLARE_SCALE,
+                reduce_glare_speed: DEFAULT_REDUCE_GLARE_SPEED,
+            },
         }
     }
 
@@ -167,14 +216,15 @@ impl SunLook {
     ) -> Self {
         let settings = SunSettings::from_world(world);
         let path = sun_path(hour, timing, &settings);
+        let disc_alpha = path.disc.value();
         let current_glare = weather
             .current
-            .weather_data
-            .scaled_sun_glare(path.disc_alpha * weather.percent, 0.0);
+            .packed
+            .scaled_sun_glare(disc_alpha * weather.percent.value(), 0.0);
         let previous_glare = weather.previous.map_or(0.0, |previous| {
             previous
-                .weather_data
-                .scaled_sun_glare(path.disc_alpha * (1.0 - weather.percent), 0.0)
+                .packed
+                .scaled_sun_glare(disc_alpha * weather.percent.inverse(), 0.0)
         });
         let glare_alpha = current_glare + previous_glare;
 
@@ -182,14 +232,18 @@ impl SunLook {
             light: path.light,
             billboard: path.billboard,
             color,
-            disc_alpha: path.disc_alpha,
-            glare_alpha,
+            visibility: SunVisibility {
+                disc_alpha,
+                glare_alpha,
+            },
             base_texture: climate.sun_textures.disc.clone(),
             glare_texture: glare_texture(climate),
-            base_size: settings.base_size,
-            glare_size: settings.glare_size,
-            minimum_glare_scale: settings.minimum_glare_scale,
-            reduce_glare_speed: settings.reduce_glare_speed,
+            tuning: SunBillboardTuning {
+                base_size: settings.base_size,
+                glare_size: settings.glare_size,
+                minimum_glare_scale: settings.minimum_glare_scale,
+                reduce_glare_speed: settings.reduce_glare_speed,
+            },
         }
     }
 }
@@ -249,7 +303,7 @@ struct SunPath {
     billboard: Position,
 
     /// Base disc opacity at this hour.
-    disc_alpha: f32,
+    disc: SunDiscOpacity,
 }
 
 /// One day or night leg padded by the sun alpha transition.
@@ -337,7 +391,7 @@ fn sun_path(hour: f32, timing: Timing, settings: &SunSettings) -> SunPath {
         return SunPath {
             light: Direction::z_axis(),
             billboard: Position::new(0.0, settings.y_extreme, settings.x_extreme.abs()),
-            disc_alpha: 0.0,
+            disc: SunDiscOpacity::new(0.0),
         };
     };
     let aim = window.aim(hour, settings.x_extreme);
@@ -351,7 +405,7 @@ fn sun_path(hour: f32, timing: Timing, settings: &SunSettings) -> SunPath {
     SunPath {
         light,
         billboard,
-        disc_alpha: window.disc_alpha(hour),
+        disc: SunDiscOpacity::new(window.disc_alpha(hour)),
     }
 }
 
@@ -384,7 +438,10 @@ pub(crate) fn resolve_glare_texture(path: &str, hdr: bool) -> String {
 /// Computes the interior sun direction from the cell's directional angles.
 pub(crate) fn interior_sun(lighting: Option<CellLighting>) -> Direction {
     let (xy, z) = lighting.map_or((0, 0), |lighting| {
-        (lighting.directional_xy, lighting.directional_z)
+        (
+            lighting.directional_light.directional_xy,
+            lighting.directional_light.directional_z,
+        )
     });
     let (sin_z, cos_z) = (z as f32).to_radians().sin_cos();
     let (sin_xy, cos_xy) = (xy as f32).to_radians().sin_cos();

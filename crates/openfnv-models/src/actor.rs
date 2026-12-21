@@ -3,21 +3,39 @@
 use std::collections::HashMap;
 
 use openfnv_core::{
-    Direction, Position, RotationMatrix, RotationRow, TransformMatrix, TransformRow,
+    AxisAngle, Direction, Position, RotationMatrix, RotationRow, TransformMatrix, TransformRow,
 };
 use openfnv_formats_nif::{Mesh, SceneNode};
+
+/// Named bone in a skeleton hierarchy.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BoneName {
+    /// Bone node name in the skeleton hierarchy.
+    name: String,
+}
+
+impl BoneName {
+    /// Wraps a bone node name.
+    #[must_use]
+    pub fn new(name: impl Into<String>) -> Self {
+        Self { name: name.into() }
+    }
+
+    /// Returns the bone node name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.name
+    }
+}
 
 /// One bone rotation applied in model space around the bone's current pivot.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoneRotation {
     /// Bone node name in the skeleton hierarchy.
-    pub bone: String,
+    pub bone: BoneName,
 
-    /// Unit rotation axis in model space.
-    pub axis: Direction,
-
-    /// Rotation angle in radians.
-    pub angle: f32,
+    /// Axis-angle rotation in model space.
+    pub rotation: AxisAngle,
 }
 
 /// Skinned vertex positions and normals for one actor mesh.
@@ -72,21 +90,21 @@ pub fn pose_part_nodes(
         let Some(&bone_index) = hierarchy_indices.get(rotation.bone.as_str()) else {
             continue;
         };
-        let pivot = posed
-            .get(&rotation.bone)
-            .or_else(|| bind_nodes.get(&rotation.bone))
-            .map(|matrix| matrix.transform_point(Position::ZERO))
-            .or_else(|| {
-                hierarchy
-                    .get(bone_index)
-                    .map(|node| node.world.transform_point(Position::ZERO))
-            });
-
-        let Some(pivot) = pivot else {
+        let Some(pivot) = rotation_pivot(
+            rotation.bone.as_str(),
+            bone_index,
+            &posed,
+            bind_nodes,
+            hierarchy,
+        ) else {
             continue;
         };
 
-        let delta = rotation_about(rotation.axis, rotation.angle, pivot);
+        let delta = rotation_about(
+            rotation.rotation.axis,
+            rotation.rotation.angle.value(),
+            pivot,
+        );
 
         for (name, world) in &mut posed {
             let Some(&node_index) = hierarchy_indices.get(name.as_str()) else {
@@ -102,6 +120,25 @@ pub fn pose_part_nodes(
     posed
 }
 
+/// Returns the current model-space pivot for one rotated bone.
+fn rotation_pivot(
+    bone: &str,
+    bone_index: usize,
+    posed: &HashMap<String, TransformMatrix>,
+    bind_nodes: &HashMap<String, TransformMatrix>,
+    hierarchy: &[SceneNode],
+) -> Option<Position> {
+    posed
+        .get(bone)
+        .or_else(|| bind_nodes.get(bone))
+        .map(|matrix| matrix.transform_point(Position::ZERO))
+        .or_else(|| {
+            hierarchy
+                .get(bone_index)
+                .map(|node| node.world.transform_point(Position::ZERO))
+        })
+}
+
 /// Skinned position and normal computed for one vertex.
 struct SkinnedVertex {
     /// Model-space position after skinning.
@@ -111,16 +148,32 @@ struct SkinnedVertex {
     normal: Direction,
 }
 
-/// One bone's weighted contribution to a skinned vertex.
-struct SkinContribution {
-    /// Transformed position.
-    position: Position,
-
-    /// Transformed unit normal.
-    normal: Direction,
-
+/// Influence weight applied to one skinned vertex contribution.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SkinInfluence {
     /// Positive influence weight.
     weight: f32,
+}
+
+impl SkinInfluence {
+    /// Wraps one vertex influence weight.
+    const fn new(weight: f32) -> Self {
+        Self { weight }
+    }
+
+    /// Returns the numeric weight applied to the vertex contribution.
+    const fn value(self) -> f32 {
+        self.weight
+    }
+}
+
+/// One bone's weighted contribution to a skinned vertex.
+struct SkinContribution {
+    /// Transformed vertex position and normal.
+    vertex: SkinnedVertex,
+
+    /// Influence weight applied to the vertex.
+    influence: SkinInfluence,
 }
 
 /// Skins one vertex and its normal with the influencing bones.
@@ -142,33 +195,45 @@ fn skin_vertex(
             continue;
         };
 
-        position_sum.x += entry.position.x * entry.weight;
-        position_sum.y += entry.position.y * entry.weight;
-        position_sum.z += entry.position.z * entry.weight;
-        normal_sum.x += entry.normal.x * entry.weight;
-        normal_sum.y += entry.normal.y * entry.weight;
-        normal_sum.z += entry.normal.z * entry.weight;
-        total += entry.weight;
+        let weight = entry.influence.value();
+
+        position_sum.x += entry.vertex.position.x * weight;
+        position_sum.y += entry.vertex.position.y * weight;
+        position_sum.z += entry.vertex.position.z * weight;
+        normal_sum.x += entry.vertex.normal.x * weight;
+        normal_sum.y += entry.vertex.normal.y * weight;
+        normal_sum.z += entry.vertex.normal.z * weight;
+        total += weight;
     }
 
     if total > 0.0 {
-        let inverse = 1.0 / total;
-
-        return SkinnedVertex {
-            position: Position::new(
-                position_sum.x * inverse,
-                position_sum.y * inverse,
-                position_sum.z * inverse,
-            ),
-            normal: Direction::new(
-                normal_sum.x * inverse,
-                normal_sum.y * inverse,
-                normal_sum.z * inverse,
-            )
-            .normalized(),
-        };
+        return blended_vertex(position_sum, normal_sum, total);
     }
 
+    unskinned_vertex(mesh, index, position)
+}
+
+/// Normalizes accumulated weighted skinning sums into one posed vertex.
+fn blended_vertex(position_sum: Position, normal_sum: Direction, total: f32) -> SkinnedVertex {
+    let inverse = 1.0 / total;
+
+    SkinnedVertex {
+        position: Position::new(
+            position_sum.x * inverse,
+            position_sum.y * inverse,
+            position_sum.z * inverse,
+        ),
+        normal: Direction::new(
+            normal_sum.x * inverse,
+            normal_sum.y * inverse,
+            normal_sum.z * inverse,
+        )
+        .normalized(),
+    }
+}
+
+/// Transforms one vertex with the mesh scene transform when no skin weights apply.
+fn unskinned_vertex(mesh: &Mesh, index: usize, position: Position) -> SkinnedVertex {
     SkinnedVertex {
         position: mesh.world.transform_point(position),
         normal: mesh
@@ -203,9 +268,11 @@ fn skin_contribution(
         });
 
     Some(SkinContribution {
-        position: matrix.transform_point(position),
-        normal,
-        weight: weight.weight,
+        vertex: SkinnedVertex {
+            position: matrix.transform_point(position),
+            normal,
+        },
+        influence: SkinInfluence::new(weight.weight),
     })
 }
 
@@ -304,7 +371,7 @@ fn is_descendant(hierarchy: &[SceneNode], node: usize, ancestor: usize) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use openfnv_core::TransformRow;
+    use openfnv_core::{Radians, TransformRow};
     use openfnv_formats_nif::{GeometryData, Material, MeshSkin, SceneNode, SkinBone, SkinWeight};
 
     fn translation(x: f32, y: f32, z: f32) -> TransformMatrix {
@@ -337,9 +404,11 @@ mod tests {
             .filter_map(|item| item.name.clone().map(|name| (name, item.world)))
             .collect();
         let rotations = [BoneRotation {
-            bone: "UpperArm".to_string(),
-            axis: Direction::z_axis(),
-            angle: std::f32::consts::FRAC_PI_2,
+            bone: BoneName::new("UpperArm"),
+            rotation: AxisAngle::new(
+                Direction::z_axis(),
+                Radians::new(std::f32::consts::FRAC_PI_2),
+            ),
         }];
         let posed = pose_part_nodes(&bind_nodes, &hierarchy, &rotations);
         let hand = posed

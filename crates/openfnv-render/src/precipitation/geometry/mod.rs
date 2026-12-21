@@ -38,6 +38,36 @@ impl Bounds {
     }
 }
 
+/// Particle index and lifetime phase assigned to one generated vertex.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ParticleSeed {
+    /// Particle index used to apply the active particle count.
+    particle: u16,
+
+    /// Lifetime phase in the range zero to one for gravity-driven motion.
+    phase: f32,
+}
+
+impl ParticleSeed {
+    /// Builds the per-particle vertex seed attributes.
+    #[must_use]
+    pub(crate) const fn new(particle: u16, phase: f32) -> Self {
+        Self { particle, phase }
+    }
+
+    /// Returns the generated vertex's template particle index.
+    #[must_use]
+    pub(crate) const fn particle(self) -> u16 {
+        self.particle
+    }
+
+    /// Returns the lifetime phase in the zero-to-one range.
+    #[must_use]
+    pub(crate) const fn phase(self) -> f32 {
+        self.phase
+    }
+}
+
 /// One vertex passed to the precipitation shader.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PrecipitationVertex {
@@ -50,11 +80,89 @@ pub(crate) struct PrecipitationVertex {
     /// Texture coordinate from the template.
     pub(crate) uv: TextureCoordinate,
 
-    /// Particle index used to apply the active particle count.
-    pub(crate) particle: u16,
+    /// Particle index and lifetime phase seed attributes.
+    pub(crate) particle_seed: ParticleSeed,
+}
 
-    /// Lifetime phase in the range zero to one for gravity-driven motion.
-    pub(crate) phase: f32,
+/// Capped number of particles generated for one precipitation template.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct ParticleCount {
+    /// Active particle count.
+    count: u16,
+}
+
+impl ParticleCount {
+    /// Builds a particle count from its capped value.
+    #[must_use]
+    pub(crate) const fn new(count: u16) -> Self {
+        Self { count }
+    }
+
+    /// Returns the particle count as a sixteen-bit value.
+    #[must_use]
+    pub(crate) const fn value(self) -> u16 {
+        self.count
+    }
+
+    /// Returns the particle count converted to `usize`.
+    #[must_use]
+    pub(crate) fn usize(self) -> usize {
+        usize::from(self.count)
+    }
+}
+
+/// Whether an emitter volume is a box or another analytic shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct EmitterShape {
+    /// Whether the volume is a box.
+    is_box: bool,
+}
+
+impl EmitterShape {
+    /// Builds an emitter-shape flag.
+    #[must_use]
+    pub(crate) const fn new(is_box: bool) -> Self {
+        Self { is_box }
+    }
+
+    /// Returns whether the emitter volume is a box.
+    #[must_use]
+    pub(crate) const fn is_box(self) -> bool {
+        self.is_box
+    }
+}
+
+/// Snow rotation speed and particle lifetime for one system.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PrecipitationTiming {
+    /// Snow rotation speed in radians per second.
+    pub(crate) rotation_speed: f32,
+
+    /// Particle lifetime in seconds for gravity-driven motion.
+    pub(crate) life_span: f32,
+}
+
+/// Velocity, gravity and timing for one precipitation system.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PrecipitationMotion {
+    /// Velocity in system space used by wrapping and snow rotation.
+    pub(crate) velocity: Velocity,
+
+    /// Constant gravity acceleration in system space, or zero.
+    pub(crate) gravity: Acceleration,
+
+    /// Snow rotation speed and particle lifetime.
+    pub(crate) timing: PrecipitationTiming,
+}
+
+impl PrecipitationMotion {
+    /// Returns whether gravity-driven motion is active for this system.
+    #[must_use]
+    pub(crate) fn gravity_driven(self) -> bool {
+        let gravity = self.gravity;
+
+        (gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && self.timing.life_span > 0.0
+    }
 }
 
 /// Generated particle geometry and shader constants for one system.
@@ -63,32 +171,11 @@ pub(crate) struct PrecipitationGeometry {
     /// Billboard orientation selected by the model.
     pub(crate) billboard: PrecipitationBillboard,
 
-    /// Snow rotation speed in radians per second.
-    pub(crate) rotation_speed: f32,
+    /// Velocity, gravity and timing used by the shader and simulation.
+    pub(crate) motion: PrecipitationMotion,
 
-    /// Velocity in system space used by wrapping and snow rotation.
-    pub(crate) velocity: Velocity,
-
-    /// Constant gravity acceleration in system space, or zero.
-    pub(crate) gravity: Acceleration,
-
-    /// Whether the emitter is a box whose particles are resampled each cycle.
-    pub(crate) spawn_box: bool,
-
-    /// Box emitter centre in system space.
-    pub(crate) spawn_origin: Position,
-
-    /// Full box width vector in system space.
-    pub(crate) spawn_x: Offset,
-
-    /// Full box height vector in system space.
-    pub(crate) spawn_y: Offset,
-
-    /// Full box-depth offset vector in system space, or zero.
-    pub(crate) spawn_extent: Offset,
-
-    /// Particle lifetime in seconds for gravity-driven motion.
-    pub(crate) life_span: f32,
+    /// Emitter spawn volume basis in system space.
+    pub(crate) spawn: BoxSpawn,
 
     /// Optional size growth and fade over the particle lifetime.
     pub(crate) grow_fade: Option<PrecipitationGrowFade>,
@@ -100,7 +187,7 @@ pub(crate) struct PrecipitationGeometry {
     pub(crate) bounds: Bounds,
 
     /// Capped particle count generated for the template.
-    pub(crate) particle_count: u16,
+    pub(crate) particle_count: ParticleCount,
 
     /// Generated vertices in particle order.
     pub(crate) vertices: Vec<PrecipitationVertex>,
@@ -124,7 +211,8 @@ pub(crate) fn build_geometry(
 impl PrecipitationGeometry {
     /// Builds generated geometry consuming draws from the shared random stream.
     pub(crate) fn from_random(system: &PrecipitationSystem, random: &mut Random) -> Option<Self> {
-        let template = Template::from_template(&system.template, system.emitter.initial_radius)?;
+        let template =
+            Template::from_template(&system.template, system.emitter.parameters.initial_radius)?;
         let count = system.emitter.particle_count().min(template.count_cap);
 
         if count == 0 {
@@ -138,7 +226,7 @@ impl PrecipitationGeometry {
         let mut bounds = Bounds::from_volume(&system.emitter.volume, &transform);
         bounds.extend_z(
             velocity.z,
-            system.emitter.life_span,
+            system.emitter.parameters.life_span,
             transform.translation.z,
         );
 
@@ -155,19 +243,19 @@ impl PrecipitationGeometry {
 
         Some(Self {
             billboard: system.billboard,
-            rotation_speed: system.rotation_speed,
-            velocity,
-            gravity: system.gravity,
-            spawn_box: spawn.is_box,
-            spawn_origin: spawn.origin,
-            spawn_x: spawn.x,
-            spawn_y: spawn.y,
-            spawn_extent: spawn.z,
-            life_span: system.emitter.life_span,
+            motion: PrecipitationMotion {
+                velocity,
+                gravity: system.gravity,
+                timing: PrecipitationTiming {
+                    rotation_speed: system.dynamics.rotation_speed,
+                    life_span: system.emitter.parameters.life_span,
+                },
+            },
+            spawn,
             grow_fade: system.grow_fade,
             placement: system.placement,
             bounds,
-            particle_count: count,
+            particle_count: ParticleCount::new(count),
             vertices,
             indices,
         })
@@ -175,9 +263,10 @@ impl PrecipitationGeometry {
 }
 
 /// Box emitter sampling vectors in system space.
-struct BoxSpawn {
-    /// Whether the volume is a box.
-    is_box: bool,
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BoxSpawn {
+    /// Whether the emitter volume is a box.
+    shape: EmitterShape,
 
     /// Box centre in system space.
     origin: Position,
@@ -192,31 +281,62 @@ struct BoxSpawn {
     z: Offset,
 }
 
-/// Returns the box spawn basis in system space, or zero for other volumes.
-fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
-    let PrecipitationVolume::Box {
-        transform,
-        width,
-        height,
-        depth,
-    } = volume
-    else {
-        return BoxSpawn {
-            is_box: false,
+impl BoxSpawn {
+    /// Builds the zero-sized spawn basis used by non-box emitters.
+    const fn empty() -> Self {
+        Self {
+            shape: EmitterShape::new(false),
             origin: Position::ZERO,
             x: Offset::ZERO,
             y: Offset::ZERO,
             z: Offset::ZERO,
-        };
-    };
-    let scale = transform.scale;
+        }
+    }
 
-    let x = transform.apply_direction(Direction::from_xy(width * scale, 0.0));
-    let y = transform.apply_direction(Direction::from_xy(0.0, height * scale));
-    let z = transform.apply_direction(Direction::from_xz(0.0, depth * scale));
+    /// Returns whether the emitter volume is a box.
+    #[must_use]
+    pub(crate) const fn is_box(self) -> bool {
+        self.shape.is_box()
+    }
+
+    /// Returns the box centre in system space.
+    #[must_use]
+    pub(crate) const fn origin(self) -> Position {
+        self.origin
+    }
+
+    /// Returns the full box width vector in system space.
+    #[must_use]
+    pub(crate) const fn x(self) -> Offset {
+        self.x
+    }
+
+    /// Returns the full box height vector in system space.
+    #[must_use]
+    pub(crate) const fn y(self) -> Offset {
+        self.y
+    }
+
+    /// Returns the full box-depth vector in system space.
+    #[must_use]
+    pub(crate) const fn z(self) -> Offset {
+        self.z
+    }
+}
+
+/// Returns the box spawn basis in system space, or zero for other volumes.
+fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
+    let PrecipitationVolume::Box { transform, size } = volume else {
+        return BoxSpawn::empty();
+    };
+    let scale = transform.scale.value();
+
+    let x = transform.apply_direction(Direction::from_xy(size.width * scale, 0.0));
+    let y = transform.apply_direction(Direction::from_xy(0.0, size.height * scale));
+    let z = transform.apply_direction(Direction::from_xz(0.0, size.depth * scale));
 
     BoxSpawn {
-        is_box: true,
+        shape: EmitterShape::new(true),
         origin: transform.apply_point(Position::ZERO),
         x: Offset::new(x.x, x.y, x.z),
         y: Offset::new(y.x, y.y, y.z),
@@ -226,9 +346,11 @@ fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
 
 /// Samples the initial particle velocity from the emitter's angle parameters.
 fn initial_velocity(emitter: &PrecipitationEmitter, random: &mut Random) -> Velocity {
-    let speed = emitter.speed + emitter.speed_variation * (random.unit() - 0.5);
-    let declination = emitter.declination + emitter.declination_variation * random.symmetric();
-    let planar = emitter.planar_angle + emitter.planar_angle_variation * random.symmetric();
+    let parameters = &emitter.parameters;
+    let speed = parameters.speed + parameters.speed_variation * (random.unit() - 0.5);
+    let declination =
+        parameters.declination + parameters.declination_variation * random.symmetric();
+    let planar = parameters.planar_angle + parameters.planar_angle_variation * random.symmetric();
     let planar_angle = SinCos::from_angle(planar);
     let declination_angle = SinCos::from_angle(declination);
 

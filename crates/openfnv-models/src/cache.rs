@@ -15,10 +15,10 @@ use crate::collision::shapes::LocalColliders;
 /// Maximum parsed models retained by one shared model cache.
 const MAX_CACHED_MODELS: usize = 256;
 
-/// Snapshot of the shared parsed-model cache bounds and counters.
+/// Bounds, residency and lookup counters shared by bounded caches.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ModelCacheMetrics {
-    /// Parsed entries currently retained, including cached misses.
+pub struct CacheStats {
+    /// Entries currently retained, including cached misses.
     pub entries: usize,
 
     /// Configured maximum retained entries.
@@ -32,9 +32,37 @@ pub struct ModelCacheMetrics {
 
     /// Entries evicted to stay within the bound.
     pub evictions: u64,
+}
+
+/// Count of lookups that shared another caller's in-flight load.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CoalescedLoads {
+    /// Lookups that waited for another caller's load.
+    count: u64,
+}
+
+impl CoalescedLoads {
+    /// Builds a coalesced-load count from its counter.
+    #[must_use]
+    pub const fn new(count: u64) -> Self {
+        Self { count }
+    }
+
+    /// Returns the number of coalesced lookups.
+    #[must_use]
+    pub const fn count(self) -> u64 {
+        self.count
+    }
+}
+
+/// Snapshot of the shared parsed-model cache bounds and counters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ModelCacheMetrics {
+    /// Shared cache bounds, residency and lookup counters.
+    pub stats: CacheStats,
 
     /// Lookups that waited for another caller's in-flight load.
-    pub coalesced: u64,
+    pub coalesced: CoalescedLoads,
 }
 
 /// Parsed scene and collision geometry for one model path.
@@ -226,12 +254,14 @@ impl ModelCache {
         let state = self.lock();
 
         ModelCacheMetrics {
-            entries: state.models.len(),
-            max_entries: MAX_CACHED_MODELS,
-            hits: state.hits,
-            misses: state.misses,
-            evictions: state.evictions,
-            coalesced: state.coalesced,
+            stats: CacheStats {
+                entries: state.models.len(),
+                max_entries: MAX_CACHED_MODELS,
+                hits: state.hits,
+                misses: state.misses,
+                evictions: state.evictions,
+            },
+            coalesced: CoalescedLoads::new(state.coalesced),
         }
     }
 
@@ -239,6 +269,8 @@ impl ModelCache {
     pub fn trace_window_cache_metrics(&self, assets: &AssetSource, chunks: ChunkCacheMetrics) {
         let assets = assets.cache_metrics();
         let models = self.metrics();
+        let chunks = chunks.stats;
+        let model_stats = models.stats;
 
         tracing::trace!(
             target: "openfnv_models",
@@ -257,12 +289,12 @@ impl ModelCache {
             asset_coalesced = assets.coalesced,
             asset_missing = assets.missing,
             asset_read_errors = assets.read_errors,
-            model_entries = models.entries,
-            model_max_entries = models.max_entries,
-            model_hits = models.hits,
-            model_misses = models.misses,
-            model_evictions = models.evictions,
-            model_coalesced = models.coalesced,
+            model_entries = model_stats.entries,
+            model_max_entries = model_stats.max_entries,
+            model_hits = model_stats.hits,
+            model_misses = model_stats.misses,
+            model_evictions = model_stats.evictions,
+            model_coalesced = models.coalesced.count(),
             "cache residency"
         );
     }
@@ -311,10 +343,11 @@ mod tests {
     fn starts_with_empty_bounded_metrics() {
         let metrics = ModelCache::default().metrics();
 
-        assert_eq!(metrics.entries, 0);
-        assert_eq!(metrics.max_entries, MAX_CACHED_MODELS);
-        assert_eq!(metrics.hits, 0);
-        assert_eq!(metrics.misses, 0);
-        assert_eq!(metrics.evictions, 0);
+        assert_eq!(metrics.stats.entries, 0);
+        assert_eq!(metrics.stats.max_entries, MAX_CACHED_MODELS);
+        assert_eq!(metrics.stats.hits, 0);
+        assert_eq!(metrics.stats.misses, 0);
+        assert_eq!(metrics.stats.evictions, 0);
+        assert_eq!(metrics.coalesced.count(), 0);
     }
 }

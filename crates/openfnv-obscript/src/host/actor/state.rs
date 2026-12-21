@@ -10,14 +10,16 @@ use super::{ActorStateEditHost, HostAdapter, PLAYER_REFERENCE};
 impl crate::state::SharedState {
     /// Returns one reference's stored essential override when it has been set.
     pub(crate) fn essential_override(&self, form: FormId) -> Option<bool> {
-        self.actors
+        self.actor_state
+            .actors
             .get(&form)
             .and_then(|state| state.essential_override)
     }
 
     /// Stores one disposition override on an actor.
     pub(crate) fn store_disposition(&mut self, form: FormId, target: FormId, value: i32) {
-        self.actors
+        self.actor_state
+            .actors
             .entry(form)
             .or_default()
             .dispositions
@@ -30,7 +32,7 @@ impl crate::state::SharedState {
         form: FormId,
         value: ActorValue,
     ) -> crate::actor_state::ActorValueLayers {
-        let state = self.actors.get(&form);
+        let state = self.actor_state.actors.get(&form);
         let base = state
             .and_then(|state| state.values.get(&value.index()))
             .and_then(|layers| layers.base);
@@ -72,6 +74,7 @@ impl ActorStateEditHost for HostAdapter<'_> {
         }
 
         self.shared
+            .actor_state
             .actors
             .entry(form)
             .or_default()
@@ -138,7 +141,7 @@ impl ActorStateEditHost for HostAdapter<'_> {
             .world
             .perk_by_form(perk)
             .map_or(1, |record| record.max_rank());
-        let state = self.shared.actors.entry(form).or_default();
+        let state = self.shared.actor_state.actors.entry(form).or_default();
         let current = state.perks.get(&perk).copied().unwrap_or(0);
 
         if current >= max_rank {
@@ -185,7 +188,12 @@ impl ActorStateEditHost for HostAdapter<'_> {
 
     fn toggle_invulnerable(&mut self) -> Result<bool, ScriptError> {
         // TODO(#483): confirm whether god and demigod modes need distinct survival effects.
-        let state = self.shared.actors.entry(PLAYER_REFERENCE).or_default();
+        let state = self
+            .shared
+            .actor_state
+            .actors
+            .entry(PLAYER_REFERENCE)
+            .or_default();
         state.invulnerable = !state.invulnerable;
 
         Ok(state.invulnerable)
@@ -202,7 +210,9 @@ impl HostAdapter<'_> {
             return Ok(None);
         }
 
-        Ok(Some(self.shared.actors.entry(form).or_default()))
+        Ok(Some(
+            self.shared.actor_state.actors.entry(form).or_default(),
+        ))
     }
 
     /// Applies one boolean flag edit to a validated actor.
@@ -212,7 +222,7 @@ impl HostAdapter<'_> {
         update: impl FnOnce(&mut super::super::super::actor_state::ActorState),
     ) -> Result<(), ScriptError> {
         if require_actor(self.world, form)? {
-            update(self.shared.actors.entry(form).or_default());
+            update(self.shared.actor_state.actors.entry(form).or_default());
         }
 
         Ok(())
@@ -221,6 +231,7 @@ impl HostAdapter<'_> {
     /// Returns whether an actor is currently protected from death.
     pub(super) fn invulnerable(&self, form: FormId) -> bool {
         self.shared
+            .actor_state
             .actors
             .get(&form)
             .is_some_and(|state| state.invulnerable)
@@ -229,7 +240,7 @@ impl HostAdapter<'_> {
     /// Marks an actor dead and records the clock and optional killer.
     pub(super) fn mark_dead(&mut self, form: FormId, killer: Option<FormId>) {
         let health_max = maximum_value(self.world, self.shared, form, ActorValue::Health);
-        let state = self.shared.actors.entry(form).or_default();
+        let state = self.shared.actor_state.actors.entry(form).or_default();
         let layers = state.layers(ActorValue::Health);
         layers.damage = health_max.max(layers.damage);
         state.dead = true;

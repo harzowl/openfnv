@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_core::{Basis, Offset, Position};
-use openfnv_formats_nif::PrecipitationTransform;
+use openfnv_formats_nif::{PrecipitationTransform, TransformScale};
 use openfnv_game::ActiveActivator;
 
 use super::geometry::Random;
@@ -17,13 +17,34 @@ use super::root::{
 use super::set_root_visibility;
 use super::simulation::FrameHistory;
 
+/// Camera-relative parent entity for scripted precipitation roots.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct WeatherRootEntity {
+    /// Camera-relative weather root entity.
+    entity: Entity,
+}
+
+impl WeatherRootEntity {
+    /// Wraps the weather root entity for scripted root spawning.
+    #[must_use]
+    pub(crate) const fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    /// Returns the weather root entity.
+    #[must_use]
+    pub(crate) const fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
 /// Per-frame inputs used to sync scripted activator roots.
 pub(crate) struct ScriptedFrame<'a> {
     /// Archive source shared with the renderer.
     pub(crate) source: Option<&'a AssetSource>,
 
     /// Camera-relative parent for precipitation model roots.
-    pub(crate) weather_root: Entity,
+    pub(crate) host: WeatherRootEntity,
 
     /// Activators currently enabled by the script runtime.
     pub(crate) activators: &'a [ActiveActivator],
@@ -38,6 +59,22 @@ pub(crate) struct ScriptedFrame<'a> {
     pub(crate) history: &'a FrameHistory,
 }
 
+/// Model path relative to `Data\Meshes` for one scripted activator.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ActivatorModel {
+    /// Model archive path.
+    path: String,
+}
+
+impl ActivatorModel {
+    /// Builds an activator model path from an owned string.
+    fn new(path: &str) -> Self {
+        Self {
+            path: path.to_string(),
+        }
+    }
+}
+
 /// Stable reference identity and model that select one root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ActivatorKey {
@@ -45,7 +82,7 @@ struct ActivatorKey {
     form: FormId,
 
     /// Model path relative to `Data\Meshes`.
-    model: String,
+    model: ActivatorModel,
 }
 
 impl ActivatorKey {
@@ -53,8 +90,37 @@ impl ActivatorKey {
     fn of(activator: &ActiveActivator) -> Self {
         Self {
             form: activator.form,
-            model: activator.model.clone(),
+            model: ActivatorModel::new(&activator.model),
         }
+    }
+}
+
+/// Whether a cached scripted binding is currently enabled.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct ActivatorEnabled {
+    /// Whether the script currently enables the binding.
+    active: bool,
+}
+
+impl ActivatorEnabled {
+    /// Builds the enabled state for a freshly spawned binding.
+    const fn new(active: bool) -> Self {
+        Self { active }
+    }
+
+    /// Marks the binding enabled for the current script sweep.
+    fn activate(&mut self) {
+        self.active = true;
+    }
+
+    /// Marks the binding disabled for the current script sweep.
+    fn deactivate(&mut self) {
+        self.active = false;
+    }
+
+    /// Returns whether the binding is enabled.
+    const fn is_active(self) -> bool {
+        self.active
     }
 }
 
@@ -67,7 +133,7 @@ struct ScriptedRoot {
     root: PrecipitationRoot,
 
     /// Whether the binding is enabled by the script now.
-    active: bool,
+    enabled: ActivatorEnabled,
 }
 
 /// Script-enabled activator roots and the activators they represent.
@@ -95,7 +161,7 @@ impl ScriptedPrecipitation {
         };
 
         for entry in &mut self.entries {
-            entry.active = false;
+            entry.enabled.deactivate();
         }
 
         for activator in frame.activators {
@@ -105,9 +171,9 @@ impl ScriptedPrecipitation {
             if let Some(entry) = self
                 .entries
                 .iter_mut()
-                .find(|entry| !entry.active && entry.key == key)
+                .find(|entry| !entry.enabled.is_active() && entry.key == key)
             {
-                entry.active = true;
+                entry.enabled.activate();
                 set_root_placement(assets, &mut entry.root, placement, transforms);
                 continue;
             }
@@ -121,11 +187,11 @@ impl ScriptedPrecipitation {
                 history: frame.history,
             };
 
-            if let Some(root) = assets.spawn_root(source, frame.weather_root, textures, spawn) {
+            if let Some(root) = assets.spawn_root(source, frame.host.entity(), textures, spawn) {
                 self.entries.push(ScriptedRoot {
                     key,
                     root,
-                    active: true,
+                    enabled: ActivatorEnabled::new(true),
                 });
             }
         }
@@ -164,7 +230,11 @@ impl ScriptedPrecipitation {
         visible: bool,
     ) {
         for entry in &self.entries {
-            set_root_visibility(visibility, entry.root.entity, visible && entry.active);
+            set_root_visibility(
+                visibility,
+                entry.root.entity(),
+                visible && entry.enabled.is_active(),
+            );
         }
     }
 
@@ -186,9 +256,9 @@ fn activator_placement(activator: &ActiveActivator, eye: Position) -> Precipitat
     let position = activator.transform.position;
 
     PrecipitationTransform {
-        rotation: activator.transform.rotation.rotation_matrix(),
+        rotation: activator.transform.rotation.matrix(),
         translation: Offset::new(position.x - eye.x, position.y - eye.y, position.z - eye.z),
-        scale: activator.scale,
+        scale: TransformScale::new(activator.scale),
     }
 }
 
@@ -205,7 +275,7 @@ fn set_root_placement(
 
     root.placement = placement;
 
-    if let Ok(mut transform) = transforms.get_mut(root.entity) {
+    if let Ok(mut transform) = transforms.get_mut(root.entity()) {
         *transform = system_transform(&placement);
     }
 

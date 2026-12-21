@@ -9,7 +9,10 @@ fn visible_cells_report_only_current_cell_chunks() {
     let cell = FormId::from_raw(0x900);
     let reference = FormId::from_raw(0xa00);
 
-    stream.insert_chunk_for_test(ChunkKey::Cell { cell, terrain: 1 });
+    stream.insert_chunk_for_test(ChunkKey::Cell {
+        cell,
+        terrain: crate::scene::chunk::TerrainDigest::new(1),
+    });
     stream.insert_chunk_for_test(ChunkKey::Reference { reference });
 
     assert_eq!(stream.visible_cell_forms().collect::<Vec<_>>(), vec![cell]);
@@ -27,6 +30,24 @@ fn advance_chunk_fades(
         .update_fades(&mut commands, time.delta_secs(), &mut materials);
 }
 
+/// Builds an opaque world material starting at zero chunk fade.
+fn fading_world_material() -> WorldMaterial {
+    let mut material = WorldMaterial::new(
+        bevy::pbr::StandardMaterial::default(),
+        crate::material::world::WorldAlphaPolicy {
+            behavior: crate::material::world::WorldAlphaBehavior {
+                blend: false,
+                alpha_test: None,
+            },
+            coverage: crate::material::world::CoverageMode::Off,
+        },
+    );
+
+    material.set_chunk_fade_alpha(0.0);
+
+    material
+}
+
 /// Builds a test app with one chunk fading into the scene window.
 fn fading_chunk_app() -> (App, Entity, Handle<WorldMaterial>, FormId, ChunkKey) {
     let mut app = App::new();
@@ -35,31 +56,23 @@ fn fading_chunk_app() -> (App, Entity, Handle<WorldMaterial>, FormId, ChunkKey) 
         .insert_resource(Assets::<WorldMaterial>::default())
         .add_systems(Update, advance_chunk_fades);
 
-    let mut material = WorldMaterial::new(
-        bevy::pbr::StandardMaterial::default(),
-        crate::material::world::WorldAlphaPolicy {
-            blend: false,
-            alpha_test: None,
-            coverage: crate::material::world::CoverageMode::Off,
-        },
-    );
-
-    material.set_chunk_fade_alpha(0.0);
-
     let material = app
         .world_mut()
         .resource_mut::<Assets<WorldMaterial>>()
-        .add(material);
+        .add(fading_world_material());
 
     let root = app
         .world_mut()
         .spawn((Transform::IDENTITY, Visibility::Visible))
         .id();
     let cell = FormId::from_raw(0x900);
-    let key = ChunkKey::Cell { cell, terrain: 0 };
+    let key = ChunkKey::Cell {
+        cell,
+        terrain: crate::scene::chunk::TerrainDigest::new(0),
+    };
     let mut chunk = SpawnedChunk {
         key,
-        root,
+        root: crate::scene::spawn::ChunkRoot::new(root),
         entities: Vec::new(),
         meshes: Vec::new(),
         materials: vec![SpawnedMaterial::World {

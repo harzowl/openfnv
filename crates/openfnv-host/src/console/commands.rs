@@ -38,7 +38,9 @@ pub(crate) fn execute_line_result(
     settings: Option<&mut RenderSettings>,
 ) -> CommandResult {
     match ParsedInput::parse(line, host) {
-        Ok(ParsedInput::Set { global, value }) => command_handlers::run_set(global, value, host),
+        Ok(ParsedInput::Set { global, assigned }) => {
+            command_handlers::run_set(global, *assigned, host)
+        }
         Ok(ParsedInput::Command { invocation }) => invocation.execute(host, data, settings),
         Err(error) if error.is_empty() => CommandResult::done(),
         Err(error) => CommandResult::error(error),

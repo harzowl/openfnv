@@ -13,5 +13,5 @@ mod source;
 mod tests;
 
 pub use cache::AssetCacheMetrics;
-pub use error::{AssetError, Result};
+pub use error::{ArchiveFailure, ArchiveName, AssetError, Result};
 pub use source::AssetSource;

@@ -25,7 +25,7 @@ fn parses_triangle_geometry() {
     assert!(data.normals.is_empty());
     assert!(data.uvs.is_empty());
     assert_eq!(data.indices, [0, 1, 2]);
-    assert_eq!(data.bound_radius, 1.0);
+    assert_eq!(data.bounds.radius.value(), 1.0);
 }
 
 #[test]

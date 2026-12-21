@@ -15,6 +15,10 @@ use bevy::pbr;
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 
+mod visual;
+
+use visual::{MoonEntities, MoonMaterialHandles, MoonMaterials, MoonShadowReady, MoonVisual};
+
 /// Moon quad radius in the retail sky coordinate system.
 const MOON_RADIUS: f32 = 512.0;
 
@@ -26,33 +30,6 @@ const MOON_SHADOW_DEPTH_BIAS: f32 = -1_400_000.0;
 
 /// Depth bias placing moon quads after their shadows and before clouds.
 const MOON_DEPTH_BIAS: f32 = -1_300_000.0;
-
-/// Spawned entities and materials for one moon.
-struct MoonVisual {
-    /// Root entity carrying the orbital transform.
-    root: Entity,
-
-    /// Moon phase quad entity.
-    moon: Entity,
-
-    /// Shadow quad entity.
-    shadow: Entity,
-
-    /// Moon phase material.
-    moon_material: Handle<SkyBillboardMaterial>,
-
-    /// Material applied to the moon's shadow quad.
-    ///
-    /// Uses the shared shadow texture and is kept separate from the phase
-    /// material because its opacity follows a different curve.
-    shadow_material: Handle<SkyBillboardMaterial>,
-
-    /// Phase texture path currently bound.
-    phase_texture: Option<&'static str>,
-
-    /// Whether the shared shadow texture decoded.
-    shadow_ready: bool,
-}
 
 /// Resource tracking spawned moon visuals and decoded moon textures.
 #[derive(Resource, Default)]
@@ -75,6 +52,14 @@ pub(crate) struct MoonRoot;
 #[derive(Component)]
 pub(crate) struct MoonChild;
 
+/// Visibility component of one moon root.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct MoonRootVisibility {
+    /// Visibility shared with the moon siblings.
+    visibility: &'static mut Visibility,
+}
+
 /// Transform and visibility components of one moon root.
 #[derive(QueryData)]
 #[query_data(mutable)]
@@ -83,7 +68,7 @@ pub(crate) struct MoonRootComponents {
     transform: &'static mut Transform,
 
     /// Visibility shared with the moon siblings.
-    visibility: &'static mut Visibility,
+    visibility: MoonRootVisibility,
 }
 
 /// Selects moon roots while excluding their moon and shadow children.
@@ -214,22 +199,34 @@ fn apply_textures(
     source: &AssetSource,
     look: &MoonLook,
 ) {
-    if visual.phase_texture != look.texture {
+    if visual.phase_texture != look.textures.texture {
         let texture = look
+            .textures
             .texture
             .and_then(|path| sky_texture(source, &mut render.images, textures, path));
-        visual.phase_texture = look.texture;
+        visual.phase_texture = look.textures.texture;
 
-        if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
+        if let Some(mut material) = render
+            .sky_billboards
+            .get_mut(&visual.materials.handles.moon)
+        {
             material.base_color_texture = texture;
         }
     }
 
-    if !visual.shadow_ready {
-        let texture = sky_texture(source, &mut render.images, textures, look.shadow_texture);
-        visual.shadow_ready = texture.is_some();
+    if !visual.materials.shadow_ready.is_ready() {
+        let texture = sky_texture(
+            source,
+            &mut render.images,
+            textures,
+            look.textures.shadow_texture,
+        );
+        visual.materials.shadow_ready.set_ready(texture.is_some());
 
-        if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
+        if let Some(mut material) = render
+            .sky_billboards
+            .get_mut(&visual.materials.handles.shadow)
+        {
             material.base_color_texture = texture;
         }
     }
@@ -242,35 +239,42 @@ fn color_materials(
     sky: &crate::sky::SkyLook,
     look: &MoonLook,
 ) {
-    let brightness = sky.image_space.sky_brightness;
+    let brightness = sky.image_space.lighting.sky_brightness;
 
-    if let Some(mut material) = render.sky_billboards.get_mut(&visual.moon_material) {
-        material.set_base_color(Color::linear_rgba(1.0, 1.0, 1.0, look.alpha));
+    if let Some(mut material) = render
+        .sky_billboards
+        .get_mut(&visual.materials.handles.moon)
+    {
+        material.set_base_color(Color::linear_rgba(1.0, 1.0, 1.0, look.opacity.alpha));
         material.set_sky_brightness(brightness);
     }
 
-    if let Some(mut material) = render.sky_billboards.get_mut(&visual.shadow_material) {
-        material.set_base_color(retail_color_alpha(sky.sky.upper, look.shadow_alpha));
+    if let Some(mut material) = render
+        .sky_billboards
+        .get_mut(&visual.materials.handles.shadow)
+    {
+        material.set_base_color(retail_color_alpha(sky.sky.upper, look.opacity.shadow_alpha));
         material.set_sky_brightness(brightness);
     }
 }
 
 /// Updates root orbital rotation and moon/shadow culling.
 fn set_visibility(visual: &MoonVisual, look: &MoonLook, views: &mut MoonViews) {
-    let moon_visible = look.alpha > 0.0 && visual.phase_texture.is_some();
-    let shadow_visible = look.shadow_alpha > 0.0 && visual.shadow_ready;
+    let moon_visible = look.opacity.alpha > 0.0 && visual.phase_texture.is_some();
+    let shadow_visible =
+        look.opacity.shadow_alpha > 0.0 && visual.materials.shadow_ready.is_ready();
 
-    if let Ok(mut root) = views.roots.get_mut(visual.root) {
-        root.transform.rotation = look.rotation;
-        *root.visibility = if moon_visible || shadow_visible {
+    if let Ok(mut root) = views.roots.get_mut(visual.entities.root) {
+        root.transform.rotation = look.orbit.rotation;
+        *root.visibility.visibility = if moon_visible || shadow_visible {
             Visibility::Visible
         } else {
             Visibility::Hidden
         };
     }
 
-    set_child_visibility(&mut views.children, visual.moon, moon_visible);
-    set_child_visibility(&mut views.children, visual.shadow, shadow_visible);
+    set_child_visibility(&mut views.children, visual.entities.moon, moon_visible);
+    set_child_visibility(&mut views.children, visual.entities.shadow, shadow_visible);
 }
 
 /// Sets one moon child visibility.
@@ -313,8 +317,7 @@ fn despawn_visual(commands: &mut Commands, state: &mut MoonsState, secunda: bool
         return;
     };
 
-    commands.entity(visual.root).despawn_children();
-    commands.entity(visual.root).despawn();
+    visual.entities.despawn(commands);
 }
 
 /// Builds a moon quad mesh in sky coordinates.
@@ -350,13 +353,12 @@ fn spawn_visual(
     look: &MoonLook,
 ) -> Option<MoonVisual> {
     let materials = spawn_materials(render, state, source, look);
-    let moon_material = materials.moon_material;
-    let shadow_material = materials.shadow_material;
-    let shadow_ready = materials.shadow_ready;
+    let moon_material = materials.handles.moon.clone();
+    let shadow_material = materials.handles.shadow.clone();
     let scale = SKY_RADIUS / RETAIL_SKY_RADIUS;
     let mesh = render
         .meshes
-        .add(moon_mesh(look.size * scale, MOON_RADIUS * scale));
+        .add(moon_mesh(look.orbit.size * scale, MOON_RADIUS * scale));
     let root = render
         .commands
         .spawn((
@@ -370,26 +372,10 @@ fn spawn_visual(
     let moon = spawn_quad(render, mesh, moon_material.clone(), root);
 
     Some(MoonVisual {
-        root,
-        moon,
-        shadow,
-        moon_material,
-        shadow_material,
+        entities: MoonEntities::new(root, moon, shadow),
         phase_texture: None,
-        shadow_ready,
+        materials,
     })
-}
-
-/// Spawned moon phase and shadow materials with shadow texture readiness.
-struct MoonMaterials {
-    /// Additive material for the moon phase quad.
-    moon_material: Handle<SkyBillboardMaterial>,
-
-    /// Alpha material for the moon shadow quad.
-    shadow_material: Handle<SkyBillboardMaterial>,
-
-    /// Whether the shared shadow texture decoded and bound successfully.
-    shadow_ready: bool,
 }
 
 /// Creates the additive moon and shadow materials and binds the shadow map.
@@ -417,7 +403,7 @@ fn spawn_materials(
         source,
         &mut render.images,
         &mut state.textures,
-        look.shadow_texture,
+        look.textures.shadow_texture,
     );
 
     if let Some(texture) = &shadow_texture
@@ -427,9 +413,11 @@ fn spawn_materials(
     }
 
     MoonMaterials {
-        moon_material,
-        shadow_material,
-        shadow_ready: shadow_texture.is_some(),
+        handles: MoonMaterialHandles {
+            moon: moon_material,
+            shadow: shadow_material,
+        },
+        shadow_ready: MoonShadowReady::new(shadow_texture.is_some()),
     }
 }
 

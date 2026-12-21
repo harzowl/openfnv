@@ -110,25 +110,20 @@ fn add_and_list_count(fixture: &mut Fixture, reference: u16, count: i32) -> f64 
     fixture.call(0x02f, Some(PLAYER), &[ref_arg(reference)])
 }
 
-#[test]
-fn applies_chance_globals_and_per_item_count_rolls() {
-    let mut fixture = fixture();
-    assert_eq!(add_and_list_count(&mut fixture, 16, 1), 0.0);
-
-    fixture.shared.globals.insert(LEVELED_GLOBAL, 0.0);
-    assert_eq!(add_and_list_count(&mut fixture, 16, 1), 1.0);
-
+fn add_chance_none_leveled_item(fixture: &mut Fixture) -> u16 {
     let each = FormId::from_raw(0x0100_0880);
     let handle = fixture
         .world
         .add_form(each, RecordKind::LeveledItem, 0)
         .expect("eached form");
     let entry = |item| LeveledItemEntry {
-        level: 1,
         item,
-        count: 1,
+        values: openfnv_data::LeveledItemEntryValues {
+            level: 1,
+            count: 1,
+            extra: 0,
+        },
         owner: None,
-        extra: 0,
         condition: None,
     };
     fixture
@@ -149,7 +144,24 @@ fn applies_chance_globals_and_per_item_count_rolls() {
         .script
         .references
         .push(ScriptReference::Form { form: each });
-    fixture.shared.random = RandomGenerator::with_seed(1);
+
+    index
+}
+
+#[test]
+fn applies_chance_globals_and_per_item_count_rolls() {
+    let mut fixture = fixture();
+    assert_eq!(add_and_list_count(&mut fixture, 16, 1), 0.0);
+
+    fixture
+        .shared
+        .global_vars
+        .globals
+        .insert(LEVELED_GLOBAL, 0.0);
+    assert_eq!(add_and_list_count(&mut fixture, 16, 1), 1.0);
+
+    let index = add_chance_none_leveled_item(&mut fixture);
+    fixture.shared.clock.random = RandomGenerator::with_seed(1);
     fixture.call(0x002, Some(PLAYER), &[ref_arg(index), integer(3)]);
     assert_eq!(fixture.call(0x02f, Some(PLAYER), &[ref_arg(index)]), 2.0);
     assert_eq!(fixture.call(0x02f, Some(PLAYER), &[ref_arg(2)]), 3.0);

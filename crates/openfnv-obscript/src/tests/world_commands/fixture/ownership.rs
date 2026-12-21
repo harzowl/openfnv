@@ -8,6 +8,11 @@ use super::{ACTOR_BASE, ACTOR_REF, FACTION, OWNED_CELL, PLAYER_BASE, add, place,
 
 /// Adds actor bases, a faction, an owned cell and an actor reference.
 pub(super) fn seed_ownership(world: &mut World) {
+    seed_actor_bases(world);
+    seed_owned_cell(world);
+}
+
+fn seed_actor_bases(world: &mut World) {
     add(world, PLAYER_BASE, RecordKind::ActorBase, 0);
 
     let player_base = world.form(PLAYER_BASE).expect("player base");
@@ -34,13 +39,15 @@ pub(super) fn seed_ownership(world: &mut World) {
             ActorBase {
                 factions: vec![ActorFaction {
                     faction: FACTION,
-                    rank: 1,
+                    membership: openfnv_data::ActorFactionRank { rank: 1 },
                 }],
                 ..ActorBase::default()
             },
         )
         .expect("actor base data");
+}
 
+fn seed_owned_cell(world: &mut World) {
     add(world, OWNED_CELL, RecordKind::Cell, 0);
 
     let owned_cell = world.form(OWNED_CELL).expect("owned cell");
@@ -49,8 +56,10 @@ pub(super) fn seed_ownership(world: &mut World) {
         .add_cell(
             owned_cell,
             CellData {
-                owner: Some(FACTION),
-                faction_rank: 1,
+                ownership: openfnv_data::CellOwnership {
+                    owner: Some(FACTION),
+                    faction_rank: 1,
+                },
                 ..CellData::default()
             },
             None,

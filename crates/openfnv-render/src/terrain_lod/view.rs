@@ -14,18 +14,29 @@ use super::settings::{DlodSettings, lod_worldspace};
 use super::tree::{LodNodeKey, LodView};
 use super::{TerrainLodRequest, TerrainLodService};
 
-/// Cheap inputs that determine the selected terrain LOD nodes and blocks.
+/// Player position bits captured for the terrain LOD selection key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct LodSelectionKey {
-    /// Root worldspace FormID.
-    root_id: FormId,
-
+struct SelectionPoint {
     /// Player position X bits.
     x_bits: u32,
 
     /// Player position Y bits.
     y_bits: u32,
+}
 
+impl SelectionPoint {
+    /// Captures a player position as its component bits.
+    fn new(position: openfnv_core::Position) -> Self {
+        Self {
+            x_bits: position.x.to_bits(),
+            y_bits: position.y.to_bits(),
+        }
+    }
+}
+
+/// Loaded window grid context captured for the terrain LOD selection key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SelectionGrid {
     /// Loaded window centre grid X.
     cell_x: i32,
 
@@ -34,7 +45,22 @@ pub(super) struct LodSelectionKey {
 
     /// Loaded window side in cells.
     grid_size: i32,
+}
 
+impl SelectionGrid {
+    /// Builds the loaded window grid context.
+    const fn new(cell_x: i32, cell_y: i32, grid_size: i32) -> Self {
+        Self {
+            cell_x,
+            cell_y,
+            grid_size,
+        }
+    }
+}
+
+/// Terrain LOD distance tuning bits captured for the selection key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SelectionDistances {
     /// Split-distance multiplier bits.
     split_bits: u32,
 
@@ -49,7 +75,24 @@ pub(super) struct LodSelectionKey {
 
     /// Distant-object high-model threshold bits.
     block_low_bits: u32,
+}
 
+impl SelectionDistances {
+    /// Captures the numeric LOD tuning values as bits.
+    fn from_lod(lod: Lod) -> Self {
+        Self {
+            split_bits: lod.terrain.split_distance_multiplier.to_bits(),
+            morph_start_bits: lod.terrain.morph_start_distance_multiplier.to_bits(),
+            morph_end_bits: lod.terrain.morph_end_distance_multiplier.to_bits(),
+            block_load_bits: lod.distances.block_load_distance.to_bits(),
+            block_low_bits: lod.distances.block_load_distance_low.to_bits(),
+        }
+    }
+}
+
+/// Terrain LOD display flags captured for the selection key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SelectionDisplay {
     /// Whether terrain LOD land is displayed.
     display_lod_land: bool,
 
@@ -60,6 +103,73 @@ pub(super) struct LodSelectionKey {
     use_distant_object_blocks: bool,
 }
 
+impl SelectionDisplay {
+    /// Captures the LOD display and block toggles.
+    const fn from_lod(lod: Lod) -> Self {
+        Self {
+            display_lod_land: lod.terrain.display_lod_land,
+            display_lod_buildings: lod.terrain.display_lod_buildings,
+            use_distant_object_blocks: lod.terrain.use_distant_object_blocks,
+        }
+    }
+}
+
+/// Cheap inputs that determine the selected terrain LOD nodes and blocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct LodSelectionKey {
+    /// Root worldspace FormID.
+    root_id: FormId,
+
+    /// Player position bits.
+    position: SelectionPoint,
+
+    /// Loaded window grid context.
+    grid: SelectionGrid,
+
+    /// Terrain LOD distance tuning bits.
+    distances: SelectionDistances,
+
+    /// Terrain LOD display flags.
+    display: SelectionDisplay,
+}
+
+/// Worldspace editor ID used for terrain LOD asset path building.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct WorldspaceName {
+    /// Worldspace editor ID.
+    name: String,
+}
+
+impl WorldspaceName {
+    /// Builds a worldspace name from its editor ID.
+    fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+        }
+    }
+
+    /// Returns whether the name is empty.
+    fn is_empty(&self) -> bool {
+        self.name.is_empty()
+    }
+
+    /// Returns the editor ID as a string slice.
+    fn as_str(&self) -> &str {
+        &self.name
+    }
+
+    /// Replaces the editor ID with a new name.
+    fn set(&mut self, name: &str) {
+        self.name.clear();
+        self.name.push_str(name);
+    }
+
+    /// Consumes the owner and returns the owned editor ID.
+    fn into_string(self) -> String {
+        self.name
+    }
+}
+
 /// Latest terrain LOD quadtree view and cached worldspace settings.
 #[derive(Resource, Default)]
 pub(crate) struct TerrainLodViewState {
@@ -67,7 +177,7 @@ pub(crate) struct TerrainLodViewState {
     worldspace: Option<FormId>,
 
     /// Worldspace editor ID for asset path building.
-    worldspace_name: String,
+    worldspace_name: WorldspaceName,
 
     /// Parsed settings, or `None` when this worldspace has no LOD file.
     pub(super) settings: Option<DlodSettings>,
@@ -133,19 +243,40 @@ fn clear_lod_view(state: &mut TerrainLodViewState) -> Option<TerrainLodRequest> 
     had_view.then(TerrainLodRequest::default)
 }
 
-/// Root LOD worldspace identity and current exterior cell grid context.
-struct LodCellContext {
-    /// Root worldspace FormID used for cache and LOD settings identity.
-    root_id: FormId,
-
-    /// Worldspace editor ID used to build LOD asset paths.
-    worldspace_name: String,
-
+/// Exterior cell grid context for one root LOD worldspace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LodCellGrid {
     /// Current cell exterior grid X coordinate.
     cell_x: i32,
 
     /// Current cell exterior grid Y coordinate.
     cell_y: i32,
+}
+
+impl LodCellGrid {
+    /// Builds the exterior cell grid context.
+    const fn new(cell_x: i32, cell_y: i32) -> Self {
+        Self { cell_x, cell_y }
+    }
+}
+
+/// Worldspace editor ID and exterior grid context for one LOD cell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LodCellLocation {
+    /// Worldspace editor ID used to build LOD asset paths.
+    name: WorldspaceName,
+
+    /// Current cell exterior grid coordinates.
+    grid: LodCellGrid,
+}
+
+/// Root LOD worldspace identity and current exterior cell grid context.
+struct LodCellContext {
+    /// Root worldspace FormID used for cache and LOD settings identity.
+    root_id: FormId,
+
+    /// Worldspace editor ID and current cell exterior grid context.
+    location: LodCellLocation,
 }
 
 /// Resolves the root LOD worldspace, its editor ID and the current cell.
@@ -161,9 +292,10 @@ fn lod_cell_context(world: &World, cell: openfnv_world::CellHandle) -> Option<Lo
 
     Some(LodCellContext {
         root_id,
-        worldspace_name: name,
-        cell_x: grid.x,
-        cell_y: grid.y,
+        location: LodCellLocation {
+            name: WorldspaceName::new(&name),
+            grid: LodCellGrid::new(grid.x, grid.y),
+        },
     })
 }
 
@@ -179,7 +311,7 @@ fn load_lod_settings(
     }
 
     state.worldspace = Some(root_id);
-    state.worldspace_name = worldspace_name.to_string();
+    state.worldspace_name.set(worldspace_name);
     state.settings = DlodSettings::load(assets, worldspace_name);
 }
 
@@ -197,17 +329,11 @@ fn update_lod_view(
         return clear_lod_view(state);
     };
     let root_id = context.root_id;
-    let worldspace_name = context.worldspace_name;
-    load_lod_settings(state, assets, root_id, &worldspace_name);
+    let name = context.location.name;
+    let grid = context.location.grid;
+    load_lod_settings(state, assets, root_id, name.as_str());
 
-    let key = selection_key(
-        root_id,
-        position,
-        context.cell_x,
-        context.cell_y,
-        grid_size,
-        lod,
-    );
+    let key = selection_key(root_id, position, grid.cell_x, grid.cell_y, grid_size, lod);
 
     if state.selection_key == Some(key) {
         return None;
@@ -220,15 +346,15 @@ fn update_lod_view(
     let view = LodView {
         x: position.x,
         y: position.y,
-        cell_x: context.cell_x,
-        cell_y: context.cell_y,
+        cell_x: grid.cell_x,
+        cell_y: grid.cell_y,
         grid_size,
-        split_distance_mult: lod.split_distance_multiplier,
-        morph_start_distance_mult: lod.morph_start_distance_multiplier,
-        morph_end_distance_mult: lod.morph_end_distance_multiplier,
+        split_distance_mult: lod.terrain.split_distance_multiplier,
+        morph_start_distance_mult: lod.terrain.morph_start_distance_multiplier,
+        morph_end_distance_mult: lod.terrain.morph_end_distance_multiplier,
     };
 
-    select_lod_request(state, key, root_id, worldspace_name, view, &lod)
+    select_lod_request(state, key, root_id, name.into_string(), view, &lod)
 }
 
 /// Builds the cheap key that determines quadtree selection.
@@ -242,25 +368,16 @@ fn selection_key(
 ) -> LodSelectionKey {
     LodSelectionKey {
         root_id,
-        x_bits: position.x.to_bits(),
-        y_bits: position.y.to_bits(),
-        cell_x,
-        cell_y,
-        grid_size,
-        split_bits: lod.split_distance_multiplier.to_bits(),
-        morph_start_bits: lod.morph_start_distance_multiplier.to_bits(),
-        morph_end_bits: lod.morph_end_distance_multiplier.to_bits(),
-        block_load_bits: lod.block_load_distance.to_bits(),
-        block_low_bits: lod.block_load_distance_low.to_bits(),
-        display_lod_land: lod.display_lod_land,
-        display_lod_buildings: lod.display_lod_buildings,
-        use_distant_object_blocks: lod.use_distant_object_blocks,
+        position: SelectionPoint::new(position),
+        grid: SelectionGrid::new(cell_x, cell_y, grid_size),
+        distances: SelectionDistances::from_lod(lod),
+        display: SelectionDisplay::from_lod(lod),
     }
 }
 
 /// Selects terrain leaf nodes unless terrain LOD display is disabled.
 fn selected_nodes(settings: &DlodSettings, view: LodView, lod: &Lod) -> Vec<LodNodeKey> {
-    if lod.display_lod_land {
+    if lod.terrain.display_lod_land {
         settings.select_nodes(view)
     } else {
         Vec::new()
@@ -294,8 +411,8 @@ fn same_blocks(
 
     let mut left = left.to_vec();
     let mut right = right.to_vec();
-    left.sort_by_key(|block| (block.node, block.high));
-    right.sort_by_key(|block| (block.node, block.high));
+    left.sort_by_key(|block| (block.node, block.detail));
+    right.sort_by_key(|block| (block.node, block.detail));
 
     left == right
 }
@@ -339,69 +456,4 @@ fn select_lod_request(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::terrain_lod::objects::ObjectBlockRequest;
-    use crate::terrain_lod::tree::LodNodeKey;
-
-    /// Builds one object block selection request.
-    fn block(x: i16, high: bool) -> ObjectBlockRequest {
-        ObjectBlockRequest {
-            node: LodNodeKey { level: 4, x, y: 0 },
-            high,
-        }
-    }
-
-    #[test]
-    fn same_blocks_ignores_nearest_first_reordering() {
-        let left = [block(0, false), block(4, true)];
-        let right = [block(4, true), block(0, false)];
-
-        assert!(same_blocks(&left, &right));
-        assert!(!same_blocks(&left, &[block(0, false)]));
-        assert!(!same_blocks(&left, &[block(0, true), block(4, true)]));
-    }
-
-    #[test]
-    fn lod_display_toggles_change_the_selection_inputs() {
-        let lod = Lod::default();
-        let settings = crate::terrain_lod::tests::wasteland_settings();
-        let view = crate::terrain_lod::tests::goodsprings_view();
-        let key = |lod| {
-            selection_key(
-                FormId::from_raw(0x800),
-                openfnv_core::Position::new(view.x, view.y, 0.0),
-                view.cell_x,
-                view.cell_y,
-                view.grid_size,
-                lod,
-            )
-        };
-        let base = key(lod);
-
-        assert_eq!(
-            selected_nodes(&settings, view, &lod),
-            settings.select_nodes(view)
-        );
-
-        let hidden = Lod {
-            display_lod_land: false,
-            ..lod
-        };
-        assert!(selected_nodes(&settings, view, &hidden).is_empty());
-
-        for changed in [
-            hidden,
-            Lod {
-                display_lod_buildings: false,
-                ..lod
-            },
-            Lod {
-                use_distant_object_blocks: false,
-                ..lod
-            },
-        ] {
-            assert_ne!(base, key(changed));
-        }
-    }
-}
+mod tests;

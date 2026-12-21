@@ -23,7 +23,7 @@ const GAME_DAYS: &str = "GameDaysPassed";
 impl Session {
     /// Replaces the plugin list recorded in saves written by this session.
     pub fn set_plugins(&mut self, plugins: Vec<String>) {
-        self.plugins = plugins;
+        self.persistence.plugins = plugins;
     }
 
     /// Returns whole seconds of play time recorded for the save header.
@@ -47,7 +47,7 @@ impl Session {
 
         Ok(SaveDocument {
             header,
-            plugins: self.plugins.clone(),
+            plugins: self.persistence.plugins.clone(),
             state,
         })
     }
@@ -81,6 +81,7 @@ impl Session {
         let cell = self.resolve_cell(&loaded.state.place)?;
         let (cell_id, worldspace) = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -127,6 +128,7 @@ impl Session {
 
         {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -144,10 +146,7 @@ impl Session {
 
     /// Builds the domain state written to the location and globals blocks.
     fn snapshot(&self, pose: crate::Pose) -> Result<SaveState> {
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let world = self.read_world();
         let cell = world
             .cell(self.player.cell)
             .ok_or(SessionError::MissingCell {
@@ -186,14 +185,18 @@ impl Session {
         if let Some(form) = world.global_form_by_editor_id(GAME_HOUR) {
             globals.push(ChangedGlobal {
                 form,
-                value: self.time.game_hour,
+                amount: openfnv_save::GlobalValue {
+                    value: self.time.calendar.game_hour,
+                },
             });
         }
 
         if let Some(form) = world.global_form_by_editor_id(GAME_DAYS) {
             globals.push(ChangedGlobal {
                 form,
-                value: self.time.days_passed as f32,
+                amount: openfnv_save::GlobalValue {
+                    value: self.time.calendar.days_passed as f32,
+                },
             });
         }
 
@@ -212,63 +215,59 @@ impl Session {
 
     /// Resolves a saved place to a cell handle in the loaded world.
     fn resolve_cell(&self, place: &Place) -> Result<openfnv_world::CellHandle> {
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let world = self.read_world();
 
         match *place {
             Place::Interior { cell } => world
                 .cell_by_id(cell)
                 .ok_or(SessionError::MissingCell { cell }),
             Place::Exterior { worldspace, grid } => {
-                let missing = SessionError::MissingWorldspace {
-                    worldspace,
-                    x: grid.x,
-                    y: grid.y,
-                };
+                let missing = SessionError::MissingWorldspace { worldspace, grid };
 
                 let handle = world.form(worldspace).ok_or(missing)?;
 
                 world
                     .cell_in_grid(handle, grid.x, grid.y)
-                    .ok_or(SessionError::MissingWorldspace {
-                        worldspace,
-                        x: grid.x,
-                        y: grid.y,
-                    })
+                    .ok_or(SessionError::MissingWorldspace { worldspace, grid })
             }
         }
     }
 
     /// Applies saved clock globals when the world has the matching forms.
     fn apply_globals(&mut self, globals: &[ChangedGlobal]) {
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut game_hour = None;
+        let mut days_passed = None;
 
-        for global in globals {
-            let form = global.form;
-            let value = global.value;
+        {
+            let world = self.read_world();
 
-            if world.global_form_by_editor_id(GAME_HOUR) == Some(form) && value.is_finite() {
-                self.time.game_hour = value.rem_euclid(24.0);
-            } else if world.global_form_by_editor_id(GAME_DAYS) == Some(form)
-                && value.is_finite()
-                && value >= 0.0
-            {
-                self.time.days_passed = value.floor() as u32;
+            for global in globals {
+                let form = global.form;
+                let value = global.value;
+
+                if world.global_form_by_editor_id(GAME_HOUR) == Some(form) && value.is_finite() {
+                    game_hour = Some(value.rem_euclid(24.0));
+                } else if world.global_form_by_editor_id(GAME_DAYS) == Some(form)
+                    && value.is_finite()
+                    && value >= 0.0
+                {
+                    days_passed = Some(value.floor() as u32);
+                }
             }
+        }
+
+        if let Some(hour) = game_hour {
+            self.time.calendar.game_hour = hour;
+        }
+
+        if let Some(days) = days_passed {
+            self.time.calendar.days_passed = days;
         }
     }
 
     /// Returns the display name of the current place for the save header.
     fn location_name(&self) -> String {
-        let world = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let world = self.read_world();
         let Some(cell) = world.cell(self.player.cell) else {
             return String::new();
         };

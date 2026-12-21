@@ -7,19 +7,13 @@ use openfnv_world::World;
 
 use crate::Input;
 
-use super::super::{add_landscape_cell, settled_session};
+use super::super::{add_landscape_cell, jump_input, settled_session};
 
 #[test]
 fn keeps_a_jump_rising_across_a_physics_replacement() {
     let mut session = settled_session();
 
-    session.step(
-        Input {
-            jump: true,
-            ..Input::default()
-        },
-        Seconds::new(1.0 / 60.0),
-    );
+    session.step(jump_input(), Seconds::new(1.0 / 60.0));
 
     let before = session.pose().expect("pose").transform.position.z;
     let mut physics = openfnv_physics::PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));

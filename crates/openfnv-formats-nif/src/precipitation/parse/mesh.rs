@@ -81,7 +81,6 @@ fn shape_mesh(
         positions: geometry.positions,
         uvs: geometry.uvs,
         indices: geometry.indices,
-        bound_center: geometry.bound_center,
-        bound_radius: geometry.bound_radius,
+        bounds: geometry.bounds,
     }))
 }

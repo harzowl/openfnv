@@ -7,7 +7,7 @@ fn weather(data6: u8, data7: u8) -> Weather {
         .set_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(data6, data7));
 
     Weather {
-        weather_data,
+        packed: weather_data,
         ..Weather::default()
     }
 }

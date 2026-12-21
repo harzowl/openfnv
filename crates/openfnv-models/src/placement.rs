@@ -1,5 +1,9 @@
 //! Shared static and collection model placements from world references.
 
+mod model;
+
+pub use model::{ActorPartKind, ActorPartModel, BoneAttachment, PlacedModel};
+
 use openfnv_core::{FormId, TransformMatrix};
 use openfnv_data::RecordKind;
 use openfnv_world::World;
@@ -10,20 +14,14 @@ pub struct ModelPlacement {
     /// FormID of the placed reference that owns the model.
     pub owner: FormId,
 
-    /// Whether the owning reference has the special render imposter flag.
-    pub imposter: bool,
-
-    /// Archive model path resolved from the static or collection part.
-    pub model: String,
+    /// Model path and render classification.
+    pub model: PlacedModel,
 
     /// Composed world transform applied to the model.
     pub transform: TransformMatrix,
 
     /// Skeleton bone that additionally transforms this model, when attached.
     pub bone_attachment: Option<BoneAttachment>,
-
-    /// Whether this placement belongs to a runtime actor rendered separately.
-    pub actor: bool,
 }
 
 /// World-derived model placement helpers attached to the loaded world.
@@ -63,34 +61,8 @@ impl RaceActorPartsExt for [RaceActorPart] {
     fn head_model(&self) -> Option<&str> {
         self.iter()
             .find(|part| part.kind == ActorPartKind::Head)
-            .map(|part| part.model.as_str())
+            .map(|part| part.model.path.as_str())
     }
-}
-
-/// Bone model and node name used to place an attached actor part.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BoneAttachment {
-    /// Archive path of the skeleton or head model holding the bone.
-    pub model: String,
-
-    /// Named node whose model-space matrix receives the attached part.
-    pub bone: String,
-}
-
-/// Role of one humanoid actor render part.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActorPartKind {
-    /// Head mesh carrying the face geometry.
-    Head,
-
-    /// Face feature mesh attached to the head bone.
-    Face,
-
-    /// Upper body or hand mesh.
-    Body,
-
-    /// Hair style mesh attached to the head bone.
-    Hair,
 }
 
 /// One bind-pose model of a placed humanoid actor.
@@ -99,11 +71,8 @@ pub struct RaceActorPart {
     /// Role of the part in the actor assembly.
     pub kind: ActorPartKind,
 
-    /// Archive model path of the part.
-    pub model: String,
-
-    /// Skeleton bone the part attaches to, when it follows a bone.
-    pub bone_attachment: Option<BoneAttachment>,
+    /// Model path and optional bone attachment of the part.
+    pub model: ActorPartModel,
 }
 
 #[bon::bon]
@@ -120,11 +89,13 @@ impl RaceActorPart {
 
         Some(Self {
             kind: ActorPartKind::Hair,
-            model: model.to_string(),
-            bone_attachment: Some(BoneAttachment {
-                model: head_model.to_string(),
-                bone: "Bip01 Head".to_string(),
-            }),
+            model: ActorPartModel {
+                path: model.to_string(),
+                bone_attachment: Some(BoneAttachment {
+                    model: head_model.to_string(),
+                    bone: "Bip01 Head".to_string(),
+                }),
+            },
         })
     }
 
@@ -189,7 +160,7 @@ impl WorldPlacementExt for World {
     fn race_actor_models(&self, race: FormId, female: bool) -> Vec<String> {
         RaceActorPart::for_race(self, race, female)
             .into_iter()
-            .map(|part| part.model)
+            .map(|part| part.model.path)
             .collect()
     }
 
@@ -235,19 +206,18 @@ fn push_static_placement(
 
     out.push(ModelPlacement {
         owner,
-        imposter,
-        model: model.to_string(),
+        model: PlacedModel {
+            path: model.to_string(),
+            imposter,
+            actor: false,
+        },
         transform: reference.data().world_transform(),
         bone_attachment: None,
-        actor: false,
     });
 }
 
 /// Appends the visible bind-pose race parts of one placed humanoid actor.
-///
-/// The head bone places mouth, teeth, tongue and eye meshes. Static extraction
-/// skips these actor placements; runtime actor assembly skins and poses them
-/// under #527.
+/// Static extraction skips these placements; runtime assembly skins them under #527.
 fn actor_placements(
     world: &World,
     reference: &openfnv_world::Reference,
@@ -266,7 +236,7 @@ fn actor_placements(
     let Some(actor) = world.actor_base_by_form(base) else {
         return;
     };
-    let Some(race) = actor.race else {
+    let Some(race) = actor.relations.race else {
         return;
     };
     let transform = reference.data().world_transform();
@@ -277,7 +247,7 @@ fn actor_placements(
         push_actor_part(out, owner, imposter, transform, part);
     }
 
-    if let (Some(head), Some(hair_style)) = (head, actor.hair)
+    if let (Some(head), Some(hair_style)) = (head, actor.attachments.hair)
         && let Some(part) = RaceActorPart::builder()
             .world(world)
             .hair_style(hair_style)
@@ -298,11 +268,13 @@ fn push_actor_part(
 ) {
     out.push(ModelPlacement {
         owner,
-        imposter,
-        model: part.model,
+        model: PlacedModel {
+            path: part.model.path,
+            imposter,
+            actor: true,
+        },
         transform,
-        bone_attachment: part.bone_attachment,
-        actor: true,
+        bone_attachment: part.model.bone_attachment,
     });
 }
 
@@ -314,8 +286,10 @@ fn push_head_part(parts: &mut Vec<RaceActorPart>, head_model: Option<&str>) {
 
     parts.push(RaceActorPart {
         kind: ActorPartKind::Head,
-        model: model.to_string(),
-        bone_attachment: None,
+        model: ActorPartModel {
+            path: model.to_string(),
+            bone_attachment: None,
+        },
     });
 }
 
@@ -338,14 +312,32 @@ fn push_face_parts(
             continue;
         }
 
-        parts.push(RaceActorPart {
-            kind: ActorPartKind::Face,
-            model: model.to_string(),
+        parts.push(attached_part(ActorPartKind::Face, model, head));
+    }
+}
+
+/// Builds one actor part attached to the head bone model.
+fn attached_part(kind: ActorPartKind, model: &str, head: &str) -> RaceActorPart {
+    RaceActorPart {
+        kind,
+        model: ActorPartModel {
+            path: model.to_string(),
             bone_attachment: Some(BoneAttachment {
                 model: head.to_string(),
                 bone: "Bip01 Head".to_string(),
             }),
-        });
+        },
+    }
+}
+
+/// Builds one actor part placed without a bone attachment.
+fn free_part(kind: ActorPartKind, model: &str) -> RaceActorPart {
+    RaceActorPart {
+        kind,
+        model: ActorPartModel {
+            path: model.to_string(),
+            bone_attachment: None,
+        },
     }
 }
 
@@ -361,11 +353,7 @@ fn push_body_parts(parts: &mut Vec<RaceActorPart>, body_parts: &[openfnv_data::R
         };
 
         if is_renderable_actor_model(model) {
-            parts.push(RaceActorPart {
-                kind: ActorPartKind::Body,
-                model: model.to_string(),
-                bone_attachment: None,
-            });
+            parts.push(free_part(ActorPartKind::Body, model));
         }
     }
 }
@@ -391,27 +379,41 @@ fn collection_placements(
     let base = reference.data().world_transform();
 
     for part in &collection.parts {
-        let Some(form) = world.form(part.base) else {
-            continue;
-        };
-        let Some(model) = static_model(world, form) else {
-            continue;
-        };
+        push_collection_part(world, part, base, owner, imposter, out);
+    }
+}
 
-        if is_debug_model(model) {
-            continue;
-        }
+/// Appends one static collection part's placements.
+fn push_collection_part(
+    world: &World,
+    part: &openfnv_data::StaticCollectionPart,
+    base: TransformMatrix,
+    owner: FormId,
+    imposter: bool,
+    out: &mut Vec<ModelPlacement>,
+) {
+    let Some(form) = world.form(part.base) else {
+        return;
+    };
+    let Some(model) = static_model(world, form) else {
+        return;
+    };
 
-        for placement in &part.placements {
-            out.push(ModelPlacement {
-                owner,
+    if is_debug_model(model) {
+        return;
+    }
+
+    for placement in &part.placements {
+        out.push(ModelPlacement {
+            owner,
+            model: PlacedModel {
+                path: model.to_string(),
                 imposter,
-                model: model.to_string(),
-                transform: base.multiply(&placement.local_transform()),
-                bone_attachment: None,
                 actor: false,
-            });
-        }
+            },
+            transform: base.multiply(&placement.local_transform()),
+            bone_attachment: None,
+        });
     }
 }
 

@@ -14,7 +14,10 @@ pub(super) fn water_world(flags: u8, height: Option<f32>, default: Option<f32>) 
         .add_form(worldspace_form, RecordKind::Worldspace, 0)
         .expect("worldspace form");
     let worldspace = Worldspace {
-        default_water_height: default.unwrap_or(0.0),
+        inheritance: openfnv_data::WorldspaceInheritance {
+            default_water_height: default.unwrap_or(0.0),
+            ..openfnv_data::WorldspaceInheritance::default()
+        },
         ..Worldspace::default()
     };
     world.set_worldspace(space, worldspace).expect("worldspace");

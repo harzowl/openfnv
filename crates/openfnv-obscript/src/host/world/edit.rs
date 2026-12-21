@@ -10,12 +10,23 @@ use super::WorldEditHost;
 use super::support::{SPAWN_RING_STEP, require_target, spawn_position};
 use crate::host::actor::support as actor_support;
 
+impl HostAdapter<'_> {
+    /// Returns mutable runtime override state for one target reference.
+    fn reference_edit_state(&mut self, form: FormId) -> &mut crate::state::ReferenceState {
+        self.shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+    }
+}
+
 impl WorldEditHost for HostAdapter<'_> {
     fn set_destroyed(&mut self, form: FormId, destroyed: bool) -> Result<(), ScriptError> {
         require_target(self.world, form)?;
 
         // TODO(#417): swap destruction meshes and effects when the renderer owns destruction visuals.
-        self.shared.references.entry(form).or_default().destroyed = Some(destroyed);
+        self.reference_edit_state(form).destroyed = Some(destroyed);
 
         Ok(())
     }
@@ -23,7 +34,7 @@ impl WorldEditHost for HostAdapter<'_> {
     fn clear_destruction(&mut self, form: FormId) -> Result<(), ScriptError> {
         require_target(self.world, form)?;
 
-        if let Some(state) = self.shared.references.get_mut(&form) {
+        if let Some(state) = self.shared.reference_state.references.get_mut(&form) {
             state.destroyed = None;
         }
 
@@ -33,7 +44,12 @@ impl WorldEditHost for HostAdapter<'_> {
     fn set_default_open(&mut self, form: FormId, open: bool) -> Result<(), ScriptError> {
         require_target(self.world, form)?;
 
-        let state = self.shared.references.entry(form).or_default();
+        let state = self
+            .shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default();
         state.default_open = Some(open);
         state.open_state = Some(if open { 2 } else { 0 });
 
@@ -44,7 +60,7 @@ impl WorldEditHost for HostAdapter<'_> {
         require_target(self.world, form)?;
 
         // TODO(#417): play open and close animations when the renderer tracks them.
-        self.shared.references.entry(form).or_default().open_state = Some(if open { 2 } else { 0 });
+        self.reference_edit_state(form).open_state = Some(if open { 2 } else { 0 });
 
         Ok(())
     }
@@ -69,7 +85,12 @@ impl WorldEditHost for HostAdapter<'_> {
         }
 
         next.locked = true;
-        self.shared.references.entry(form).or_default().lock = Some(next);
+        self.shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .lock = Some(next);
 
         if as_owner {
             self.set_connected_cells_public(form, false);
@@ -84,7 +105,12 @@ impl WorldEditHost for HostAdapter<'_> {
         if let Some(mut lock) = self.lock_state(form)? {
             lock.locked = false;
             lock.broken_stage = 0;
-            self.shared.references.entry(form).or_default().lock = Some(lock);
+            self.shared
+                .reference_state
+                .references
+                .entry(form)
+                .or_default()
+                .lock = Some(lock);
 
             if as_owner {
                 self.set_connected_cells_public(form, true);
@@ -110,8 +136,8 @@ impl WorldEditHost for HostAdapter<'_> {
         let Some(placement) = self.owner_placement(caller)? else {
             return Ok(FormId::from_raw(0));
         };
-        let start_angle =
-            (self.shared.random.unsigned_below(1_000_000) as f32 / 1_000_000.0) * SPAWN_RING_STEP;
+        let start_angle = (self.shared.clock.random.unsigned_below(1_000_000) as f32 / 1_000_000.0)
+            * SPAWN_RING_STEP;
         let mut last = FormId::from_raw(0);
 
         for index in 0..amount {
@@ -135,7 +161,12 @@ impl WorldEditHost for HostAdapter<'_> {
             last = id;
 
             if let Some(health) = health {
-                self.shared.references.entry(id).or_default().health = Some(health);
+                self.shared
+                    .reference_state
+                    .references
+                    .entry(id)
+                    .or_default()
+                    .health = Some(health);
                 apply_spawn_health(self, id, health);
             }
         }
@@ -159,7 +190,7 @@ impl WorldEditHost for HostAdapter<'_> {
         }
 
         self.world.delete_reference(form);
-        self.shared.references.remove(&form);
+        self.shared.reference_state.references.remove(&form);
 
         Ok(())
     }
@@ -209,7 +240,7 @@ impl WorldEditHost for HostAdapter<'_> {
 
     fn set_last_exterior_door(&mut self, door: FormId) -> Result<(), ScriptError> {
         // TODO(#416): update the world-map root space once the map UI consumes this state.
-        self.shared.last_exterior_door =
+        self.shared.reference_state.last_exterior_door =
             (door.raw() != 0 && self.world.form(door).is_some()).then_some(door);
 
         Ok(())
@@ -294,6 +325,7 @@ fn apply_spawn_health(host: &mut HostAdapter<'_>, form: FormId, health: f32) {
     let ratio = (health / 100.0).clamp(0.0, 1.0);
     let damage = maximum * (1.0 - ratio);
     host.shared
+        .actor_state
         .actors
         .entry(form)
         .or_default()

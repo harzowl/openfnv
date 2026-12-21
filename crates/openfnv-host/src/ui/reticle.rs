@@ -5,10 +5,11 @@
 //! with the HUD's three-unit centre offset. The filled texture replaces the
 //! default one while an activatable reference is under the reticle.
 
-use crate::ui::{NodeVisibilityQuery, absolute_position};
+use crate::ui::{NodeVisibilityQuery, PixelRect, absolute_position};
 
 use bevy::ecs::query::QueryData;
 use bevy::ecs::system::SystemParam;
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
 
@@ -81,17 +82,22 @@ impl ReticleTextures {
 /// Logical-pixel placement of the reticle image.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ReticleLayout {
-    /// Left edge in logical pixels.
-    pub left: f32,
+    /// Position and size of the reticle image.
+    pub(crate) rectangle: PixelRect,
+}
 
-    /// Top edge in logical pixels.
-    pub top: f32,
+impl std::ops::Deref for ReticleLayout {
+    type Target = PixelRect;
 
-    /// Image width in logical pixels.
-    pub width: f32,
+    fn deref(&self) -> &Self::Target {
+        &self.rectangle
+    }
+}
 
-    /// Image height in logical pixels.
-    pub height: f32,
+impl std::ops::DerefMut for ReticleLayout {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.rectangle
+    }
 }
 
 impl ReticleLayout {
@@ -103,10 +109,12 @@ impl ReticleLayout {
         let top = screen_height * 0.5 + (IMAGE_Y - CENTER_HEIGHT * 0.5 + CENTER_OFFSET) * scale;
 
         Self {
-            left,
-            top,
-            width: IMAGE_WIDTH * scale,
-            height: IMAGE_HEIGHT * scale,
+            rectangle: PixelRect {
+                left,
+                top,
+                width: IMAGE_WIDTH * scale,
+                height: IMAGE_HEIGHT * scale,
+            },
         }
     }
 }
@@ -176,15 +184,23 @@ fn load_textures(
     }
 }
 
-/// Reticle image entity paired with its layout node and fill marker.
+/// Mutable reticle image and layout node queried together.
 #[derive(QueryData)]
 #[query_data(mutable)]
-struct ReticleImageQuery {
+struct ReticleImageVisual {
     /// Image component whose texture follows the active target state.
     image_node: &'static mut ImageNode,
 
     /// Layout node positioned and sized for the viewport.
-    node: &'static mut Node,
+    node: &'static mut UiNode,
+}
+
+/// Reticle image entity paired with its layout node and fill marker.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct ReticleImageQuery {
+    /// Image component and layout node of the reticle.
+    visual: ReticleImageVisual,
 
     /// Marker recording whether the filled reticle is displayed.
     marker: &'static mut ReticleImage,
@@ -230,19 +246,19 @@ pub(crate) fn update(
     for mut image in &mut views.images {
         let next_handle = textures.as_deref().map(|textures| textures.handle(filled));
 
-        image.node.left = Val::Px(shape.left);
-        image.node.top = Val::Px(shape.top);
-        image.node.width = Val::Px(shape.width);
-        image.node.height = Val::Px(shape.height);
+        image.visual.node.left = Val::Px(shape.left);
+        image.visual.node.top = Val::Px(shape.top);
+        image.visual.node.width = Val::Px(shape.width);
+        image.visual.node.height = Val::Px(shape.height);
 
         if image.marker.filled != filled {
             image.marker.filled = filled;
         }
 
         if let Some(handle) = next_handle
-            && image.image_node.image != handle
+            && image.visual.image_node.image != handle
         {
-            image.image_node.image = handle;
+            image.visual.image_node.image = handle;
         }
     }
 }

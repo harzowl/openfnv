@@ -26,8 +26,11 @@ fn item(kind: ItemKind, name: &str) -> Item {
         editor_id: Some(name.replace(' ', "")),
         name: Some(name.to_string()),
         kind,
-        value: 10,
-        weight: 1.0,
+        stats: openfnv_data::ItemStats {
+            value: 10,
+            weight: 1.0,
+            ..openfnv_data::ItemStats::default()
+        },
         ..Item::default()
     }
 }
@@ -52,9 +55,8 @@ fn add_reference(world: &mut World, cell: CellHandle, form: FormId, base: FormId
             ReferenceData {
                 base,
                 transform: Transform::new(Position::ZERO, Rotation::ZERO),
-                scale: 1.0,
                 editor_id: Some("TestReference".to_string()),
-                initially_disabled: false,
+
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()
@@ -87,12 +89,7 @@ fn inventory_script() -> Script {
     compiled_quest_script("InventoryScript", body, references)
 }
 
-fn inventory_world() -> (World, FormId) {
-    let (mut world, cell_id) = world();
-    let cell = world.cell_by_id(cell_id).expect("cell");
-    add_item(&mut world, ITEM, item(ItemKind::Miscellaneous, "Test Item"));
-    add_item(&mut world, ARMOR, item(ItemKind::Armor, "Test Armor"));
-
+fn add_leveled_item(world: &mut World) {
     let leveled_form = world
         .add_form(LEVELED_ITEM, RecordKind::LeveledItem, 0)
         .expect("leveled form");
@@ -102,27 +99,30 @@ fn inventory_world() -> (World, FormId) {
             LeveledItem {
                 editor_id: Some("TestLeveled".to_string()),
                 entries: vec![LeveledItemEntry {
-                    level: 1,
                     item: ITEM,
-                    count: 2,
+                    values: openfnv_data::LeveledItemEntryValues {
+                        level: 1,
+                        count: 2,
+                        extra: 0,
+                    },
                     owner: None,
-                    extra: 0,
                     condition: None,
                 }],
                 ..LeveledItem::default()
             },
         )
         .expect("leveled item");
+}
 
+fn add_container_and_door(world: &mut World, cell: CellHandle) {
     let mut container = item(ItemKind::Container, "Crate");
     container.contained_items = vec![ContainerEntry {
         item: LEVELED_ITEM,
-        count: 1,
+        values: openfnv_data::ContainerEntryValues { count: 1, extra: 0 },
         owner: None,
-        extra: 0,
         condition: Some(0.5),
     }];
-    add_item(&mut world, CONTAINER_BASE, container);
+    add_item(world, CONTAINER_BASE, container);
 
     let door_form = world
         .add_form(DOOR_BASE, RecordKind::Door, 0)
@@ -137,8 +137,17 @@ fn inventory_world() -> (World, FormId) {
             },
         )
         .expect("door");
-    add_reference(&mut world, cell, CONTAINER, CONTAINER_BASE);
-    add_reference(&mut world, cell, DOOR, DOOR_BASE);
+    add_reference(world, cell, CONTAINER, CONTAINER_BASE);
+    add_reference(world, cell, DOOR, DOOR_BASE);
+}
+
+fn inventory_world() -> (World, FormId) {
+    let (mut world, cell_id) = world();
+    let cell = world.cell_by_id(cell_id).expect("cell");
+    add_item(&mut world, ITEM, item(ItemKind::Miscellaneous, "Test Item"));
+    add_item(&mut world, ARMOR, item(ItemKind::Armor, "Test Armor"));
+    add_leveled_item(&mut world);
+    add_container_and_door(&mut world, cell);
 
     (world, cell_id)
 }

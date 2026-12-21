@@ -28,6 +28,7 @@ impl Session {
     pub fn set_speed_multiplier(&mut self, speed_multiplier: f32) {
         let speed = move_speed_for(
             &self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
@@ -55,12 +56,7 @@ impl Session {
         let Some(position) = self.physics.character_position(&self.player.character) else {
             return false;
         };
-        let Some(cell) = self
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .cell_by_id(cell_id)
-        else {
+        let Some(cell) = self.read_world().cell_by_id(cell_id) else {
             return false;
         };
 
@@ -72,6 +68,7 @@ impl Session {
 
         let worldspace = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);

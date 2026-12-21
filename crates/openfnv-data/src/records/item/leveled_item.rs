@@ -1,34 +1,57 @@
 //! Leveled item records and their selection entries.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{text, u32_value};
+use crate::bytes::{text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{COED, EDID, LVLD, LVLF, LVLG, LVLO};
 
 use super::item_extra::ItemExtra;
 
-/// One level-gated `LVLO` entry decoded from a leveled item list.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LeveledItemEntry {
+/// Level, stack count and secondary `COED` word of a leveled-list entry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LeveledItemEntryValues {
     /// Minimum level from `LVLO`.
     pub level: i16,
-
-    /// Item or nested leveled-list form from `LVLO`.
-    pub item: FormId,
 
     /// Stack count from `LVLO`.
     pub count: i16,
 
+    /// Raw second `COED` word, either a global form or required faction rank.
+    pub extra: u32,
+}
+
+/// One level-gated `LVLO` entry decoded from a leveled item list.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LeveledItemEntry {
+    /// Item or nested leveled-list form from `LVLO`.
+    pub item: FormId,
+
+    /// Level, stack count and secondary word from `LVLO` and `COED`.
+    pub values: LeveledItemEntryValues,
+
     /// Optional owner form from `COED`.
     pub owner: Option<FormId>,
 
-    /// Raw second `COED` word, either a global form or required faction rank.
-    pub extra: u32,
-
     /// Optional condition fraction from `COED`.
     pub condition: Option<f32>,
+}
+
+impl Deref for LeveledItemEntry {
+    type Target = LeveledItemEntryValues;
+
+    fn deref(&self) -> &Self::Target {
+        &self.values
+    }
+}
+
+impl DerefMut for LeveledItemEntry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.values
+    }
 }
 
 /// An `LVLI` record describing level-gated item selection.
@@ -75,26 +98,26 @@ impl LeveledItem {
 
         for crate::RecordField {
             signature: kind,
-            data: payload,
+            data,
         } in records
         {
-            leveled.apply(kind, payload)?;
+            leveled.apply(kind, data)?;
         }
 
         Ok(leveled)
     }
 
     /// Applies one subrecord to this leveled list.
-    fn apply(&mut self, kind: Signature, payload: &[u8]) -> Result<()> {
+    fn apply(&mut self, kind: Signature, data: &[u8]) -> Result<()> {
         match kind {
-            EDID => self.editor_id = Some(text(kind, payload)?),
-            LVLD => self.chance_none = single_byte(kind, payload)?,
-            LVLF => self.flags = single_byte(kind, payload)?,
+            EDID => self.editor_id = Some(text(kind, data)?),
+            LVLD => self.chance_none = single_byte(kind, data)?,
+            LVLF => self.flags = single_byte(kind, data)?,
             LVLG => {
-                self.chance_global = Some(FormId::from_raw(u32_value(kind, payload)?));
+                self.chance_global = Some(FormId::from_raw(uni32_value(kind, data)?));
             }
-            LVLO => self.push_entry(kind, payload)?,
-            COED => self.apply_extra(kind, payload)?,
+            LVLO => self.push_entry(kind, data)?,
+            COED => self.apply_extra(kind, data)?,
             _ => {}
         }
 
@@ -108,14 +131,16 @@ impl LeveledItem {
         }
 
         let level = i16::from_le_bytes([data[0], data[1]]);
-        let item = FormId::from_raw(u32_value(signature, data.get(4..8).unwrap_or_default())?);
+        let item = FormId::from_raw(uni32_value(signature, data.get(4..8).unwrap_or_default())?);
         let count = i16::from_le_bytes([data[8], data[9]]);
         self.entries.push(LeveledItemEntry {
-            level,
             item,
-            count,
+            values: LeveledItemEntryValues {
+                level,
+                count,
+                extra: 0,
+            },
             owner: None,
-            extra: 0,
             condition: None,
         });
 
@@ -123,19 +148,23 @@ impl LeveledItem {
     }
 
     /// Attaches `COED` extra data to the latest entry.
-    fn apply_extra(&mut self, kind: Signature, payload: &[u8]) -> Result<()> {
-        let decoded = ItemExtra::decode(kind, payload)?;
+    fn apply_extra(&mut self, kind: Signature, data: &[u8]) -> Result<()> {
+        let decoded = ItemExtra::decode(kind, data)?;
 
         let Some(entry) = self.entries.last_mut() else {
             return Ok(());
         };
-        decoded.apply(&mut entry.owner, &mut entry.extra, &mut entry.condition);
+        decoded.apply(
+            &mut entry.owner,
+            &mut entry.values.extra,
+            &mut entry.condition,
+        );
 
         Ok(())
     }
 }
 
-/// Reads one required single-byte payload.
+/// Reads one required single-byte data.
 fn single_byte(signature: Signature, data: &[u8]) -> Result<u8> {
     data.first()
         .copied()

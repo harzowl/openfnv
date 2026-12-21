@@ -101,19 +101,104 @@ impl Entry {
     }
 }
 
-/// An immutable BSA index with on-demand reads.
-pub struct Archive {
+/// Open archive file and its diagnostic path.
+struct ArchiveFile {
     /// Archive location for diagnostics and opening failure messages.
     path: PathBuf,
 
+    /// Archive file kept open and seeked under a lock for each read.
+    file: Mutex<File>,
+}
+
+impl ArchiveFile {
+    /// Opens the archive file for on-demand reads.
+    fn open(path: PathBuf) -> Result<Self, BsaError> {
+        let file = File::open(&path).map_err(|source| BsaError::Io {
+            path: path.clone(),
+            source,
+        })?;
+
+        Ok(Self {
+            path,
+            file: Mutex::new(file),
+        })
+    }
+
+    /// Returns the archive path used for diagnostics.
+    fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Reads one entry payload after checking its range against the file size.
+    fn read_payload(&self, offset: u64, size: u32) -> Result<Vec<u8>, BsaError> {
+        let mut file = self.lock()?;
+        let file_len = file
+            .metadata()
+            .map_err(|source| BsaError::Io {
+                path: self.path.clone(),
+                source,
+            })?
+            .len();
+
+        if offset.saturating_add(u64::from(size)) > file_len {
+            return Err(BsaError::invalid(
+                &self.path,
+                "file data runs past end of archive",
+            ));
+        }
+
+        let mut payload = vec![0u8; size as usize];
+
+        Self::seek_and_fill(&self.path, &mut file, offset, &mut payload)?;
+
+        Ok(payload)
+    }
+
+    /// Reads bytes at an absolute offset under the file lock.
+    fn read_at(&self, offset: u64, buffer: &mut [u8]) -> Result<(), BsaError> {
+        let mut file = self.lock()?;
+
+        Self::seek_and_fill(&self.path, &mut file, offset, buffer)
+    }
+
+    /// Locks the file, recovering from a poisoned lock as an archive error.
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, File>, BsaError> {
+        self.file
+            .lock()
+            .map_err(|_| BsaError::invalid(&self.path, "archive file lock poisoned"))
+    }
+
+    /// Seeks the locked file and fills `buffer` exactly.
+    fn seek_and_fill(
+        path: &Path,
+        file: &mut File,
+        offset: u64,
+        buffer: &mut [u8],
+    ) -> Result<(), BsaError> {
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|source| BsaError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+        file.read_exact(buffer).map_err(|source| BsaError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+
+        Ok(())
+    }
+}
+
+/// An immutable BSA index with on-demand reads.
+pub struct Archive {
     /// Header fields retained for diagnostics.
     header: Header,
 
     /// One index for the whole archive, keyed by the two hashes.
     entries: HashMap<PathKey, Vec<Entry>>,
 
-    /// Archive file kept open and seeked under a lock for each read.
-    file: Mutex<File>,
+    /// Open archive file and diagnostic path.
+    file: ArchiveFile,
 }
 
 impl Archive {
@@ -122,23 +207,19 @@ impl Archive {
         let path = path.as_ref().to_path_buf();
         let parsed = ParsedArchive::parse(&path)?;
         let entries = build_entries(&parsed);
-        let file = File::open(&path).map_err(|source| BsaError::Io {
-            path: path.clone(),
-            source,
-        })?;
+        let file = ArchiveFile::open(path)?;
 
         Ok(Self {
-            path,
             header: parsed.header,
             entries,
-            file: Mutex::new(file),
+            file,
         })
     }
 
     /// Path used for diagnostics and error messages; reads reuse the open file.
     #[must_use]
     pub fn path(&self) -> &Path {
-        &self.path
+        self.file.path()
     }
 
     /// On-disk version word; `0x68` is the Fallout: New Vegas version and the
@@ -193,36 +274,12 @@ impl Archive {
     /// payload buffer is allocated, so a malformed record cannot request more
     /// bytes than the file holds.
     pub fn read_entry(&self, entry: &Entry) -> Result<Vec<u8>, BsaError> {
-        let mut file = self
+        let payload = self
             .file
-            .lock()
-            .map_err(|_| BsaError::invalid(&self.path, "archive file lock poisoned"))?;
-        let file_len = file
-            .metadata()
-            .map_err(|source| BsaError::Io {
-                path: self.path.clone(),
-                source,
-            })?
-            .len();
-
-        if entry
-            .payload_offset
-            .saturating_add(u64::from(entry.payload_size))
-            > file_len
-        {
-            return Err(BsaError::invalid(
-                &self.path,
-                "file data runs past end of archive",
-            ));
-        }
-
-        let mut payload = vec![0u8; entry.payload_size as usize];
-        self.read_at(&mut file, entry.payload_offset, &mut payload)?;
-
-        drop(file);
+            .read_payload(entry.payload_offset, entry.payload_size)?;
 
         if entry.compressed {
-            decompress(&self.path, &payload)
+            decompress(self.file.path(), &payload)
         } else {
             Ok(payload)
         }
@@ -235,32 +292,11 @@ impl Archive {
             return Ok(u64::from(entry.payload_size));
         }
 
-        let mut file = self
-            .file
-            .lock()
-            .map_err(|_| BsaError::invalid(&self.path, "archive file lock poisoned"))?;
         let mut bytes = [0u8; 4];
-        self.read_at(&mut file, entry.payload_offset, &mut bytes)?;
+
+        self.file.read_at(entry.payload_offset, &mut bytes)?;
 
         Ok(u64::from(u32::from_le_bytes(bytes)))
-    }
-
-    /// Seeks the open archive file and fills `buffer` exactly.
-    ///
-    /// The caller holds the file lock and has already checked that the range
-    /// lies inside the archive, so a failed seek or short read is an I/O error.
-    fn read_at(&self, file: &mut File, offset: u64, buffer: &mut [u8]) -> Result<(), BsaError> {
-        file.seek(SeekFrom::Start(offset))
-            .map_err(|source| BsaError::Io {
-                path: self.path.clone(),
-                source,
-            })?;
-        file.read_exact(buffer).map_err(|source| BsaError::Io {
-            path: self.path.clone(),
-            source,
-        })?;
-
-        Ok(())
     }
 
     /// Returns every named file in the archive, sorted by path.

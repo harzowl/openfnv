@@ -6,7 +6,7 @@ use super::synthetic::Builder;
 use super::*;
 use crate::archive::MAX_DECOMPRESSED_BYTES;
 
-fn read_u32(bytes: &[u8], offset: usize) -> u32 {
+fn read_word(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([
         bytes[offset],
         bytes[offset + 1],
@@ -16,9 +16,9 @@ fn read_u32(bytes: &[u8], offset: usize) -> u32 {
 }
 
 fn first_file_record_offset(bytes: &[u8]) -> usize {
-    let flags = read_u32(bytes, 12);
-    let folder_count = read_u32(bytes, 16) as usize;
-    let folder_name_bytes = read_u32(bytes, 24) as usize;
+    let flags = read_word(bytes, 12);
+    let folder_count = read_word(bytes, 16) as usize;
+    let folder_name_bytes = read_word(bytes, 24) as usize;
     let folder_names = if flags & 0x1 != 0 {
         folder_count + folder_name_bytes
     } else {
@@ -31,7 +31,7 @@ fn first_file_record_offset(bytes: &[u8]) -> usize {
 fn first_data_offset(bytes: &[u8]) -> usize {
     let record = first_file_record_offset(bytes);
 
-    read_u32(bytes, record + 12) as usize
+    read_word(bytes, record + 12) as usize
 }
 
 fn open_bytes(bytes: &[u8]) -> Result<Archive, BsaError> {

@@ -30,7 +30,9 @@ fn chunk_cell_keys(
     window
         .into_iter()
         .filter_map(|snapshot| match snapshot.key {
-            crate::scene::chunk::ChunkKey::Cell { cell, terrain } => Some((cell.raw(), terrain)),
+            crate::scene::chunk::ChunkKey::Cell { cell, terrain } => {
+                Some((cell.raw(), terrain.value()))
+            }
             _ => None,
         })
         .collect()
@@ -124,6 +126,23 @@ fn zero_alpha_texture_resolves_to_the_default_land_texture_when_available() {
     );
 }
 
+/// Asserts two adjacent chunk snapshots keep identical digests for shared cells.
+fn assert_unchanged_chunk_digests(
+    before: &std::collections::BTreeMap<u32, u64>,
+    after: &std::collections::BTreeMap<u32, u64>,
+) {
+    let changed: Vec<_> = before
+        .iter()
+        .filter(|(cell, terrain)| after.get(cell).is_some_and(|other| other != *terrain))
+        .map(|(cell, _)| *cell)
+        .collect();
+
+    assert!(
+        changed.is_empty(),
+        "changed overlapping chunks: {changed:?}"
+    );
+}
+
 #[test]
 fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
     let Some(path) = openfnv_test_support::game_data_file("FalloutNV.esm") else {
@@ -163,16 +182,7 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
         cells.ensure_window(&mut world, next, 2).expect("window");
 
         let after = chunk_cell_keys(ChunkSnapshot::window(&world, next_id, 2).expect("after"));
-        let changed: Vec<_> = before
-            .iter()
-            .filter(|(cell, terrain)| after.get(cell).is_some_and(|other| other != *terrain))
-            .map(|(cell, _)| *cell)
-            .collect();
-
-        assert!(
-            changed.is_empty(),
-            "changed overlapping chunks: {changed:?}"
-        );
+        assert_unchanged_chunk_digests(&before, &after);
     }
 }
 

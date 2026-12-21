@@ -24,17 +24,73 @@ pub struct SpeechFace {
     pub mouth_open: f32,
 }
 
+/// Deferred-cell revision and world allocation captured for actor invalidation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ActorSceneRevision {
+    /// Deferred-cell payload revision of the session.
+    revision: u64,
+
+    /// Identity of the session world allocation.
+    world: usize,
+}
+
+impl ActorSceneRevision {
+    /// Captures the session revision and world allocation identity.
+    const fn new(revision: u64, world: usize) -> Self {
+        Self { revision, world }
+    }
+}
+
 /// Identifies the loaded cell and world revision used to build actors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ActorSceneKey {
     /// Active cell FormID.
     cell: FormId,
 
-    /// Deferred-cell payload revision of the session.
-    revision: u64,
+    /// Deferred-cell revision and world allocation identity.
+    revision: ActorSceneRevision,
+}
 
-    /// Identity of the session world allocation.
-    world: usize,
+/// Spawned mesh entity handle for one actor part.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct ActorPartEntity {
+    /// Spawned mesh entity handle.
+    entity: Entity,
+}
+
+impl ActorPartEntity {
+    /// Wraps a spawned part entity handle.
+    const fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    /// Returns the spawned part entity handle.
+    pub(super) const fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
+/// Source model and mesh reference for one actor part.
+pub(super) struct ActorPartSource {
+    /// Parsed model containing the source mesh and bind nodes.
+    pub(super) model: Arc<Model>,
+
+    /// Index of the source mesh in the model scene.
+    pub(super) mesh_index: usize,
+
+    /// Whether this face part follows the lower-jaw mouth opening.
+    pub(super) lower_jaw: bool,
+}
+
+impl ActorPartSource {
+    /// Builds the source mesh reference for one actor part.
+    fn new(model: Arc<Model>, mesh_index: usize, lower_jaw: bool) -> Self {
+        Self {
+            model,
+            mesh_index,
+            lower_jaw,
+        }
+    }
 }
 
 /// One actor part mesh and the assets it owns.
@@ -43,7 +99,7 @@ pub(super) struct ActorPart {
     pub(super) kind: ActorPartKind,
 
     /// Mesh entity spawned for this part.
-    pub(super) entity: Entity,
+    pub(super) entity: ActorPartEntity,
 
     /// Bevy mesh asset handle.
     pub(super) mesh_handle: Handle<Mesh>,
@@ -54,14 +110,27 @@ pub(super) struct ActorPart {
     /// Texture asset handle when the part resolved one.
     pub(super) image_handle: Option<Handle<Image>>,
 
-    /// Parsed model containing the source mesh and bind nodes.
-    pub(super) model: Arc<Model>,
+    /// Source model, mesh index and jaw-following flag.
+    pub(super) source: ActorPartSource,
+}
 
-    /// Index of the source mesh in the model scene.
-    pub(super) mesh_index: usize,
+/// Idle pose phase offset derived from one placed reference.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ActorIdlePhase {
+    /// Phase offset in radians.
+    phase: f32,
+}
 
-    /// Whether this face part follows the lower-jaw mouth opening.
-    pub(super) lower_jaw: bool,
+impl ActorIdlePhase {
+    /// Builds an idle phase offset.
+    fn new(phase: f32) -> Self {
+        Self { phase }
+    }
+
+    /// Returns the idle phase offset in radians.
+    pub(super) const fn value(self) -> f32 {
+        self.phase
+    }
 }
 
 /// One spawned placed actor and its presentation state.
@@ -73,7 +142,7 @@ pub(super) struct ActorInstance {
     pub(super) transform: TransformMatrix,
 
     /// Idle phase offset derived from the reference FormID.
-    pub(super) phase: f32,
+    pub(super) phase: ActorIdlePhase,
 
     /// Canonical skeleton hierarchy used for descendant propagation.
     pub(super) hierarchy: Vec<SceneNode>,
@@ -151,8 +220,7 @@ fn actor_scene_key(host: &SessionHost) -> Option<ActorSceneKey> {
 
     Some(ActorSceneKey {
         cell,
-        revision: session.cell_payload_revision(),
-        world,
+        revision: ActorSceneRevision::new(session.cell_payload_revision(), world),
     })
 }
 
@@ -164,7 +232,7 @@ fn clear_actors(
 ) {
     for actor in state.actors.drain(..) {
         for part in actor.parts {
-            commands.entity(part.entity).despawn();
+            commands.entity(part.entity.entity()).despawn();
             stores.meshes.remove(part.mesh_handle.id());
             stores.materials.remove(part.material_handle.id());
 

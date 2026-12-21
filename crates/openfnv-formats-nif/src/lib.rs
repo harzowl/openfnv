@@ -9,6 +9,7 @@
 
 mod additional;
 mod block;
+mod bounds;
 mod collision;
 mod cursor;
 mod error;
@@ -25,22 +26,26 @@ mod tests;
 
 pub use additional::{AdditionalChannel, AdditionalGeometry};
 pub use block::BlockKind;
-pub use collision::{BodyOffset, CollisionBody, CollisionObject, CollisionShape, RigidBody};
+pub use bounds::{BoundingSphere, Radius};
+pub use collision::{
+    BodyOffset, CollisionBlockRefs, CollisionBody, CollisionObject, CollisionShape, RigidBody,
+};
 pub use error::{NifError, Result};
 pub use materials::properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};
 pub use materials::sky::SkyShader;
 pub use materials::texturing::{NoLightingProperty, SourceTexture, TexturingProperty};
-pub use materials::{MaterialProperty, Shader, TextureSet};
+pub use materials::{MaterialProperty, Shader, ShadingFactors, TextureSet};
 pub use nif::{Block, Nif};
-pub use object::Object;
+pub use object::{Object, ObjectFlags, TransformScale};
 pub use precipitation::{
+    BoxDimensions, CylinderDimensions, EmitterEmission, EmitterParameters, MeshEmission,
     PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationMesh,
     PrecipitationModel, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
-    PrecipitationVolume, is_snow_model,
+    PrecipitationVolume, SystemDynamics, is_snow_model,
 };
-pub use scene::data::{Material, Mesh, Scene};
+pub use scene::data::{Material, Mesh, Scene, SurfaceState};
 pub use scene::geometry::GeometryData;
-pub use scene::shape::{Segment, Shape};
+pub use scene::shape::{Segment, Shape, ShapeMaterialState};
 pub use scene::skeleton::SceneNode;
 pub use scene::skin::{MeshSkin, SkinBone, SkinWeight};
 pub use scene::{Bound, Node};

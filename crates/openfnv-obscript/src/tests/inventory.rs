@@ -127,7 +127,10 @@ fn stores_item_values_barter_gold_and_stolen_totals() {
     let mut fixture = fixture();
 
     fixture.call(0x155, Some(LIGHT), &[integer(999)]);
-    assert_eq!(fixture.shared.item_values.get(&LIGHT), Some(&999));
+    assert_eq!(
+        fixture.shared.inventory_state.item_values.get(&LIGHT),
+        Some(&999)
+    );
 
     assert_eq!(fixture.call(0x108, Some(PLAYER), &[]), 0.0);
     fixture.call(0x107, Some(PLAYER), &[integer(100)]);
@@ -142,50 +145,46 @@ fn stores_item_values_barter_gold_and_stolen_totals() {
     assert_eq!(fixture.call(0x0be, None, &[]), 30.0);
 }
 
+fn reference_extra(
+    fixture: &super::inventory_fixture::Fixture,
+    form: FormId,
+) -> Option<&crate::ReferenceExtraOverrides> {
+    fixture
+        .shared
+        .reference_state
+        .references
+        .get(&form)
+        .map(|state| &state.extra)
+}
+
 #[test]
 fn stores_power_armor_merchant_minimal_use_and_horse_flags() {
     let mut fixture = fixture();
 
     fixture.call(0x229, None, &[integer(1)]);
-    assert!(fixture.shared.pc_can_use_power_armor);
+    assert!(fixture.shared.inventory_state.pc_can_use_power_armor);
     fixture.call(0x229, None, &[integer(0)]);
-    assert!(!fixture.shared.pc_can_use_power_armor);
+    assert!(!fixture.shared.inventory_state.pc_can_use_power_armor);
 
     fixture.call(0x1b7, Some(PLAYER), &[ref_arg(8)]);
     assert_eq!(
-        fixture
-            .shared
-            .references
-            .get(&PLAYER)
-            .and_then(|state| state.merchant_container),
+        reference_extra(&fixture, PLAYER).and_then(|extra| extra.merchant_container),
         Some(CRATE_TWO)
     );
     fixture.call(0x1b8, Some(PLAYER), &[]);
     assert_eq!(
-        fixture
-            .shared
-            .references
-            .get(&PLAYER)
-            .and_then(|state| state.merchant_container),
+        reference_extra(&fixture, PLAYER).and_then(|extra| extra.merchant_container),
         None
     );
 
     fixture.call(0x228, Some(DOOR), &[integer(1)]);
     assert_eq!(
-        fixture
-            .shared
-            .references
-            .get(&DOOR)
-            .and_then(|state| state.minimal_use),
+        reference_extra(&fixture, DOOR).and_then(|extra| extra.minimal_use),
         Some(true)
     );
     fixture.call(0x228, Some(CRATE), &[integer(1)]);
     assert_eq!(
-        fixture
-            .shared
-            .references
-            .get(&CRATE)
-            .and_then(|state| state.minimal_use),
+        reference_extra(&fixture, CRATE).and_then(|extra| extra.minimal_use),
         None
     );
     assert_eq!(fixture.call(0x11a, Some(PLAYER), &[]), 0.0);

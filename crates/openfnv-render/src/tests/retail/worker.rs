@@ -25,9 +25,9 @@ fn prepares_a_scene_off_thread() {
     loop {
         if let Some(response) = service.poll() {
             assert_eq!(response.cell, cell);
-            assert_eq!(response.generation, service.generation());
+            assert_eq!(response.generation(), service.generation());
 
-            let window = response.result.expect("prepared scene");
+            let window = response.into_result().expect("prepared scene");
             assert!(!window.chunks.is_empty(), "no prepared chunks");
             assert!(
                 window.chunks.iter().any(|chunk| !chunk.meshes.is_empty()),

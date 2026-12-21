@@ -32,9 +32,9 @@ impl LuminanceRamp {
     }
 }
 
-/// Resolved screen grade for one frame.
+/// Color grade inputs for the final image-space combine.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct ImageSpaceLook {
+pub(crate) struct ImageSpaceGrade {
     /// Saturation multiplier applied during grading.
     ///
     /// One leaves decoded saturation unchanged; weather modifiers combine
@@ -53,39 +53,42 @@ pub(crate) struct ImageSpaceLook {
     ///
     /// One leaves brightness unchanged after weather modifiers are accumulated.
     pub brightness: f32,
+}
 
-    /// Eye adaptation speed exponent used by the bloom luminance average.
-    pub eye_adapt_speed: f32,
-
-    /// Bloom bright-pass blur radius in texels.
-    pub blur_radius: f32,
-
-    /// Multiplier on lit self-lit surfaces.
-    pub emissive_multiplier: f32,
-
-    /// Target luminance limit used by the final HDR combine.
-    pub target_luminance: f32,
-
-    /// Tint colour in RGBA: RGB is the display-space tint and alpha its strength.
-    pub tint: Rgba,
-
-    /// Fade colour in RGBA: RGB replaces the image and alpha its strength.
-    pub fade: Rgba,
-
-    /// Upper clamp on the adapted average luminance.
-    pub upper_luminance_clamp: f32,
-
+/// Bloom and emissive response inputs for the image-space pass.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ImageSpaceBloom {
     /// Bright-pass source scale.
     pub bright_scale: f32,
 
     /// Bright-pass source clamp.
     pub bright_clamp: f32,
 
+    /// Bloom bright-pass blur radius in texels.
+    pub blur_radius: f32,
+
+    /// Multiplier on lit self-lit surfaces.
+    pub emissive_multiplier: f32,
+}
+
+/// Eye adaptation and HDR luminance limits for the final combine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ImageSpaceExposure {
+    /// Eye adaptation speed exponent used by the bloom luminance average.
+    pub eye_adapt_speed: f32,
+
+    /// Target luminance limit used by the final HDR combine.
+    pub target_luminance: f32,
+
+    /// Upper clamp on the adapted average luminance.
+    pub upper_luminance_clamp: f32,
+}
+
+/// Sky brightness and outdoor shader dimmers derived from weather modifiers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ImageSpaceLighting {
     /// Effective sky-shader brightness after weather modifiers.
     pub sky_brightness: f32,
-
-    /// Luminance ramp bounds.
-    pub luminance_ramp: LuminanceRamp,
 
     /// Sunlight multiplier used by outdoor lit shaders.
     pub sunlight_dimmer: f32,
@@ -100,43 +103,125 @@ pub(crate) struct ImageSpaceLook {
     pub shader_constants: u32,
 }
 
-impl Default for ImageSpaceLook {
+/// Tint, fade and luminance ramp colours for the final combine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct ImageSpaceColor {
+    /// Tint colour in RGBA: RGB is the display-space tint and alpha its strength.
+    pub tint: Rgba,
+
+    /// Fade colour in RGBA: RGB replaces the image and alpha its strength.
+    pub fade: Rgba,
+
+    /// Luminance ramp bounds.
+    pub luminance_ramp: LuminanceRamp,
+}
+
+impl Default for ImageSpaceGrade {
     fn default() -> Self {
         Self {
             saturation: 1.0,
             contrast_pivot: 0.5,
             contrast: 1.0,
             brightness: 1.0,
-            eye_adapt_speed: 0.5,
-            blur_radius: 7.0,
-            emissive_multiplier: 1.0,
-            target_luminance: 1.0,
-            upper_luminance_clamp: 1.0,
+        }
+    }
+}
+
+impl Default for ImageSpaceBloom {
+    fn default() -> Self {
+        Self {
             bright_scale: 2.25,
             bright_clamp: 0.225,
+            blur_radius: 7.0,
+            emissive_multiplier: 1.0,
+        }
+    }
+}
+
+impl Default for ImageSpaceExposure {
+    fn default() -> Self {
+        Self {
+            eye_adapt_speed: 0.5,
+            target_luminance: 1.0,
+            upper_luminance_clamp: 1.0,
+        }
+    }
+}
+
+impl Default for ImageSpaceLighting {
+    fn default() -> Self {
+        Self {
             sky_brightness: 1.0,
-            luminance_ramp: LuminanceRamp::new(0.0, 0.0),
             sunlight_dimmer: 1.5,
             grass_dimmer: 1.5,
             tree_dimmer: 1.0,
-            tint: Rgba::transparent_white(),
-            fade: Rgba::transparent_white(),
             shader_constants: 0,
         }
+    }
+}
+
+impl Default for ImageSpaceColor {
+    fn default() -> Self {
+        Self {
+            tint: Rgba::transparent_white(),
+            fade: Rgba::transparent_white(),
+            luminance_ramp: LuminanceRamp::new(0.0, 0.0),
+        }
+    }
+}
+
+/// Resolved screen grade for one frame.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct ImageSpaceLook {
+    /// Color grade inputs.
+    pub grade: ImageSpaceGrade,
+
+    /// Bloom and emissive response inputs.
+    pub bloom: ImageSpaceBloom,
+
+    /// Eye adaptation and HDR luminance limits.
+    pub exposure: ImageSpaceExposure,
+
+    /// Sky brightness and outdoor shader dimmers.
+    pub lighting: ImageSpaceLighting,
+
+    /// Tint, fade and luminance ramp composition.
+    pub color: ImageSpaceColor,
+}
+
+/// Hour and daytime extension used to select weather slots.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SlotWindow {
+    /// Current game hour.
+    pub hour: f32,
+
+    /// Daytime colour extension in hours.
+    pub extension: f32,
+}
+
+impl SlotWindow {
+    /// Builds the game hour and daytime colour extension.
+    #[must_use]
+    pub(crate) const fn new(hour: f32, extension: f32) -> Self {
+        Self { hour, extension }
     }
 }
 
 /// Hour, climate boundaries and extension used to select weather slots.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ImageSpaceTime {
-    /// Current game hour.
-    pub hour: f32,
-
     /// Climate sunrise and sunset boundaries in hours.
     pub timing: Timing,
 
-    /// Daytime colour extension in hours.
-    pub extension: f32,
+    /// Current hour and daytime colour extension.
+    pub window: SlotWindow,
+}
+
+impl ImageSpaceTime {
+    /// Selects the image-space slot pair and first-slot share.
+    fn blend(self) -> SlotBlend {
+        SlotBlend::select(self.window.hour, self.timing, self.window.extension)
+    }
 }
 
 /// Weather parameter accumulation before it is combined with the base.
@@ -241,7 +326,7 @@ impl ImageSpaceLook {
             return Self::default();
         };
 
-        let blend = SlotBlend::select(time.hour, time.timing, time.extension);
+        let blend = time.blend();
         let current = if previous.is_some() {
             percent.clamp(0.0, 1.0)
         } else {
@@ -249,22 +334,24 @@ impl ImageSpaceLook {
         };
         let mut accumulator = WeatherAccumulator::new();
 
-        accumulator.add_slot(world, weather, blend.first, current * blend.weight);
+        let weight = blend.weight.value();
+
+        accumulator.add_slot(world, weather, blend.first, current * weight);
 
         if let Some(second) = blend.second {
-            accumulator.add_slot(world, weather, second, current * (1.0 - blend.weight));
+            accumulator.add_slot(world, weather, second, current * blend.weight.inverse());
         }
 
         if let Some(previous) = previous {
             let previous_share = 1.0 - current;
-            accumulator.add_slot(world, previous, blend.first, previous_share * blend.weight);
+            accumulator.add_slot(world, previous, blend.first, previous_share * weight);
 
             if let Some(second) = blend.second {
                 accumulator.add_slot(
                     world,
                     previous,
                     second,
-                    previous_share * (1.0 - blend.weight),
+                    previous_share * blend.weight.inverse(),
                 );
             }
         }
@@ -284,25 +371,38 @@ impl ImageSpaceLook {
         let grade = parameters.color_and_alpha;
 
         Self {
-            saturation: grade.saturation,
-            contrast_pivot: grade.contrast_pivot,
-            contrast: grade.contrast,
-            brightness: grade.brightness,
-            eye_adapt_speed: first.eye_adapt_speed,
-            blur_radius: first.blur_radius,
-            emissive_multiplier: first.emissive_multiplier,
-            target_luminance: first.target_luminance,
-            upper_luminance_clamp: first.upper_luminance_clamp,
-            bright_scale: first.bright_scale,
-            bright_clamp: first.bright_clamp,
-            sky_brightness: first.sky_brightness,
-            luminance_ramp: LuminanceRamp::new(first.luminance_ramp_min, first.luminance_ramp_max),
-            sunlight_dimmer: first.sunlight_dimmer,
-            grass_dimmer: first.grass_dimmer,
-            tree_dimmer: first.tree_dimmer,
-            tint,
-            fade,
-            shader_constants: parameters.shader_constants,
+            grade: ImageSpaceGrade {
+                saturation: grade.saturation,
+                contrast_pivot: grade.contrast_pivot,
+                contrast: grade.contrast,
+                brightness: grade.brightness,
+            },
+            bloom: ImageSpaceBloom {
+                bright_scale: first.bright_scale,
+                bright_clamp: first.bright_clamp,
+                blur_radius: first.blur_radius,
+                emissive_multiplier: first.emissive_multiplier,
+            },
+            exposure: ImageSpaceExposure {
+                eye_adapt_speed: first.eye_adapt_speed,
+                target_luminance: first.target_luminance,
+                upper_luminance_clamp: first.upper_luminance_clamp,
+            },
+            lighting: ImageSpaceLighting {
+                sky_brightness: first.sky_brightness,
+                sunlight_dimmer: first.sunlight_dimmer,
+                grass_dimmer: first.grass_dimmer,
+                tree_dimmer: first.tree_dimmer,
+                shader_constants: parameters.shader_constants,
+            },
+            color: ImageSpaceColor {
+                tint,
+                fade,
+                luminance_ramp: LuminanceRamp::new(
+                    first.luminance_ramp_min,
+                    first.luminance_ramp_max,
+                ),
+            },
         }
     }
 }

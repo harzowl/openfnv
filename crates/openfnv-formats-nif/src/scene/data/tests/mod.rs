@@ -1,12 +1,12 @@
 use super::*;
-use crate::BlockKind;
+use crate::{BlockKind, ObjectFlags, TransformScale};
 
 fn object() -> Object {
     Object {
         name: None,
         extra_data: Vec::new(),
         controller: None,
-        flags: 0,
+        flags: ObjectFlags::new(0),
         translation: Offset::new(1.0, 2.0, 3.0),
         rotation: RotationMatrix::new(
             RotationRow {
@@ -25,7 +25,7 @@ fn object() -> Object {
                 z: 1.0,
             },
         ),
-        scale: 2.0,
+        scale: TransformScale::new(2.0),
         properties: Vec::new(),
         collision: None,
     }

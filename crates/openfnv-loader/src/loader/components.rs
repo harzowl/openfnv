@@ -208,31 +208,7 @@ pub(crate) fn decode_dialogue_info(
         )
         .build()?;
 
-    for quest in &mut response.quests {
-        *quest = resolve(plugin, load_order, *quest)?;
-    }
-
-    for next in &mut response.next_topics {
-        *next = resolve(plugin, load_order, *next)?;
-    }
-
-    for follow_up in &mut response.follow_up_infos {
-        *follow_up = resolve(plugin, load_order, *follow_up)?;
-    }
-
-    if let Some(animation) = response.speaker_animation.as_mut() {
-        *animation = resolve(plugin, load_order, *animation)?;
-    }
-
-    if let Some(animation) = response.listener_animation.as_mut() {
-        *animation = resolve(plugin, load_order, *animation)?;
-    }
-
-    for line in &mut response.lines {
-        if let Some(sound) = line.sound.as_mut() {
-            *sound = resolve(plugin, load_order, *sound)?;
-        }
-    }
+    resolve_dialogue_links(&mut response, |id| resolve(plugin, load_order, id))?;
 
     for condition in &mut response.conditions {
         resolve_condition(condition, |id| resolve(plugin, load_order, id))?;
@@ -243,6 +219,40 @@ pub(crate) fn decode_dialogue_info(
     }
 
     Ok(response)
+}
+
+/// Resolves topic links, animations and sound references in one response.
+fn resolve_dialogue_links(
+    response: &mut openfnv_data::DialogueInfo,
+    mut resolve: impl FnMut(FormId) -> Result<FormId>,
+) -> Result<()> {
+    for quest in &mut response.quests {
+        *quest = resolve(*quest)?;
+    }
+
+    for next in &mut response.next_topics {
+        *next = resolve(*next)?;
+    }
+
+    for follow_up in &mut response.follow_up_infos {
+        *follow_up = resolve(*follow_up)?;
+    }
+
+    if let Some(animation) = response.speaker_animation.as_mut() {
+        *animation = resolve(*animation)?;
+    }
+
+    if let Some(animation) = response.listener_animation.as_mut() {
+        *animation = resolve(*animation)?;
+    }
+
+    for line in &mut response.lines {
+        if let Some(sound) = line.sound.as_mut() {
+            *sound = resolve(*sound)?;
+        }
+    }
+
+    Ok(())
 }
 
 /// Resolves form links inside one dialogue condition using its function shape.

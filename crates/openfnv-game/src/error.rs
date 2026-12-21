@@ -1,6 +1,7 @@
 //! Errors returned while starting or restoring a session.
 
 use openfnv_core::FormId;
+use openfnv_data::CellGrid;
 
 /// A session could not start or restore.
 #[derive(Debug, thiserror::Error)]
@@ -31,16 +32,13 @@ pub enum SessionError {
     MissingPose,
 
     /// An exterior save names a cell that is not loaded in its worldspace.
-    #[error("worldspace {worldspace:?} has no cell at grid ({x}, {y})")]
+    #[error("worldspace {worldspace:?} has no cell at grid {grid}")]
     MissingWorldspace {
         /// Worldspace named by the save.
         worldspace: FormId,
 
-        /// Grid X of the missing cell.
-        x: i32,
-
-        /// Grid Y of the missing cell.
-        y: i32,
+        /// Exterior grid coordinates of the missing cell.
+        grid: CellGrid,
     },
 
     /// The save layer failed.

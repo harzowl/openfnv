@@ -41,6 +41,16 @@ pub enum PrecipitationBillboard {
     CameraFacing,
 }
 
+/// Runtime motion options for one precipitation system.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SystemDynamics {
+    /// First rotation modifier's angular speed in radians per second.
+    pub rotation_speed: f32,
+
+    /// Whether the particle system resets its world transform while running.
+    pub world_space: bool,
+}
+
 /// One particle system's resolved precipitation parameters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrecipitationSystem {
@@ -53,8 +63,8 @@ pub struct PrecipitationSystem {
     /// Emitter parameters and volume used to build particle positions.
     pub emitter: PrecipitationEmitter,
 
-    /// First rotation modifier's angular speed in radians per second.
-    pub rotation_speed: f32,
+    /// Runtime rotation speed and world-space reset behavior.
+    pub dynamics: SystemDynamics,
 
     /// Constant planar gravity acceleration in system space, or zero.
     ///
@@ -67,9 +77,6 @@ pub struct PrecipitationSystem {
 
     /// Particle-system node's model-space placement transform.
     pub placement: PrecipitationTransform,
-
-    /// Whether the particle system resets its world transform while running.
-    pub world_space: bool,
 
     /// Mesh repeated for every particle, or a generated quad.
     pub template: PrecipitationTemplate,
@@ -88,9 +95,9 @@ pub struct PrecipitationGrowFade {
     pub base_scale: f32,
 }
 
-/// Emitter values sampled when building precipitation geometry.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PrecipitationEmitter {
+/// Shared scalar emitter parameters decoded from emitter modifiers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EmitterParameters {
     /// Base particle speed in model units per second.
     pub speed: f32,
 
@@ -120,9 +127,48 @@ pub struct PrecipitationEmitter {
 
     /// Symmetric variation added to the emitted particle lifetime.
     pub life_span_variation: f32,
+}
 
+impl EmitterParameters {
+    /// Returns the uncapped particle count from one birth rate.
+    ///
+    /// The value is `birth_rate * life_span`, truncated to sixteen bits as
+    /// the retail geometry builder does before applying the template cap.
+    #[must_use]
+    pub fn particle_count(&self, birth_rate: f32) -> u16 {
+        trunc_u16(birth_rate * self.life_span)
+    }
+}
+
+/// Birth rate emitted by one precipitation emitter.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct EmitterEmission {
     /// Birth rate at time zero, in particles per second.
     pub birth_rate: f32,
+}
+
+impl EmitterEmission {
+    /// Builds emission timing from its birth rate.
+    #[must_use]
+    pub const fn new(birth_rate: f32) -> Self {
+        Self { birth_rate }
+    }
+
+    /// Returns the uncapped particle count at time zero for these parameters.
+    #[must_use]
+    pub fn particle_count(&self, parameters: &EmitterParameters) -> u16 {
+        parameters.particle_count(self.birth_rate)
+    }
+}
+
+/// Emitter values sampled when building precipitation geometry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecipitationEmitter {
+    /// Shared speed, size and lifetime parameters.
+    pub parameters: EmitterParameters,
+
+    /// Birth rate at time zero, in particles per second.
+    pub emission: EmitterEmission,
 
     /// Emitter volume and the emitter-to-system transform.
     pub volume: PrecipitationVolume,
@@ -135,7 +181,51 @@ impl PrecipitationEmitter {
     /// the retail geometry builder does before applying the template cap.
     #[must_use]
     pub fn particle_count(&self) -> u16 {
-        trunc_u16(self.birth_rate * self.life_span)
+        self.emission.particle_count(&self.parameters)
+    }
+}
+
+/// Axis-aligned box dimensions for a box emitter volume.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoxDimensions {
+    /// Box size along X.
+    pub width: f32,
+
+    /// Box size along Y.
+    pub height: f32,
+
+    /// Box size along Z from the NIF; seeds use the center plane.
+    pub depth: f32,
+}
+
+/// Cylindrical dimensions for a cylinder emitter volume.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CylinderDimensions {
+    /// Cylinder radius.
+    pub radius: f32,
+
+    /// Cylinder height along Z.
+    pub height: f32,
+}
+
+/// Surface sampling mode serialized on a mesh emitter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MeshEmission {
+    /// Raw surface sampling mode word.
+    emission_type: u32,
+}
+
+impl MeshEmission {
+    /// Builds a mesh emission mode from its stored word.
+    #[must_use]
+    pub const fn new(emission_type: u32) -> Self {
+        Self { emission_type }
+    }
+
+    /// Returns the stored surface sampling mode word.
+    #[must_use]
+    pub const fn emission_type(self) -> u32 {
+        self.emission_type
     }
 }
 
@@ -147,14 +237,8 @@ pub enum PrecipitationVolume {
         /// Emitter-to-system transform.
         transform: PrecipitationTransform,
 
-        /// Box size along X.
-        width: f32,
-
-        /// Box size along Y.
-        height: f32,
-
-        /// Box size along Z from the NIF; seeds use the center plane.
-        depth: f32,
+        /// Box dimensions.
+        size: BoxDimensions,
     },
 
     /// Spherical volume centered on the emitter.
@@ -163,7 +247,7 @@ pub enum PrecipitationVolume {
         transform: PrecipitationTransform,
 
         /// Sphere radius.
-        radius: f32,
+        radius: Radius,
     },
 
     /// Cylindrical volume centered on the emitter along Z.
@@ -171,11 +255,8 @@ pub enum PrecipitationVolume {
         /// Emitter-to-system transform.
         transform: PrecipitationTransform,
 
-        /// Cylinder radius.
-        radius: f32,
-
-        /// Cylinder height along Z.
-        height: f32,
+        /// Cylinder dimensions.
+        dimensions: CylinderDimensions,
     },
 
     /// Mesh-emitter volume; particles sample the first emitter mesh.
@@ -187,7 +268,7 @@ pub enum PrecipitationVolume {
         mesh: PrecipitationMesh,
 
         /// Surface sampling mode serialized on the mesh emitter.
-        emission_type: u32,
+        emission: MeshEmission,
     },
 }
 
@@ -216,11 +297,8 @@ pub struct PrecipitationMesh {
     /// Flat triangle indices into `positions`.
     pub indices: Vec<u32>,
 
-    /// Bound-sphere center stored in the geometry data.
-    pub bound_center: Position,
-
-    /// Bound-sphere radius stored in the geometry data.
-    pub bound_radius: f32,
+    /// Bound sphere stored in the geometry data.
+    pub bounds: BoundingSphere,
 }
 
 impl Nif {

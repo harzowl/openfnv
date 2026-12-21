@@ -2,23 +2,17 @@
 
 use std::path::PathBuf;
 
-use openfnv_core::{FormId, Position, Radians};
-use openfnv_data::{CellGrid, Rotation, Transform};
+mod fixtures;
+
+use fixtures::{sample_inventory, sample_transform};
+
+use openfnv_core::FormId;
+use openfnv_data::CellGrid;
 
 use crate::{
-    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveEntry, SaveError,
-    SaveInventoryState, SaveState, SavedInventory, SavedInventoryStack, SavedItemValue,
-    SavedReferenceInventory, backup_path, format_play_time, parse_play_time, saves_directory,
-    scrubbed_name, write_document,
+    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveEntry, SaveError, SaveState,
+    backup_path, format_play_time, parse_play_time, saves_directory, scrubbed_name, write_document,
 };
-
-/// Test transform shared by the document fixtures.
-fn sample_transform() -> Transform {
-    Transform::new(
-        Position::new(-67_912.0, 3054.0, 8358.0),
-        Rotation::new(Radians::new(0.1), Radians::ZERO, Radians::new(2.25)),
-    )
-}
 
 /// Builds an exterior save document with plugins and changed globals.
 fn exterior_document() -> SaveDocument {
@@ -42,11 +36,11 @@ fn exterior_document() -> SaveDocument {
         globals: vec![
             ChangedGlobal {
                 form: FormId::from_raw(0x38),
-                value: 10.5,
+                amount: crate::GlobalValue { value: 10.5 },
             },
             ChangedGlobal {
                 form: FormId::from_raw(0x39),
-                value: 1.0,
+                amount: crate::GlobalValue { value: 1.0 },
             },
         ],
     };
@@ -55,35 +49,6 @@ fn exterior_document() -> SaveDocument {
         header,
         plugins,
         state,
-    }
-}
-
-/// Builds sample dynamic inventory state for the document fixture.
-fn sample_inventory() -> SaveInventoryState {
-    SaveInventoryState {
-        inventories: vec![SavedInventory {
-            holder: FormId::from_raw(0x0000_0014),
-            stacks: vec![SavedInventoryStack {
-                item: FormId::from_raw(0x0100_0800),
-                count: 2,
-                condition: 0.75,
-                equipped: true,
-                owner: Some(FormId::from_raw(0x0100_0801)),
-                leveled_item: Some(FormId::from_raw(0x0100_0802)),
-            }],
-        }],
-        item_values: vec![SavedItemValue {
-            item: FormId::from_raw(0x0100_0800),
-            value: 999,
-        }],
-        references: vec![SavedReferenceInventory {
-            form: FormId::from_raw(0x0100_0803),
-            barter_gold: Some(75),
-            merchant_container: Some(FormId::from_raw(0x0100_0804)),
-            minimal_use: Some(true),
-        }],
-        amount_sold_stolen: 50,
-        pc_can_use_power_armor: true,
     }
 }
 
@@ -379,7 +344,10 @@ fn migrates_each_legacy_wire_version_fixture() {
         read_metadata_from_bytes(v2).expect("v2 metadata"),
         migrated.header
     );
+}
 
+#[test]
+fn decodes_and_reencodes_current_wire_version_fixture() {
     let current = include_bytes!("../../tests/fixtures/wire-v2-messagepack.ofsave");
     let decoded = SaveDocument::from_bytes(current).expect("current v2 fixture");
 

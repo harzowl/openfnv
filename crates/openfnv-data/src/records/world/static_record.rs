@@ -1,6 +1,6 @@
 //! Static model records shared by statics, doors and activators.
 
-use crate::bytes::{text, u32_value};
+use crate::bytes::{text, uni32_value};
 use crate::error::Result;
 use crate::signature::{EDID, MODL, SCRI};
 
@@ -27,7 +27,9 @@ impl Static {
                 EDID => value.editor_id = Some(text(signature, data)?),
                 MODL => value.model = Some(text(signature, data)?),
                 SCRI => {
-                    value.script = Some(openfnv_core::FormId::from_raw(u32_value(signature, data)?))
+                    value.script = Some(openfnv_core::FormId::from_raw(uni32_value(
+                        signature, data,
+                    )?))
                 }
                 _ => {}
             }

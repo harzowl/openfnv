@@ -2,4 +2,4 @@
 
 mod record;
 
-pub use record::{GameSetting, GameSettingKind, GameSettingValue, Global, GlobalKind};
+pub use record::{GameSetting, GameSettingKind, GameSettingValue, Global, GlobalData, GlobalKind};

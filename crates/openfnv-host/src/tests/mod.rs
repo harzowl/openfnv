@@ -26,21 +26,7 @@ pub(crate) fn flat_cell() -> (World, FormId) {
         .set_worldspace(space, openfnv_data::Worldspace::default())
         .expect("worldspace data");
 
-    for (raw, name, value) in [(0x38, "GameHour", 10.0), (0x39, "GameDaysPassed", 0.0)] {
-        let global = world
-            .add_form(FormId::from_raw(raw), RecordKind::Global, 0)
-            .expect("global");
-        world
-            .set_global(
-                global,
-                Global {
-                    editor_id: Some(name.to_string()),
-                    value,
-                    ..Global::default()
-                },
-            )
-            .expect("global data");
-    }
+    add_flat_globals(&mut world);
 
     let id = FormId::from_raw(0x0000_0abc);
 
@@ -68,6 +54,27 @@ pub(crate) fn flat_cell() -> (World, FormId) {
     world.set_landscape(cell, landscape).expect("landscape");
 
     (world, id)
+}
+
+/// Adds the time globals expected by tests using the flat cell.
+fn add_flat_globals(world: &mut World) {
+    for (raw, name, value) in [(0x38, "GameHour", 10.0), (0x39, "GameDaysPassed", 0.0)] {
+        let global = world
+            .add_form(FormId::from_raw(raw), RecordKind::Global, 0)
+            .expect("global");
+        world
+            .set_global(
+                global,
+                Global {
+                    data: openfnv_data::GlobalData {
+                        editor_id: Some(name.to_string()),
+                        value,
+                    },
+                    ..Global::default()
+                },
+            )
+            .expect("global data");
+    }
 }
 
 /// Decodes a flat synthetic landscape height grid.
@@ -400,7 +407,7 @@ fn debug_keys_toggle_debug_views_without_touching_save_files() {
     let debug_view = |app: &App| {
         let ui = app.world().resource::<crate::debug::DebugUi>();
 
-        (ui.overlay_visible, ui.panel_visible)
+        (ui.overlay_visible(), ui.panel_visible())
     };
 
     assert_eq!(debug_view(&app), (false, false));
@@ -452,10 +459,10 @@ fn prepares_collision_off_thread() {
     loop {
         if let Some(prepared) = service.poll() {
             assert_eq!(prepared.cell, cell);
-            assert_eq!(prepared.radius, 2);
-            assert_eq!(prepared.generation, service.generation());
+            assert_eq!(prepared.radius(), 2);
+            assert_eq!(prepared.generation(), service.generation());
 
-            let physics = prepared.result.expect("prepared physics");
+            let physics = prepared.into_result().expect("prepared physics");
             assert!(physics.body_count() > 0, "empty physics world");
 
             return;

@@ -237,7 +237,11 @@ impl World {
 
         match kind {
             RecordKind::ActorBase => self.actor_base_by_form(id).is_some_and(|actor| {
-                form_name_matches(actor.editor_id.as_deref(), actor.name.as_deref(), query)
+                form_name_matches(
+                    actor.identity.editor_id.as_deref(),
+                    actor.identity.name.as_deref(),
+                    query,
+                )
             }),
             RecordKind::Faction => self.faction_by_form(id).is_some_and(|faction| {
                 form_name_matches(faction.editor_id.as_deref(), faction.name.as_deref(), query)
@@ -264,7 +268,7 @@ impl World {
                 form_name_matches(item.editor_id.as_deref(), item.name.as_deref(), query)
             }),
             RecordKind::Weather => self.weather_data(handle).is_some_and(|weather| {
-                form_name_matches(weather.editor_id.as_deref(), None, query)
+                form_name_matches(weather.identity.editor_id.as_deref(), None, query)
             }),
             RecordKind::Worldspace => self.worldspace_data(handle).is_some_and(|worldspace| {
                 form_name_matches(

@@ -29,7 +29,9 @@ pub use command::console::{
     ConsoleArgument, ConsoleCommand, ConsoleCommandContext, ConsoleCommandOutput,
     ConsoleCommandRegistration, ConsoleDisplay, ConsoleHost, ConsoleOutcome, ExecuteConsoleCommand,
 };
-pub use command::definition::CommandDefinition;
+pub use command::definition::{
+    CommandArgumentSchema, CommandDefinition, CommandHeader, CommandOwnership,
+};
 pub use command::parameter::{
     CommandArgument, CommandParameter, CommandParameterDescriptor, CommandParameterKind,
 };
@@ -74,11 +76,11 @@ pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
         .script_definition(name)
         .or_else(|| table.console_definition(name))?;
 
-    if definition.unimplemented || definition.scope == CommandScope::Parser {
+    if definition.ownership.unimplemented || definition.scope == CommandScope::Parser {
         return None;
     }
 
-    Some(definition.arguments)
+    Some(definition.schema.arguments)
 }
 
 #[bon::bon]
@@ -99,20 +101,24 @@ impl ConsoleOutcome {
 
 pub use error::ScriptError;
 pub use host::{
-    ActiveActivator, ActorFactionEditHost, ActorFactionQueryHost, ActorHost, ActorQueryHost,
-    ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles, ScriptCoreHost,
-    ScriptHost, ScriptView, TypedItemFilter, WorldEditHost, WorldHost, WorldQueryHost,
+    ActivatorVisual, ActiveActivator, ActorFactionEditHost, ActorFactionQueryHost, ActorHost,
+    ActorQueryHost, ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles,
+    ScriptCoreHost, ScriptHost, ScriptView, ScriptViewContext, TypedItemFilter, TypedItemOptions,
+    WorldEditHost, WorldHost, WorldQueryHost,
 };
 pub use inventory::{
-    InventoryHolderSnapshot, InventorySnapshot, InventoryStack, ItemValueSnapshot,
+    InventoryHolderSnapshot, InventorySnapshot, InventoryStack, ItemBaseValue, ItemValueSnapshot,
     ReferenceInventoryEntry, ReferenceInventorySnapshot,
 };
 pub use runtime::{
     FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
-    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptRuntime, ScriptSnapshot,
+    QuestSnapshot, QuestSnapshotProgress, ReferenceExtraOverrides, ReferenceLockSnapshot,
+    ReferenceShapeOverrides, ReferenceSnapshot, ScriptRuntime, ScriptSnapshot, ScriptSnapshotFlags,
+    SnapshotValue,
 };
 pub use state::{
-    DisabledControls, PlayerProfile, ScriptAction, TimeMultiplierAction, WeatherAction,
+    DisabledControls, IdleEditorId, MessageFlags, PlayerProfile, ProfileProgression, ScriptAction,
+    TimeMultiplierAction, WeatherAction, WeatherOverrideFlag,
 };
 pub use variables::{ScriptLocalsView, ScriptVariableKind, ScriptVariableValue, ShowVarsSnapshot};
 
@@ -136,7 +142,8 @@ pub mod __command_support {
     pub use crate::error::ScriptError;
     pub use crate::vm::command::args::ArgumentReader;
     pub use crate::vm::command::{
-        CommandContext, CommandMetadata, CommandRegistration, ExecuteCommand, ObscriptCommand,
+        CommandContext, CommandMetadata, CommandRegistration, CompositeCommandArgs, ExecuteCommand,
+        ObscriptCommand,
     };
     pub use crate::vm::locals::Locals;
 }

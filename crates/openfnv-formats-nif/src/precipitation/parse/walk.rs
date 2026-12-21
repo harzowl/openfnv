@@ -28,6 +28,16 @@ pub(super) struct Graph {
     visited: HashSet<u32>,
 }
 
+/// Parent billboard context and depth of one visited object.
+#[derive(Clone, Copy)]
+struct VisitContext {
+    /// Exact billboard mode of the parent node.
+    billboard: Option<u16>,
+
+    /// Current graph depth.
+    depth: usize,
+}
+
 /// One visited object's composed transform and material.
 struct VisitState<'a> {
     /// Parent-space transform.
@@ -36,11 +46,8 @@ struct VisitState<'a> {
     /// Material inherited from the parent chain.
     inherited: &'a Material,
 
-    /// Exact billboard mode of the parent node.
-    billboard: Option<u16>,
-
-    /// Current graph depth.
-    depth: usize,
+    /// Parent billboard context and graph depth.
+    context: VisitContext,
 }
 
 impl Graph {
@@ -53,8 +60,10 @@ impl Graph {
             let state = VisitState {
                 parent: PrecipitationTransform::IDENTITY,
                 inherited: &root_material,
-                billboard: None,
-                depth: 0,
+                context: VisitContext {
+                    billboard: None,
+                    depth: 0,
+                },
             };
             graph.visit(nif, *root as u32, &state)?;
         }
@@ -64,8 +73,10 @@ impl Graph {
 
     /// Visits one block and recurses through node children.
     fn visit(&mut self, nif: &Nif, index: u32, state: &VisitState<'_>) -> Result<()> {
-        if state.depth > MAX_DEPTH {
-            return Err(NifError::SceneTooDeep { depth: state.depth });
+        if state.context.depth > MAX_DEPTH {
+            return Err(NifError::SceneTooDeep {
+                depth: state.context.depth,
+            });
         }
 
         if !self.visited.insert(index) {
@@ -114,8 +125,10 @@ impl Graph {
             let child_state = VisitState {
                 parent: world,
                 inherited: &material,
-                billboard,
-                depth: state.depth + 1,
+                context: VisitContext {
+                    billboard,
+                    depth: state.context.depth + 1,
+                },
             };
             self.visit(nif, child, &child_state)?;
         }
@@ -156,7 +169,7 @@ impl Graph {
             .parent
             .then_child(&PrecipitationTransform::from_object(&object));
         let _material = self.record(nif, index, world, &object, state.inherited)?;
-        self.parent_billboard.insert(index, state.billboard);
+        self.parent_billboard.insert(index, state.context.billboard);
 
         Ok(())
     }

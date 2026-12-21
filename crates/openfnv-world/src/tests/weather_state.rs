@@ -24,8 +24,11 @@ fn state_world() -> (World, FormHandle, FormHandle, FormHandle) {
             .set_weather(
                 form,
                 Weather {
-                    editor_id: Some(name.to_owned()),
-                    weather_data,
+                    identity: openfnv_data::WeatherIdentity {
+                        editor_id: Some(name.to_owned()),
+                        ..openfnv_data::WeatherIdentity::default()
+                    },
+                    packed: weather_data,
                     ..Weather::default()
                 },
             )
@@ -38,7 +41,7 @@ fn state_world() -> (World, FormHandle, FormHandle, FormHandle) {
             Climate {
                 weathers: vec![ClimateWeather {
                     weather: id(0x821),
-                    chance: 100,
+                    fallback: openfnv_data::ClimateChance { chance: 100 },
                     global: None,
                 }],
                 ..Climate::default()
@@ -57,7 +60,7 @@ fn climate_for(world: &mut World, raw: u32, weather: u32) -> FormHandle {
             Climate {
                 weathers: vec![ClimateWeather {
                     weather: id(weather),
-                    chance: 100,
+                    fallback: openfnv_data::ClimateChance { chance: 100 },
                     global: None,
                 }],
                 ..Climate::default()
@@ -130,7 +133,7 @@ fn current_weather_name<'a>(world: &'a World, state: &WeatherState) -> Option<&'
         .frame()
         .current
         .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref())
+        .and_then(|weather| weather.identity.editor_id.as_deref())
 }
 
 fn assert_weather(state: &WeatherState, current: FormHandle, previous: Option<FormHandle>) {
@@ -344,7 +347,7 @@ fn precipitation_checks_current_and_previous_thresholds() {
         .set_weather(
             rainy,
             Weather {
-                weather_data: data,
+                packed: data,
                 ..Weather::default()
             },
         )

@@ -22,13 +22,23 @@ pub struct Segment {
     pub triangles: u32,
 }
 
+/// Active material selection and stored update flag for one shape.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShapeMaterialState {
+    /// Active material index, kept signed from the stored `u32`.
+    pub active_material: i32,
+
+    /// Stored update flag; the reader keeps it without acting on it.
+    pub needs_update: bool,
+}
+
 /// A `NiTriShape`, `NiTriStrips` or `BSSegmentedTriShape` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
     /// Shared object fields.
     pub object: Object,
 
-    /// Geometry-data block reference.
+    /// Block index of the shape's geometry data, or `None` when absent.
     pub data: Option<u32>,
 
     /// Skin-instance block reference.
@@ -37,11 +47,8 @@ pub struct Shape {
     /// Inline material names.
     pub materials: Vec<Option<String>>,
 
-    /// Active material index, kept signed from the stored `u32`.
-    pub active_material: i32,
-
-    /// Stored update flag; the reader keeps it without acting on it.
-    pub needs_update: bool,
+    /// Active material index and stored update flag.
+    pub state: ShapeMaterialState,
 }
 
 impl Nif {
@@ -78,16 +85,17 @@ impl Nif {
             materials.push(name);
         }
 
-        let active_material = cursor.u32()? as i32;
-        let needs_update = cursor.u8()? != 0;
+        let state = ShapeMaterialState {
+            active_material: cursor.u32()? as i32,
+            needs_update: cursor.u8()? != 0,
+        };
 
         Ok(Some(Shape {
             object,
             data,
             skin,
             materials,
-            active_material,
-            needs_update,
+            state,
         }))
     }
 

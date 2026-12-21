@@ -36,10 +36,12 @@ impl WeatherState {
     #[must_use]
     pub fn precipitation(&self, world: &World, flag: u8) -> bool {
         let current = self
+            .transition
             .current
             .and_then(|form| world.weather_data(form))
             .is_some_and(|weather| self.current_precipitates(weather, flag));
         let previous = self
+            .transition
             .previous
             .and_then(|form| world.weather_data(form))
             .is_some_and(|weather| self.previous_precipitates(weather, flag));
@@ -49,31 +51,35 @@ impl WeatherState {
 
     /// Returns whether the current weather is flagged and past its fade-in threshold.
     fn current_precipitates(&self, weather: &openfnv_data::Weather, flag: u8) -> bool {
-        let data = weather.weather_data;
+        let data = weather.packed;
 
         data.flags() & flag != 0
-            && self.percent > 0.999 * f32::from(data.precipitation_begin()) / 255.0
+            && self.transition.percent > 0.999 * f32::from(data.precipitation_begin()) / 255.0
     }
 
     /// Returns whether the previous weather is flagged and below its fade-out threshold.
     fn previous_precipitates(&self, weather: &openfnv_data::Weather, flag: u8) -> bool {
-        let data = weather.weather_data;
+        let data = weather.packed;
         let fade_out = 0.001 + 0.999 * f32::from(data.precipitation_end()) / 255.0;
 
-        data.flags() & flag != 0 && self.percent < fade_out
+        data.flags() & flag != 0 && self.transition.percent < fade_out
     }
 
     /// Advances the current/previous transition share.
     pub(crate) fn advance_fade(&mut self, world: &World, hour: f32) {
-        let (Some(current), Some(_)) = (self.current, self.previous) else {
-            self.percent = if self.current.is_some() { 1.0 } else { 0.0 };
+        let (Some(current), Some(_)) = (self.transition.current, self.transition.previous) else {
+            self.transition.percent = if self.transition.current.is_some() {
+                1.0
+            } else {
+                0.0
+            };
 
             return;
         };
         let length = transition_hours(world, Some(current)).hours().max(1e-4);
-        let mut fade = wrapped_hours(hour, self.last_update) / length;
+        let mut fade = wrapped_hours(hour, self.transition.last_update) / length;
 
-        if let Some(start) = self.sped_up {
+        if let Some(start) = self.transition.sped_up {
             let accel = world
                 .game_setting_float("fWeatherTransAccel")
                 .unwrap_or(DEFAULT_TRANS_ACCEL);
@@ -81,11 +87,11 @@ impl WeatherState {
         }
 
         if fade > 1.0 {
-            self.previous = None;
-            self.sped_up = None;
-            self.percent = 1.0;
+            self.transition.previous = None;
+            self.transition.sped_up = None;
+            self.transition.percent = 1.0;
         } else {
-            self.percent = fade.max(0.0);
+            self.transition.percent = fade.max(0.0);
         }
     }
 }
@@ -106,8 +112,6 @@ fn transition_hours(world: &World, weather: Option<FormHandle>) -> GameTime {
     weather
         .and_then(|form| world.weather_data(form))
         .map_or(maximum, |weather| {
-            weather
-                .weather_data
-                .scaled_transition_spread(maximum, minimum)
+            weather.packed.scaled_transition_spread(maximum, minimum)
         })
 }

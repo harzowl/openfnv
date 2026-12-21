@@ -28,6 +28,6 @@ fn precipitation_visibility_follows_sky_mode_flags() {
 
     let interior_look = SkyLook::for_cell(&world, interior, 10.0).expect("interior look");
     let fake_look = SkyLook::for_cell(&world, fake, 10.0).expect("fake look");
-    assert!(interior_look.interior && !interior_look.precipitation_visible);
-    assert!(fake_look.interior && fake_look.precipitation_visible);
+    assert!(interior_look.mode.interior && !interior_look.mode.precipitation_visible);
+    assert!(fake_look.mode.interior && fake_look.mode.precipitation_visible);
 }

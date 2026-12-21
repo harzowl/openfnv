@@ -31,6 +31,7 @@ impl ScriptRuntime {
         let script = world.script_by_form(script_form)?;
         let locals = self
             .shared
+            .global_vars
             .reference_locals
             .entry(owner)
             .or_insert_with(|| crate::vm::locals::Locals::from_script(script));
@@ -41,14 +42,14 @@ impl ScriptRuntime {
     /// Overrides one cached reference local value for tests.
     #[cfg(test)]
     pub(crate) fn set_reference_local(&mut self, form: FormId, id: u32, value: f64) {
-        if let Some(locals) = self.shared.reference_locals.get_mut(&form) {
+        if let Some(locals) = self.shared.global_vars.reference_locals.get_mut(&form) {
             locals.set(id, value);
         }
     }
 
     /// Builds views for each scripted inventory stack in stack order.
     fn item_locals_views(&mut self, world: &World, owner: FormId) -> Vec<ScriptLocalsView> {
-        let Some(inventory) = self.shared.inventories.get_mut(&owner) else {
+        let Some(inventory) = self.shared.inventory_state.inventories.get_mut(&owner) else {
             return Vec::new();
         };
 

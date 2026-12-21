@@ -1,40 +1,63 @@
 //! Appearance preset selections committed in the Reflectron screen.
 
-use openfnv_core::FormId;
-use openfnv_data::ByteRgba;
+use std::ops::{Deref, DerefMut};
+
+use openfnv_core::ByteRgba;
+use openfnv_save::SavedAppearance;
 
 /// Committed appearance selections from the Reflectron preset screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Appearance {
-    /// Selected face preset index.
-    pub face_preset: u16,
+    /// Saved preset, hair and eye selections shared with the save boundary.
+    saved: SavedAppearance,
+}
 
-    /// Selected hair style form.
-    pub hair_style: Option<FormId>,
-
-    /// Hair color RGB; alpha is unused and kept opaque.
-    pub hair_color: ByteRgba,
-
-    /// Selected eye color form.
-    pub eye_color: Option<FormId>,
-
-    /// Selected skin tone index.
-    pub skin_tone: u8,
+impl Appearance {
+    /// Builds the retail default Courier appearance.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            saved: SavedAppearance {
+                hair_color: ByteRgba {
+                    red: 84,
+                    green: 70,
+                    blue: 46,
+                    alpha: 255,
+                },
+                ..SavedAppearance::default()
+            },
+        }
+    }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Self {
-            face_preset: 0,
-            hair_style: None,
-            hair_color: ByteRgba {
-                red: 84,
-                green: 70,
-                blue: 46,
-                alpha: 255,
-            },
-            eye_color: None,
-            skin_tone: 0,
-        }
+        Self::new()
+    }
+}
+
+impl Deref for Appearance {
+    type Target = SavedAppearance;
+
+    fn deref(&self) -> &Self::Target {
+        &self.saved
+    }
+}
+
+impl DerefMut for Appearance {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.saved
+    }
+}
+
+impl From<SavedAppearance> for Appearance {
+    fn from(saved: SavedAppearance) -> Self {
+        Self { saved }
+    }
+}
+
+impl From<Appearance> for SavedAppearance {
+    fn from(appearance: Appearance) -> Self {
+        appearance.saved
     }
 }

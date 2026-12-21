@@ -1,24 +1,49 @@
 //! Parsing of command argument fields.
 
+use std::ops::{Deref, DerefMut};
+
 use syn::meta::ParseNestedMeta;
 use syn::spanned::Spanned;
-use syn::{Attribute, Expr, Ident};
+use syn::{Attribute, Expr, Ident, Type};
 
 use crate::model::Command;
 
-/// One positional command argument.
-pub(crate) struct Field {
+/// Name, declared type and optionality of one positional command argument.
+pub(crate) struct FieldShape {
     /// Struct field name.
     pub(crate) ident: Ident,
+
+    /// Declared Rust field type.
+    pub(crate) ty: Type,
+
+    /// Whether the field may be omitted from the trailing argument count.
+    pub(crate) optional: bool,
+}
+
+/// One positional command argument.
+pub(crate) struct Field {
+    /// Field name, type and optionality.
+    pub(crate) shape: FieldShape,
 
     /// Wire encoding kind.
     pub(crate) kind: ArgKind,
 
-    /// Whether the field may be omitted from the trailing argument count.
-    pub(crate) optional: bool,
-
     /// Value used when an optional field is omitted.
     pub(crate) default: Option<Expr>,
+}
+
+impl Deref for Field {
+    type Target = FieldShape;
+
+    fn deref(&self) -> &Self::Target {
+        &self.shape
+    }
+}
+
+impl DerefMut for Field {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.shape
+    }
 }
 
 /// Argument encodings supported by the derive.
@@ -47,6 +72,9 @@ pub(crate) enum ArgKind {
 
     /// One raw unsigned 16-bit operand.
     Short,
+
+    /// Nested argument record decoded through the composite-arguments trait.
+    Composite,
 }
 
 impl Command {
@@ -63,7 +91,8 @@ impl Command {
             let ident = field
                 .ident
                 .ok_or_else(|| syn::Error::new(span, "field needs a name"))?;
-            let field = parse_field(&field.attrs, ident)?;
+            let ty = field.ty.clone();
+            let field = parse_field(&field.attrs, ident, ty)?;
 
             if field.optional {
                 optional_seen = true;
@@ -84,7 +113,7 @@ impl Command {
 }
 
 /// Parses one field's `#[arg(...)]` attribute.
-fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
+fn parse_field(attrs: &[Attribute], ident: Ident, ty: Type) -> syn::Result<Field> {
     let mut kind = None;
     let mut optional = false;
     let mut default = None;
@@ -100,9 +129,16 @@ fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
     let kind = kind.ok_or_else(|| {
         syn::Error::new(
             ident.span(),
-            "field needs #[arg(axis|reference|weather|string|number|integer|actor_value|short)]",
+            "field needs #[arg(axis|reference|weather|string|number|integer|actor_value|short|composite)]",
         )
     })?;
+
+    if kind == ArgKind::Composite && (optional || default.is_some()) {
+        return Err(syn::Error::new(
+            ident.span(),
+            "composite field cannot be optional or have a default",
+        ));
+    }
 
     if optional && default.is_none() {
         return Err(syn::Error::new(
@@ -116,9 +152,12 @@ fn parse_field(attrs: &[Attribute], ident: Ident) -> syn::Result<Field> {
     }
 
     Ok(Field {
-        ident,
+        shape: FieldShape {
+            ident,
+            ty,
+            optional,
+        },
         kind,
-        optional,
         default,
     })
 }
@@ -139,6 +178,7 @@ fn parse_arg_attr(
         Some("integer") => Some(ArgKind::Integer),
         Some("actor_value") => Some(ArgKind::ActorValue),
         Some("short") => Some(ArgKind::Short),
+        Some("composite") => Some(ArgKind::Composite),
         _ => None,
     };
 
@@ -163,6 +203,6 @@ fn parse_arg_attr(
     }
 
     Err(meta.error(
-        "expected axis, reference, weather, string, number, integer, actor_value, short, optional or default",
+        "expected axis, reference, weather, string, number, integer, actor_value, short, composite, optional or default",
     ))
 }

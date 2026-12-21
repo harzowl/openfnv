@@ -15,16 +15,16 @@ pub struct Shader {
 
     /// Raw shader-type code; only known codes are mapped to a renderer shader
     /// model.
-    pub shader_type: u32,
+    pub kind: u32,
 
     /// First shader flag word from `BSShaderPPLightingProperty`.
     ///
     /// The bit meanings are format-specific and are not decoded here.
-    pub shader_flags: u32,
+    pub flags: u32,
 
     /// Second shader flag word from `BSShaderPPLightingProperty`.
     ///
-    /// Carries the additional shader feature bits alongside `shader_flags`.
+    /// Carries the additional shader feature bits alongside `flags`.
     pub second_shader_flags: u32,
 
     /// Scale applied to environment-map coordinates.
@@ -54,6 +54,19 @@ pub struct Shader {
     pub parallax_scale: f32,
 }
 
+/// Scalar shading factors decoded from a `NiMaterialProperty` block.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ShadingFactors {
+    /// Specular exponent from `NiMaterialProperty`.
+    pub glossiness: f32,
+
+    /// Opacity from `NiMaterialProperty`, before the shader alpha test.
+    pub alpha: f32,
+
+    /// Multiplier applied to the emissive colour.
+    pub emissive_multiplier: f32,
+}
+
 /// Fields decoded from a `NiMaterialProperty` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialProperty {
@@ -64,14 +77,8 @@ pub struct MaterialProperty {
     /// Emissive colour from `NiMaterialProperty`; three floats.
     pub emissive: Rgb,
 
-    /// Specular exponent from `NiMaterialProperty`.
-    pub glossiness: f32,
-
-    /// Opacity from `NiMaterialProperty`, before the shader alpha test.
-    pub alpha: f32,
-
-    /// Multiplier applied to the emissive colour.
-    pub emissive_multiplier: f32,
+    /// Scalar glossiness, opacity and emissive multiplier.
+    pub shading: ShadingFactors,
 }
 
 /// Texture paths decoded from a `BSShaderTextureSet` block.
@@ -169,8 +176,8 @@ impl Nif {
 
         Ok(Some(Shader {
             property_flags: header.property_flags,
-            shader_type: header.shader_type,
-            shader_flags: header.shader_flags,
+            kind: header.shader_type,
+            flags: header.shader_flags,
             second_shader_flags: header.second_shader_flags,
             environment_scale: header.environment_scale,
             clamp_mode,
@@ -210,9 +217,11 @@ impl Nif {
         Ok(Some(MaterialProperty {
             specular,
             emissive,
-            glossiness,
-            alpha,
-            emissive_multiplier,
+            shading: ShadingFactors {
+                glossiness,
+                alpha,
+                emissive_multiplier,
+            },
         }))
     }
 

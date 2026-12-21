@@ -18,7 +18,7 @@ fn parses_a_scene_node() {
     assert_eq!(node.object.name.as_deref(), Some("Root"));
     assert!(node.object.extra_data.is_empty());
     assert_eq!(node.object.controller, None);
-    assert_eq!(node.object.flags, 0x0008_000e);
+    assert_eq!(node.object.flags.raw(), 0x0008_000e);
     assert_eq!(node.object.translation, Offset::new(1.0, 2.0, 3.0));
     assert_eq!(
         node.object.rotation.first_row,
@@ -32,7 +32,7 @@ fn parses_a_scene_node() {
         node.object.rotation.third_row,
         RotationRow::new(0.0, 0.0, 1.0)
     );
-    assert_eq!(node.object.scale, 2.0);
+    assert_eq!(node.object.scale.value(), 2.0);
     assert!(node.object.properties.is_empty());
     assert_eq!(node.object.collision, None);
     assert_eq!(node.children, [0]);

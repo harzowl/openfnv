@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use crate::error::{EsmError, Result};
 use crate::record::bytes::{self, slice};
+use crate::record::offset::ByteIndex;
 use crate::record::signature::Signature;
 
 /// The six bytes of a subrecord header.
@@ -13,12 +14,9 @@ const HEADER_LENGTH: usize = 6;
 /// The four-byte size carried by an `XXXX` subrecord.
 const EXTENDED_SIZE_LENGTH: usize = 4;
 
-/// One subrecord whose payload is a range in shared record bytes.
+/// Shared backing bytes and payload span of one owned subrecord.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Subrecord {
-    /// Four-character type such as `EDID` or `DATA`.
-    signature: Signature,
-
+struct SubrecordSpan {
     /// Shared backing bytes shared by every subrecord of one record.
     bytes: Arc<[u8]>,
 
@@ -29,6 +27,39 @@ pub struct Subrecord {
     offset: usize,
 }
 
+impl SubrecordSpan {
+    /// Builds one shared payload span from a parsed subrecord view.
+    fn from_ref(bytes: &Arc<[u8]>, slice_start: usize, value: &SubrecordRef<'_>) -> Self {
+        let start = slice_start + value.position.start;
+
+        Self {
+            bytes: Arc::clone(bytes),
+            range: start..start + value.data.len(),
+            offset: value.position.offset,
+        }
+    }
+
+    /// Returns the slice covering the subrecord payload in the shared record buffer.
+    fn data(&self) -> &[u8] {
+        &self.bytes[self.range.start..self.range.end]
+    }
+
+    /// Returns the absolute offset of the subrecord header.
+    const fn offset(&self) -> usize {
+        self.offset
+    }
+}
+
+/// One subrecord whose payload is a range in shared record bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Subrecord {
+    /// Four-character type such as `EDID` or `DATA`.
+    signature: Signature,
+
+    /// Shared backing bytes and payload span.
+    span: SubrecordSpan,
+}
+
 impl Subrecord {
     /// Builds one shared payload range from a parsed subrecord view.
     pub(crate) fn from_ref(
@@ -36,13 +67,9 @@ impl Subrecord {
         slice_start: usize,
         value: &SubrecordRef<'_>,
     ) -> Self {
-        let start = slice_start + value.start;
-
         Self {
             signature: value.signature,
-            bytes: Arc::clone(bytes),
-            range: start..start + value.data.len(),
-            offset: value.offset,
+            span: SubrecordSpan::from_ref(bytes, slice_start, value),
         }
     }
 
@@ -56,14 +83,24 @@ impl Subrecord {
     /// included here.
     #[must_use]
     pub fn data(&self) -> &[u8] {
-        &self.bytes[self.range.start..self.range.end]
+        self.span.data()
     }
 
     /// Absolute offset of the subrecord header, used in error messages.
     #[must_use]
     pub const fn offset(&self) -> usize {
-        self.offset
+        self.span.offset()
     }
+}
+
+/// Relative cursor start and absolute file offset of a borrowed subrecord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SubrecordOrigin {
+    /// Relative start of the payload in the cursor slice.
+    start: usize,
+
+    /// Absolute offset of the subrecord header.
+    offset: usize,
 }
 
 /// One borrowed subrecord view produced by [`Subrecords`].
@@ -74,11 +111,8 @@ pub(crate) struct SubrecordRef<'a> {
     /// Borrowed payload bytes.
     data: &'a [u8],
 
-    /// Relative start of the payload in the cursor slice.
-    start: usize,
-
-    /// Absolute offset of the subrecord header.
-    offset: usize,
+    /// Relative and absolute position of the subrecord.
+    position: SubrecordOrigin,
 }
 
 impl SubrecordRef<'_> {
@@ -95,7 +129,7 @@ impl SubrecordRef<'_> {
 
     /// Absolute offset of the subrecord header, used in error messages.
     pub(crate) const fn offset(&self) -> usize {
-        self.offset
+        self.position.offset
     }
 }
 
@@ -166,8 +200,10 @@ impl<'a> Subrecords<'a> {
         Ok(Some(SubrecordRef {
             signature,
             data,
-            start: data_start,
-            offset: header_offset,
+            position: SubrecordOrigin {
+                start: data_start,
+                offset: header_offset,
+            },
         }))
     }
 
@@ -198,8 +234,10 @@ impl<'a> Subrecords<'a> {
         Ok(Some(SubrecordRef {
             signature: target_signature,
             data,
-            start: target_data,
-            offset: target_offset,
+            position: SubrecordOrigin {
+                start: target_data,
+                offset: target_offset,
+            },
         }))
     }
 
@@ -214,14 +252,14 @@ impl<'a> Subrecords<'a> {
         let end = data_start
             .checked_add(length)
             .ok_or(EsmError::SubrecordOverrun {
-                offset: header_offset,
+                offset: ByteIndex::new(header_offset),
                 signature,
             })?;
         let data = self
             .data
             .get(data_start..end)
             .ok_or(EsmError::SubrecordOverrun {
-                offset: header_offset,
+                offset: ByteIndex::new(header_offset),
                 signature,
             })?;
 

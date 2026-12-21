@@ -7,9 +7,40 @@ fn assert_owner_paths(root: &std::path::Path, owner: &str) {
     }
 }
 
+fn audit_command_table_entry(
+    root: &std::path::Path,
+    command: &crate::CommandInfo,
+) -> crate::CommandStatus {
+    use crate::{CommandScope, CommandStatus};
+
+    match command.status {
+        CommandStatus::Implemented => {
+            assert_eq!(command.blocker, None);
+            assert!(!command.owner.is_empty());
+            assert_owner_paths(root, &command.owner);
+        }
+        CommandStatus::Blocked => {
+            let blocker = command.blocker.expect("blocked command prerequisite");
+            assert!(blocker.issue() > 400);
+            assert!(!blocker.label().is_empty());
+            assert!(blocker.issue_url().ends_with(&blocker.issue().to_string()));
+            assert_ne!(command.scope, CommandScope::Parser);
+        }
+        CommandStatus::Unused => {
+            assert_eq!(command.blocker, None);
+        }
+        CommandStatus::Parser => {
+            assert_eq!(command.scope, CommandScope::Parser);
+            assert_eq!(command.blocker, None);
+        }
+    }
+
+    command.status
+}
+
 #[test]
 fn command_declaration_registry_audit_is_complete() {
-    use crate::{CommandScope, CommandStatus};
+    use crate::CommandStatus;
 
     let table = crate::CommandTable::global();
     let mut implemented = 0usize;
@@ -22,31 +53,11 @@ fn command_declaration_registry_audit_is_complete() {
     for command in table.commands() {
         assert!(command.documentation.starts_with("https://"));
 
-        match command.status {
-            CommandStatus::Implemented => {
-                implemented += 1;
-                assert_eq!(command.blocker, None);
-                assert!(!command.owner.is_empty());
-                assert_owner_paths(&root, &command.owner);
-            }
-            CommandStatus::Blocked => {
-                blocked += 1;
-
-                let blocker = command.blocker.expect("blocked command prerequisite");
-                assert!(blocker.issue() > 400);
-                assert!(!blocker.label().is_empty());
-                assert!(blocker.issue_url().ends_with(&blocker.issue().to_string()));
-                assert_ne!(command.scope, CommandScope::Parser);
-            }
-            CommandStatus::Unused => {
-                unused += 1;
-                assert_eq!(command.blocker, None);
-            }
-            CommandStatus::Parser => {
-                parser += 1;
-                assert_eq!(command.scope, CommandScope::Parser);
-                assert_eq!(command.blocker, None);
-            }
+        match audit_command_table_entry(&root, command) {
+            CommandStatus::Implemented => implemented += 1,
+            CommandStatus::Blocked => blocked += 1,
+            CommandStatus::Unused => unused += 1,
+            CommandStatus::Parser => parser += 1,
         }
     }
 
@@ -155,7 +166,7 @@ fn derived_commands_expose_argument_schema() {
 fn unimplemented_script_declarations_are_non_runnable() {
     let definition = crate::CommandDefinition::find("SkipAnim").expect("unimplemented declaration");
 
-    assert!(definition.unimplemented);
+    assert!(definition.ownership.unimplemented);
     assert_eq!(definition.scope, crate::CommandScope::Script);
     assert!(!crate::registered_script_commands().contains(&"SkipAnim"));
 }
@@ -219,7 +230,7 @@ fn command_table_keeps_parser_scope_separate_and_duplicates_deterministic() {
     let definition = crate::CommandDefinition::find("Begin").expect("parser declaration");
     assert_eq!(definition.scope, crate::CommandScope::Parser);
     assert_eq!(definition.status, crate::CommandStatus::Parser);
-    assert!(definition.unimplemented);
+    assert!(definition.ownership.unimplemented);
 }
 
 #[test]
@@ -232,7 +243,7 @@ fn blocked_declarations_expose_fallback_parameters() {
 
     assert_eq!(definition.status, crate::CommandStatus::Blocked);
     assert_eq!(definition.blocker, Some(crate::CommandBlocker::Renderer));
-    assert!(definition.unimplemented);
+    assert!(definition.ownership.unimplemented);
     assert!(crate::command_arguments("PlayGroup").is_none());
     assert_eq!(table_entry.parameters.len(), 2);
     assert_eq!(

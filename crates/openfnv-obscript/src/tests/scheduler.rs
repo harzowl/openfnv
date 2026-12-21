@@ -103,6 +103,28 @@ fn quest_delays_follow_the_retail_startup_stagger_and_default_setting() {
     assert_eq!(runtime.quest_delays(), vec![4.0, 2.0, 1.0, 0.0]);
 }
 
+/// Adds one global form with an initial zero value for scheduled scripts.
+fn add_global(world: &mut openfnv_world::World, raw: u32, name: &str) -> FormId {
+    let global = FormId::from_raw(raw);
+    let global_form = world
+        .add_form(global, RecordKind::Global, 0)
+        .expect("global form");
+    world
+        .set_global(
+            global_form,
+            Global {
+                data: openfnv_data::GlobalData {
+                    editor_id: Some(name.to_string()),
+                    value: 0.0,
+                },
+                ..Global::default()
+            },
+        )
+        .expect("global");
+
+    global
+}
+
 #[test]
 fn quest_scripts_can_read_another_quests_locals() {
     let mut world = openfnv_world::World::default();
@@ -113,20 +135,7 @@ fn quest_scripts_can_read_another_quests_locals() {
     );
     add_quest_script_with(&mut world, 0x0300, script_a, 0.1);
 
-    let global = FormId::from_raw(0x0320);
-    let global_form = world
-        .add_form(global, RecordKind::Global, 0)
-        .expect("global form");
-    world
-        .set_global(
-            global_form,
-            Global {
-                editor_id: Some("RemoteResult".to_string()),
-                value: 0.0,
-                ..Global::default()
-            },
-        )
-        .expect("global");
+    let global = add_global(&mut world, 0x0320, "RemoteResult");
 
     let mut remote_expr = vec![b' ', b'r'];
     remote_expr.extend_from_slice(&1u16.to_le_bytes());
@@ -155,6 +164,29 @@ fn quest_scripts_can_read_another_quests_locals() {
     assert_eq!(runtime.global_override(global), Some(3.0));
 }
 
+fn ensure_reference_cell(world: &mut openfnv_world::World) {
+    let cell_id = FormId::from_raw(0x0900);
+
+    if world.cell_by_id(cell_id).is_some() {
+        return;
+    }
+
+    let cell_form = world
+        .add_form(cell_id, RecordKind::Cell, 0)
+        .expect("cell form");
+    world
+        .add_cell(cell_form, openfnv_data::Cell::default(), None)
+        .expect("cell");
+}
+
+fn ensure_reference_base(world: &mut openfnv_world::World, base_id: FormId) {
+    if world.form(base_id).is_none() {
+        world
+            .add_form(base_id, RecordKind::Static, 0)
+            .expect("base form");
+    }
+}
+
 pub(super) fn add_reference(
     world: &mut openfnv_world::World,
     raw: u32,
@@ -164,25 +196,12 @@ pub(super) fn add_reference(
     use openfnv_data::{Reference as ReferenceData, Transform};
 
     let cell_id = FormId::from_raw(0x0900);
-
-    if world.cell_by_id(cell_id).is_none() {
-        let cell_form = world
-            .add_form(cell_id, RecordKind::Cell, 0)
-            .expect("cell form");
-        world
-            .add_cell(cell_form, openfnv_data::Cell::default(), None)
-            .expect("cell");
-    }
-
-    let cell = world.cell_by_id(cell_id).expect("cell");
     let base_id = FormId::from_raw(0x0800);
 
-    if world.form(base_id).is_none() {
-        world
-            .add_form(base_id, RecordKind::Static, 0)
-            .expect("base form");
-    }
+    ensure_reference_cell(world);
+    ensure_reference_base(world, base_id);
 
+    let cell = world.cell_by_id(cell_id).expect("cell");
     let form = world
         .add_form(FormId::from_raw(raw), RecordKind::Reference, 0)
         .expect("ref form");
@@ -195,8 +214,10 @@ pub(super) fn add_reference(
                 editor_id: None,
                 base: base_id,
                 transform: Transform::new(position, openfnv_data::Rotation::ZERO),
-                scale: 1.0,
-                initially_disabled: disabled,
+                metadata: openfnv_data::ReferenceMetadata {
+                    initially_disabled: disabled,
+                    ..openfnv_data::ReferenceMetadata::default()
+                },
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()
@@ -236,17 +257,19 @@ pub(super) fn view() -> ScriptView {
     ScriptView {
         feet: Position::ZERO,
         rotation: openfnv_data::Rotation::ZERO,
-        interior: false,
-        raining: false,
-        snowing: false,
+        context: crate::ScriptViewContext {
+            interior: false,
+            raining: false,
+            snowing: false,
+            weather_percent: 0.0,
+            day_of_week: 0,
+            player_level: 1,
+            frame_delta: 0.1,
+        },
         current_weather: None,
-        weather_percent: 0.0,
         game_time: openfnv_core::GameTime::from_hours(12.0),
-        day_of_week: 0,
         container: None,
-        player_level: 1,
         player_cell: Some(FormId::from_raw(0x900)),
-        frame_delta: 0.1,
     }
 }
 
@@ -416,20 +439,7 @@ fn script_requests_global_time_multiplier_changes() {
 #[test]
 fn script_random_percent_uses_the_shared_generator() {
     let mut world = openfnv_world::World::default();
-    let global = FormId::from_raw(0x0321);
-    let global_form = world
-        .add_form(global, RecordKind::Global, 0)
-        .expect("global form");
-    world
-        .set_global(
-            global_form,
-            Global {
-                editor_id: Some("RandomResult".to_string()),
-                value: 0.0,
-                ..Global::default()
-            },
-        )
-        .expect("global");
+    let global = add_global(&mut world, 0x0321, "RandomResult");
 
     let expression = [b' ', b'X', 0x4d, 0x10, 0, 0];
     let mut data = vec![b'G'];

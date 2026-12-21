@@ -1,7 +1,6 @@
 //! Actor-value and health commands.
 
 use super::super::prelude::*;
-use crate::host::PLAYER_REFERENCE;
 
 /// Reads the computed value for one actor-value index, including runtime layers.
 #[derive(Debug, ObscriptCommand)]
@@ -30,14 +29,14 @@ struct SetActorValue {
 
     /// New base value.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 }
 
 impl ExecuteCommand for SetActorValue {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_actor_value(context.owner()?, self.value, self.amount as f32)?;
+            .set_actor_value(context.owner()?, self.value, self.amount.value() as f32)?;
 
         Ok(0.0)
     }
@@ -53,14 +52,14 @@ struct ModActorValue {
 
     /// Signed delta applied to the permanent layer.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 }
 
 impl ExecuteCommand for ModActorValue {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .mod_actor_value(context.owner()?, self.value, self.amount as f32)?;
+            .mod_actor_value(context.owner()?, self.value, self.amount.value() as f32)?;
 
         Ok(0.0)
     }
@@ -76,14 +75,14 @@ struct ForceActorValue {
 
     /// Value assigned after solving the permanent-layer delta.
     #[arg(integer)]
-    target: i32,
+    target: TargetArg,
 }
 
 impl ExecuteCommand for ForceActorValue {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .force_actor_value(context.owner()?, self.value, self.target as f32)?;
+            .force_actor_value(context.owner()?, self.value, self.target.value() as f32)?;
 
         Ok(0.0)
     }
@@ -137,14 +136,16 @@ struct DamageActorValue {
 
     /// Magnitude of damage to apply.
     #[arg(number)]
-    amount: f64,
+    amount: FloatAmountArg,
 }
 
 impl ExecuteCommand for DamageActorValue {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context
-            .host
-            .damage_actor_value(context.owner()?, self.value, self.amount as f32)?;
+        context.host.damage_actor_value(
+            context.owner()?,
+            self.value,
+            self.amount.value() as f32,
+        )?;
 
         Ok(0.0)
     }
@@ -160,14 +161,16 @@ struct RestoreActorValue {
 
     /// Magnitude of restoration to apply.
     #[arg(number)]
-    amount: f64,
+    amount: FloatAmountArg,
 }
 
 impl ExecuteCommand for RestoreActorValue {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context
-            .host
-            .restore_actor_value(context.owner()?, self.value, self.amount as f32)?;
+        context.host.restore_actor_value(
+            context.owner()?,
+            self.value,
+            self.amount.value() as f32,
+        )?;
 
         Ok(0.0)
     }
@@ -271,15 +274,17 @@ struct ModPcSkill {
 
     /// Signed skill delta.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 }
 
 impl ExecuteCommand for ModPcSkill {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         if self.value.is_skill() {
-            context
-                .host
-                .mod_actor_value(PLAYER_REFERENCE, self.value, self.amount as f32)?;
+            context.host.mod_actor_value(
+                PLAYER_REFERENCE,
+                self.value,
+                self.amount.value() as f32,
+            )?;
         }
 
         Ok(0.0)
@@ -296,15 +301,17 @@ struct ModPcAttribute {
 
     /// Signed attribute delta.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 }
 
 impl ExecuteCommand for ModPcAttribute {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         if self.value.is_attribute() {
-            context
-                .host
-                .mod_actor_value(PLAYER_REFERENCE, self.value, self.amount as f32)?;
+            context.host.mod_actor_value(
+                PLAYER_REFERENCE,
+                self.value,
+                self.amount.value() as f32,
+            )?;
         }
 
         Ok(0.0)
@@ -321,7 +328,7 @@ struct AdvancePcSkill {
 
     /// Signed skill delta.
     #[arg(integer)]
-    amount: i32,
+    amount: AmountArg,
 }
 
 impl ExecuteCommand for AdvancePcSkill {
@@ -330,7 +337,7 @@ impl ExecuteCommand for AdvancePcSkill {
             return Ok(0.0);
         }
 
-        let delta = f32::from(self.amount as i16);
+        let delta = f32::from(self.amount.value() as i16);
 
         context
             .host

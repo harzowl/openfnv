@@ -39,37 +39,38 @@ impl<'w, 's> PrecipitationAssets<'w, 's> {
         inputs: &FrameInputs,
         share: f32,
     ) {
-        let low = inputs.current_low.unwrap_or(0.0);
+        let low = inputs.weather.low();
         let current = current_factor(share, low);
-        let previous = previous_factor(share, inputs.previous_high);
-        let seconds = state.time;
+        let previous = previous_factor(share, inputs.weather.previous_high());
+        let seconds = state.clock.seconds();
+        let delta = inputs.step.seconds();
 
         if let Some(root) = state.current.as_mut() {
-            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+            update_root_simulations(&mut self.meshes, root, delta, inputs.camera.forward);
             apply_materials(
                 &mut self.materials,
                 root,
                 current,
                 seconds,
-                inputs.delta,
+                delta,
                 inputs.camera,
             );
         }
 
         if let Some(root) = state.previous.as_mut() {
-            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+            update_root_simulations(&mut self.meshes, root, delta, inputs.camera.forward);
             apply_materials(
                 &mut self.materials,
                 root,
                 previous,
                 seconds,
-                inputs.delta,
+                delta,
                 inputs.camera,
             );
         }
 
         for root in state.cached.values_mut() {
-            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+            update_root_simulations(&mut self.meshes, root, delta, inputs.camera.forward);
         }
     }
 }
@@ -86,11 +87,11 @@ pub(super) fn set_roots_visibility(
         .into_iter()
         .chain(state.previous.as_ref())
     {
-        set_root_visibility(visibility, root.entity, visible);
+        set_root_visibility(visibility, root.entity(), visible);
     }
 
     for root in state.cached.values() {
-        set_root_visibility(visibility, root.entity, false);
+        set_root_visibility(visibility, root.entity(), false);
     }
 
     state.scripted.set_visibility(visibility, visible);

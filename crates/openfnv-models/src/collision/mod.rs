@@ -7,6 +7,7 @@ pub use cache::{CollisionCache, CollisionCacheMetrics};
 
 use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, Position, TransformMatrix, Triangle};
+use openfnv_formats_nif::Radius;
 use openfnv_world::{CellHandle, World};
 
 use crate::cache::ModelCache;
@@ -105,7 +106,7 @@ pub enum ColliderShape {
         center: Position,
 
         /// Sphere radius in game units.
-        radius: f32,
+        radius: Radius,
     },
 
     /// An analytic capsule segment.
@@ -117,7 +118,7 @@ pub enum ColliderShape {
         second: Position,
 
         /// Capsule radius in game units.
-        radius: f32,
+        radius: Radius,
     },
 }
 
@@ -292,11 +293,11 @@ fn colliders_from_placements(
             return None;
         }
 
-        if placement.actor {
+        if placement.model.is_actor() {
             continue;
         }
 
-        let Some(model) = cache.model(assets, &placement.model) else {
+        let Some(model) = cache.model(assets, placement.model.path()) else {
             continue;
         };
         let Some(local_colliders) = model.colliders() else {
@@ -333,7 +334,7 @@ impl StaticCollider {
             },
             LocalShape::Sphere { center, radius } => ColliderShape::Sphere {
                 center: world_matrix.transform_point(*center),
-                radius: radius * matrix_scale(world_matrix),
+                radius: radius.scaled(matrix_scale(world_matrix)),
             },
             LocalShape::Capsule {
                 first,
@@ -342,7 +343,7 @@ impl StaticCollider {
             } => ColliderShape::Capsule {
                 first: world_matrix.transform_point(*first),
                 second: world_matrix.transform_point(*second),
-                radius: radius * matrix_scale(world_matrix),
+                radius: radius.scaled(matrix_scale(world_matrix)),
             },
         };
 

@@ -194,9 +194,9 @@ pub struct ImageSpaceParameters {
     pub second: ImageSpaceParameterData,
 }
 
-/// The fixed image-space parameter data carried by `IMGS` and weather slots.
+/// Parameter blocks and shader flags shared by `IMGS` and weather slots.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct ImageSpaceParameterData {
+pub struct ImageSpaceBlocks {
     /// The first fifteen parameters (`First`).
     pub first: ImageSpaceFirst,
 
@@ -209,12 +209,33 @@ pub struct ImageSpaceParameterData {
     /// The next four parameters (`Fourth`).
     pub fourth: ImageSpaceQuad,
 
-    /// The twelve colour and cinematic parameters.
-    pub color_and_alpha: ImageSpaceGrade,
-
     /// Shader enable bits; bits 0 to 3 enable saturation, contrast, tint and
     /// brightness.
     pub shader_constants: u32,
+}
+
+/// The fixed image-space parameter data carried by `IMGS` and weather slots.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ImageSpaceParameterData {
+    /// Named parameter blocks and shader enable bits.
+    pub blocks: ImageSpaceBlocks,
+
+    /// The twelve colour and cinematic parameters.
+    pub color_and_alpha: ImageSpaceGrade,
+}
+
+impl std::ops::Deref for ImageSpaceParameterData {
+    type Target = ImageSpaceBlocks;
+
+    fn deref(&self) -> &Self::Target {
+        &self.blocks
+    }
+}
+
+impl std::ops::DerefMut for ImageSpaceParameterData {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.blocks
+    }
 }
 
 impl ImageSpaceParameterData {

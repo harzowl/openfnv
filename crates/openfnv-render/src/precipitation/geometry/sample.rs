@@ -8,6 +8,7 @@ use openfnv_formats_nif::{
 };
 
 use super::Bounds;
+use super::ParticleSeed;
 use super::PrecipitationVertex;
 use super::template::Template;
 
@@ -177,18 +178,29 @@ impl Bounds {
         let z = transform.translation.z;
 
         match volume {
-            PrecipitationVolume::Box { width, height, .. } => Self {
-                min: Position::new(-width * HALF_OFFSET, -height * HALF_OFFSET, z),
-                max: Position::new(width * HALF_OFFSET, height * HALF_OFFSET, z),
+            PrecipitationVolume::Box { size, .. } => Self {
+                min: Position::new(-size.width * HALF_OFFSET, -size.height * HALF_OFFSET, z),
+                max: Position::new(size.width * HALF_OFFSET, size.height * HALF_OFFSET, z),
             },
-            PrecipitationVolume::Sphere { radius, .. }
-            | PrecipitationVolume::Cylinder { radius, .. } => Self {
-                min: Position::new(-radius, -radius, z),
-                max: Position::new(*radius, *radius, z),
-            },
+            PrecipitationVolume::Sphere { radius, .. } => {
+                let radius = radius.value();
+
+                Self {
+                    min: Position::new(-radius, -radius, z),
+                    max: Position::new(radius, radius, z),
+                }
+            }
+            PrecipitationVolume::Cylinder { dimensions, .. } => {
+                let radius = dimensions.radius;
+
+                Self {
+                    min: Position::new(-radius, -radius, z),
+                    max: Position::new(radius, radius, z),
+                }
+            }
             PrecipitationVolume::Mesh { mesh, .. } => {
-                let center = mesh.bound_center;
-                let radius = mesh.bound_radius;
+                let center = mesh.bounds.center;
+                let radius = mesh.bounds.radius.value();
 
                 Self {
                     min: Position::new(center.x - radius, center.y - radius, z),
@@ -210,7 +222,7 @@ impl PrecipitationVertex {
         count: u16,
     ) -> Option<Vec<Self>> {
         let mut vertices = Vec::with_capacity(template.positions.len() * usize::from(count));
-        let sweep = velocity.displacement_over(Seconds::new(emitter.life_span));
+        let sweep = velocity.displacement_over(Seconds::new(emitter.parameters.life_span));
 
         for particle in 0..count {
             let local = sample_volume(random, &emitter.volume, transform)?;
@@ -223,8 +235,7 @@ impl PrecipitationVertex {
                     position: *position,
                     seed,
                     uv: template.uvs[index],
-                    particle,
-                    phase,
+                    particle_seed: ParticleSeed::new(particle, phase),
                 });
             }
         }
@@ -240,12 +251,12 @@ fn sample_volume(
     transform: &PrecipitationTransform,
 ) -> Option<Position> {
     let point = match volume {
-        PrecipitationVolume::Box { width, height, .. } => Position::from_xy(
-            width * (random.unit() - HALF_OFFSET),
-            height * (random.unit() - HALF_OFFSET),
+        PrecipitationVolume::Box { size, .. } => Position::from_xy(
+            size.width * (random.unit() - HALF_OFFSET),
+            size.height * (random.unit() - HALF_OFFSET),
         ),
         PrecipitationVolume::Sphere { radius, .. } => {
-            let distance = radius * random.unit();
+            let distance = radius.value() * random.unit();
             let first = random.unit() * std::f32::consts::TAU;
             let second = random.unit() * std::f32::consts::TAU;
             let (first_sin, first_cos) = first.sin_cos();
@@ -257,25 +268,21 @@ fn sample_volume(
                 distance * second_cos,
             )
         }
-        PrecipitationVolume::Cylinder { radius, height, .. } => {
-            let distance = radius * random.unit();
+        PrecipitationVolume::Cylinder { dimensions, .. } => {
+            let distance = dimensions.radius * random.unit();
             let angle = random.unit() * std::f32::consts::TAU;
             let (sin, cos) = angle.sin_cos();
 
             Position::new(
                 distance * cos,
                 distance * sin,
-                (random.unit() - HALF_OFFSET) * height,
+                (random.unit() - HALF_OFFSET) * dimensions.height,
             )
         }
-        PrecipitationVolume::Mesh {
-            mesh,
-            emission_type,
-            ..
-        } => {
+        PrecipitationVolume::Mesh { mesh, emission, .. } => {
             let _geometry_draw = random.unit();
 
-            sample_mesh(random, mesh, *emission_type)?
+            sample_mesh(random, mesh, emission.emission_type())?
         }
     };
 
@@ -386,7 +393,7 @@ fn sample_face(
     let edge_b = corners.first.offset_to(corners.third);
     let inside = edge_b
         .scaled(along)
-        .offset_by(edge_a.scaled(-1.0))
+        .plus(edge_a.scaled(-1.0))
         .scaled(factor);
     let offset = corners.first.offset_by(inside);
 

@@ -1,6 +1,9 @@
 //! Runtime inventory stacks and container state.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
+use openfnv_data::{InventoryItemState, InventoryStackCore};
 use openfnv_world::World;
 
 use crate::vm::locals::Locals;
@@ -9,36 +12,56 @@ use crate::vm::locals::Locals;
 const DEFAULT_CONDITION: f32 = 1.0;
 
 /// One stack of an item held by a reference.
-#[derive(Debug, Clone, PartialEq, bon::Builder)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct InventoryStack {
-    /// Base item form.
-    pub item: FormId,
-
-    /// Number of items in this stack.
-    pub count: i32,
-
-    /// Current condition fraction, where one is full health.
-    #[builder(default = DEFAULT_CONDITION)]
-    pub condition: f32,
-
-    /// Whether this stack is currently equipped.
-    #[builder(default = false)]
-    pub equipped: bool,
-
-    /// Original owner form retained across some transfers.
-    #[builder(required)]
-    pub owner: Option<FormId>,
-
-    /// Originating leveled item list when resolved from an `LVLI`.
-    #[builder(required)]
-    pub leveled_item: Option<FormId>,
+    /// Shared item, count, condition, equipment and source links.
+    pub core: InventoryStackCore,
 
     /// Per-stack locals when the base item carries an attached script.
-    #[builder(skip = None)]
     pub(crate) script_locals: Option<Locals>,
 }
 
+impl Deref for InventoryStack {
+    type Target = InventoryStackCore;
+
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
+}
+
+impl DerefMut for InventoryStack {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.core
+    }
+}
+
+#[bon::bon]
 impl InventoryStack {
+    /// Builds one runtime stack from decoded inventory fields.
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn new(
+        item: FormId,
+        count: i32,
+
+        #[builder(default = DEFAULT_CONDITION)] condition: f32,
+
+        #[builder(default = false)] equipped: bool,
+
+        #[builder(required)] owner: Option<FormId>,
+
+        #[builder(required)] leveled_item: Option<FormId>,
+    ) -> Self {
+        Self {
+            core: InventoryStackCore {
+                item,
+                state: InventoryItemState::new(count, condition, equipped),
+                owner,
+                leveled_item,
+            },
+            script_locals: None,
+        }
+    }
+
     /// Attaches initial local values when the item base has a loaded script.
     pub(crate) fn ensure_script_locals(&mut self, world: &World) {
         if self.script_locals.is_some() {
@@ -84,14 +107,29 @@ pub struct InventoryHolderSnapshot {
     pub stacks: Vec<InventoryStack>,
 }
 
+/// Overridden base value stored by `SetItemValue` or `ModItemValue`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemBaseValue {
+    /// Replacement base value in bottle caps.
+    pub value: i32,
+}
+
+impl Deref for ItemBaseValue {
+    type Target = i32;
+
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
 /// Saved base item value override for one item form.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ItemValueSnapshot {
     /// Item base form whose value was overridden.
     pub item: FormId,
 
-    /// Overridden base value stored by `SetItemValue` or `ModItemValue`.
-    pub value: i32,
+    /// Overridden base value.
+    pub amount: ItemBaseValue,
 }
 
 /// Saved inventory-related overrides for one placed reference.

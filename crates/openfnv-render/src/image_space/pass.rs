@@ -69,9 +69,9 @@ impl<'a> ResolvedPipelines<'a> {
     }
 }
 
-/// Components read from the current view during the image-space pass.
+/// Inputs identifying the view and uniform entry for the image-space pass.
 #[derive(QueryData)]
-pub(crate) struct ImageSpacePassView {
+pub(crate) struct ImageSpacePassInputs {
     /// Entity of the view being rendered.
     entity: Entity,
 
@@ -80,6 +80,13 @@ pub(crate) struct ImageSpacePassView {
 
     /// Dynamic uniform index of this view's grade values.
     settings_index: &'static DynamicUniformIndex<ImageSpaceUniform>,
+}
+
+/// Components read from the current view during the image-space pass.
+#[derive(QueryData)]
+pub(crate) struct ImageSpacePassView {
+    /// View entity, target and grade entry.
+    inputs: ImageSpacePassInputs,
 
     /// Resolved render pipelines attached to the view.
     pipelines: &'static ImageSpacePipelines,
@@ -101,10 +108,10 @@ pub(crate) fn image_space_pass(
     let Some(pipelines) = ResolvedPipelines::resolve(&pipeline_cache, view.pipelines) else {
         return;
     };
-    let Some(current_average) = averages.current(view.entity) else {
+    let Some(current_average) = averages.current(view.inputs.entity) else {
         return;
     };
-    let Some(previous_average) = averages.previous(view.entity) else {
+    let Some(previous_average) = averages.previous(view.inputs.entity) else {
         return;
     };
     let Some(uniform) = settings_uniforms.uniforms().binding() else {
@@ -115,9 +122,9 @@ pub(crate) fn image_space_pass(
         layout: &layout,
         sampler: &pipeline.sampler,
         uniform,
-        offset: view.settings_index.index(),
+        offset: view.inputs.settings_index.index(),
     };
-    let post_process = view.view_target.post_process_write();
+    let post_process = view.inputs.view_target.post_process_write();
 
     draw_bloom_chain(
         &mut ctx,

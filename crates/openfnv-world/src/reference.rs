@@ -9,6 +9,21 @@ use crate::form::FormHandle;
 /// A handle to one placed reference.
 pub type ReferenceHandle = Handle<Reference>;
 
+/// One reference handle wrapped for composition into world view records.
+#[derive(Clone, Copy)]
+pub struct ReferenceLink {
+    /// Handle identifying the reference in the world arena.
+    pub handle: ReferenceHandle,
+}
+
+impl ReferenceLink {
+    /// Wraps one reference handle.
+    #[must_use]
+    pub const fn new(handle: ReferenceHandle) -> Self {
+        Self { handle }
+    }
+}
+
 /// A placed reference (`REFR`, `ACHR` or `ACRE`) instantiated in the world, linked to its cell and base form.
 pub struct Reference {
     /// Own header; its ID keys the world's reference index.

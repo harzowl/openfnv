@@ -154,6 +154,17 @@ fn builds_the_goodsprings_scene_when_available() {
     }
 }
 
+/// Asserts the Prospector Saloon `XCLL` ambient, directional and fog colours.
+fn assert_saloon_lighting_colors(lighting: openfnv_data::CellLighting) {
+    for (color, expected) in [
+        (lighting.ambient, (30, 41, 77, 0)),
+        (lighting.directional, (26, 32, 49, 0)),
+        (lighting.fog, (55, 55, 94, 0)),
+    ] {
+        assert_eq!((color.red, color.green, color.blue, color.alpha), expected);
+    }
+}
+
 #[test]
 fn resolves_prospector_saloon_interior_lighting() {
     let Some((world, _assets, _cell)) = goodsprings_world() else {
@@ -170,39 +181,17 @@ fn resolves_prospector_saloon_interior_lighting() {
     let fog = look.fog.expect("interior fog");
     let light = look.sun_look.light;
 
-    assert_eq!(
-        (
-            lighting.ambient.red,
-            lighting.ambient.green,
-            lighting.ambient.blue,
-            lighting.ambient.alpha
-        ),
-        (30, 41, 77, 0)
-    );
-    assert_eq!(
-        (
-            lighting.directional.red,
-            lighting.directional.green,
-            lighting.directional.blue,
-            lighting.directional.alpha
-        ),
-        (26, 32, 49, 0)
-    );
-    assert_eq!(
-        (
-            lighting.fog.red,
-            lighting.fog.green,
-            lighting.fog.blue,
-            lighting.fog.alpha
-        ),
-        (55, 55, 94, 0)
-    );
-    assert!(look.interior);
+    assert_saloon_lighting_colors(lighting);
+
+    assert!(look.mode.interior);
     assert!(look.sky.ambient.blue > look.sky.ambient.green);
-    assert_eq!(fog.near, 64.0);
-    assert_eq!(fog.far, 3750.0);
-    assert_eq!(fog.power, 1.25);
-    assert!(fog.color.blue > fog.color.green);
+    assert_eq!(fog.near(), 64.0);
+    assert_eq!(fog.far(), 3750.0);
+    assert_eq!(fog.power(), 1.25);
+
+    let fog_color = fog.color();
+
+    assert!(fog_color.blue > fog_color.green);
     assert!((light.x - 0.342).abs() < 0.01, "{light:?}");
     assert!(light.y.abs() < 1e-5, "{light:?}");
     assert!((light.z - 0.939_692_6).abs() < 0.01, "{light:?}");
@@ -248,11 +237,15 @@ fn resolves_goodsprings_sun_billboards_and_textures() {
         "{:?}",
         sun.glare_texture
     );
-    assert!((sun.disc_alpha - 1.0).abs() < 1e-6, "{}", sun.disc_alpha);
     assert!(
-        sun.glare_alpha > 0.0 && sun.glare_alpha < 1.0,
+        (sun.visibility.disc_alpha - 1.0).abs() < 1e-6,
         "{}",
-        sun.glare_alpha
+        sun.visibility.disc_alpha
+    );
+    assert!(
+        sun.visibility.glare_alpha > 0.0 && sun.visibility.glare_alpha < 1.0,
+        "{}",
+        sun.visibility.glare_alpha
     );
     assert!(sun.billboard.z > 0.0, "{:?}", sun.billboard);
 

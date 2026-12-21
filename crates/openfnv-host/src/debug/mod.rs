@@ -97,10 +97,10 @@ pub(crate) fn update(
     ui.update_fps(Seconds::new(time.delta_secs()));
 
     if let Ok(mut root) = roots.single_mut() {
-        crate::ui::set_visibility(ui.overlay_visible, &mut root.node, &mut root.visibility);
+        crate::ui::set_visibility(ui.overlay_visible(), &mut root.node, &mut root.visibility);
     }
 
-    if !ui.overlay_visible {
+    if !ui.overlay_visible() {
         return;
     }
 
@@ -221,6 +221,17 @@ fn place_labels(session: &Session, x: f32, y: f32) -> PlaceLabels {
     session.with_world(|world| place_labels_in(world, session, x, y))
 }
 
+/// Resolves the active weather editor ID shown by the F3 readout.
+fn weather_label(world: &openfnv_world::World, session: &Session) -> String {
+    session
+        .weather_frame()
+        .current
+        .and_then(|form| world.weather_data(form))
+        .and_then(|weather| weather.identity.editor_id.as_deref())
+        .unwrap_or("--")
+        .to_string()
+}
+
 /// Resolves F3 place labels with an already-borrowed world snapshot.
 fn place_labels_in(world: &openfnv_world::World, session: &Session, x: f32, y: f32) -> PlaceLabels {
     let cell = world.cell(session.cell());
@@ -253,13 +264,7 @@ fn place_labels_in(world: &openfnv_world::World, session: &Session, x: f32, y: f
         .and_then(|climate| climate.editor_id.as_deref())
         .unwrap_or("--")
         .to_string();
-    let weather = session
-        .weather_frame()
-        .current
-        .and_then(|form| world.weather_data(form))
-        .and_then(|weather| weather.editor_id.as_deref())
-        .unwrap_or("--")
-        .to_string();
+    let weather = weather_label(world, session);
     let region = worldspace_form
         .and_then(|form| world.region_at(form, openfnv_core::Position::new(x, y, 0.0)))
         .and_then(|region| region.editor_id.as_deref())

@@ -22,31 +22,24 @@ fn day_factor_spans_extended_sunrise_and_sunset() {
     assert_eq!(day_factor(21.0, timing, 0.5), 0.0);
 }
 
+fn fog_weather(near: (f32, f32), far: (f32, f32), power: (f32, f32)) -> Weather {
+    Weather {
+        fog_data: WeatherFog {
+            day_near: near.0,
+            day_far: far.0,
+            night_near: near.1,
+            night_far: far.1,
+            day_power: power.0,
+            night_power: power.1,
+        },
+        ..Weather::default()
+    }
+}
+
 #[test]
 fn weather_fog_blends_day_night_and_previous_weather() {
-    let weather = Weather {
-        fog_data: WeatherFog {
-            day_near: 100.0,
-            day_far: 1000.0,
-            night_near: 50.0,
-            night_far: 500.0,
-            day_power: 1.0,
-            night_power: 3.0,
-        },
-        ..Weather::default()
-    };
-    let previous = Weather {
-        fog_data: WeatherFog {
-            day_near: 200.0,
-            day_far: 2000.0,
-            night_near: 100.0,
-            night_far: 1000.0,
-            day_power: 2.0,
-            night_power: 4.0,
-        },
-        ..Weather::default()
-    };
-
+    let weather = fog_weather((100.0, 50.0), (1000.0, 500.0), (1.0, 3.0));
+    let previous = fog_weather((200.0, 100.0), (2000.0, 1000.0), (2.0, 4.0));
     let day = ExteriorFog::resolve(
         &weather,
         None,
@@ -56,7 +49,12 @@ fn weather_fog_blends_day_night_and_previous_weather() {
         0.5,
         Rgb::new(0.5, 0.5, 0.5),
     );
-    assert_eq!((day.near, day.far, day.power), (100.0, 1000.0, 1.0));
+    let values = day.values();
+
+    assert_eq!(
+        (values.near(), values.far(), values.power()),
+        (100.0, 1000.0, 1.0)
+    );
 
     let mixed = ExteriorFog::resolve(
         &weather,
@@ -70,10 +68,12 @@ fn weather_fog_blends_day_night_and_previous_weather() {
     let day_factor = day_factor(19.0, timing(), 0.5);
     let expected_near = 0.25 * (100.0 * day_factor + 50.0 * (1.0 - day_factor))
         + 0.75 * (200.0 * day_factor + 100.0 * (1.0 - day_factor));
-    assert!((mixed.near - expected_near).abs() < 1e-4);
+    let values = mixed.values();
 
-    let day_power = 1.0 * day_factor + 3.0 * (1.0 - day_factor);
+    assert!((values.near() - expected_near).abs() < 1e-4);
+
+    let day_power = day_factor + 3.0 * (1.0 - day_factor);
     let previous_power = 2.0 * day_factor + 4.0 * (1.0 - day_factor);
-    assert!((mixed.power - (0.25 * day_power + 0.75 * previous_power)).abs() < 1e-4);
-    assert_eq!(mixed.color, Rgb::new(0.5, 0.5, 0.5));
+    assert!((values.power() - (0.25 * day_power + 0.75 * previous_power)).abs() < 1e-4);
+    assert_eq!(values.color(), Rgb::new(0.5, 0.5, 0.5));
 }

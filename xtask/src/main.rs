@@ -26,7 +26,7 @@ impl Project for OpenfnvProject {
         let mut generated_spellings: Vec<String> = openfnv_settings::Settings::SECTIONS
             .iter()
             .flat_map(|section| section.fields)
-            .flat_map(|field| field.values)
+            .flat_map(|field| field.documentation.values)
             .map(|value| value.name.to_string())
             .collect();
         generated_spellings.extend(

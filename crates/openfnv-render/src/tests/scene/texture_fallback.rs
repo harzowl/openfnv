@@ -2,18 +2,23 @@
 
 use super::super::*;
 
+/// Wraps one shader in a material whose texture slot points at a missing file.
+fn missing_texture_material(shader: Shader) -> RenderMaterial {
+    RenderMaterial::from_nif(&Material {
+        shader: Some(shader),
+        textures: Some(TextureSet {
+            paths: vec!["textures\\missing.dds".to_string()],
+        }),
+        ..Material::default()
+    })
+}
+
 #[test]
 fn missing_texture_fallback_uses_the_engine_default_maps() {
     let mut lit_shader = shader(1);
     lit_shader.texture_set = Some(0);
 
-    let lit = RenderMaterial::from_nif(&Material {
-        shader: Some(lit_shader.clone()),
-        textures: Some(TextureSet {
-            paths: vec!["textures\\missing.dds".to_string()],
-        }),
-        ..Material::default()
-    });
+    let lit = missing_texture_material(lit_shader.clone());
 
     assert_eq!(
         lit.missing_texture_color,
@@ -22,15 +27,9 @@ fn missing_texture_fallback_uses_the_engine_default_maps() {
     assert!(lit.has_texture_path());
 
     let mut gloss_shader = lit_shader;
-    gloss_shader.shader_flags = 0x80;
+    gloss_shader.flags = 0x80;
 
-    let gloss = RenderMaterial::from_nif(&Material {
-        shader: Some(gloss_shader),
-        textures: Some(TextureSet {
-            paths: vec!["textures\\missing.dds".to_string()],
-        }),
-        ..Material::default()
-    });
+    let gloss = missing_texture_material(gloss_shader);
 
     assert_eq!(
         gloss.missing_texture_color,

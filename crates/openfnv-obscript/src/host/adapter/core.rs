@@ -1,143 +1,15 @@
-//! World-backed script host adapter and reference operations.
+//! Core host trait implementation for the world-backed script adapter.
 
-use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Seconds};
-use openfnv_data::{GameSettingValue, Position, Transform};
-use openfnv_world::World;
+use openfnv_core::{Degrees, FormId, GameTime, GameUnits, Offset, Position, Seconds};
+use openfnv_data::GameSettingValue;
 
-use super::super::error::ScriptError;
-use super::super::state::{
-    QueuedMove, RemoteVariableKey, SharedState, TimeMultiplierAction, WeatherAction,
+use super::super::super::error::ScriptError;
+use super::super::super::state::{
+    QueuedMove, RemoteVariableKey, TimeMultiplierAction, WeatherAction,
 };
-use super::adapter_helpers::{effective_scale, moved_transform, perform_move};
-use super::{PLAYER_REFERENCE, ScriptAngles, ScriptCoreHost, ScriptView};
-
-pub(super) use super::adapter_helpers::effective_transform;
-
-/// Degrees per radian used by `GetAngle` and `SetAngle`.
-pub(super) const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
-
-/// Resolved placed reference paired with the world handle that locates it.
-pub(crate) struct PlacedReference<'a> {
-    /// Reference record data for the requested form.
-    pub(crate) reference: &'a openfnv_world::Reference,
-
-    /// World handle locating the reference within its cell.
-    pub(crate) handle: openfnv_world::ReferenceHandle,
-}
-
-/// Host implementation over one session view, mutable world and shared script state.
-pub(crate) struct HostAdapter<'a> {
-    /// World queried and edited by script commands.
-    pub(crate) world: &'a mut World,
-
-    /// Player pose, interior mode and weather condition.
-    pub(crate) view: &'a ScriptView,
-
-    /// Mutable global and reference overrides.
-    pub(crate) shared: &'a mut SharedState,
-
-    /// Time returned by `GetSecondsPassed` during the current run.
-    pub(crate) seconds_passed: f64,
-
-    /// Logical processor count selecting the queued script task path.
-    pub(crate) processor_count: u32,
-}
-
-impl<'a> HostAdapter<'a> {
-    /// Builds a host adapter with zero elapsed script time.
-    pub(crate) fn with_default_timing(
-        world: &'a mut World,
-        view: &'a ScriptView,
-        shared: &'a mut SharedState,
-        processor_count: u32,
-    ) -> Self {
-        Self {
-            world,
-            view,
-            shared,
-            seconds_passed: 0.0,
-            processor_count,
-        }
-    }
-
-    /// Builds an adapter reporting explicit elapsed seconds for a scheduled run.
-    pub(crate) fn timed(
-        world: &'a mut World,
-        view: &'a ScriptView,
-        shared: &'a mut SharedState,
-        seconds_passed: f64,
-        processor_count: u32,
-    ) -> Self {
-        Self {
-            world,
-            view,
-            shared,
-            seconds_passed,
-            processor_count,
-        }
-    }
-}
-
-impl HostAdapter<'_> {
-    /// Resolves a placed reference form to its record and world handle.
-    pub(crate) fn reference_of(&self, form: FormId) -> Option<PlacedReference<'_>> {
-        let base = self.world.form(form)?;
-        let handle = self.world.reference_by_form(base)?;
-
-        self.world
-            .reference(handle)
-            .map(|reference| PlacedReference { reference, handle })
-    }
-
-    /// Returns an error when a non-player form is not a placed reference.
-    pub(crate) fn require_reference(&self, form: FormId) -> Result<(), ScriptError> {
-        self.reference_of(form)
-            .map(|_| ())
-            .ok_or(ScriptError::MissingReference)
-    }
-
-    /// Returns the effective transform of a reference, including overrides.
-    pub(crate) fn effective_transform(&self, form: FormId) -> Option<Transform> {
-        if form == PLAYER_REFERENCE {
-            return Some(
-                self.shared
-                    .player_transform
-                    .unwrap_or_else(|| Transform::new(self.view.feet, self.view.rotation)),
-            );
-        }
-
-        let placed = self.reference_of(form)?;
-
-        if let Some(transform) = self
-            .shared
-            .references
-            .get(&form)
-            .and_then(|state| state.transform)
-        {
-            return Some(transform);
-        }
-
-        Some(placed.reference.data().transform)
-    }
-
-    /// Returns the base enabled state before pending action lists apply.
-    pub(crate) fn base_enabled(&self, form: FormId) -> Result<bool, ScriptError> {
-        if form == PLAYER_REFERENCE {
-            return Ok(true);
-        }
-
-        let placed = self
-            .reference_of(form)
-            .ok_or(ScriptError::MissingReference)?;
-
-        Ok(self
-            .shared
-            .references
-            .get(&form)
-            .and_then(|state| state.enabled)
-            .unwrap_or_else(|| self.world.reference_enabled(placed.handle)))
-    }
-}
+use super::super::adapter_helpers::{effective_scale, moved_transform, perform_move};
+use super::super::{PLAYER_REFERENCE, ScriptAngles, ScriptCoreHost};
+use super::{DEGREES_PER_RADIAN, HostAdapter};
 
 impl ScriptCoreHost for HostAdapter<'_> {
     fn is_raining(&self) -> bool {
@@ -169,11 +41,11 @@ impl ScriptCoreHost for HostAdapter<'_> {
     }
 
     fn random_percent(&mut self) -> u32 {
-        self.shared.random.unsigned_below(100)
+        self.shared.clock.random.unsigned_below(100)
     }
 
     fn global_value(&self, form: FormId) -> Result<f64, ScriptError> {
-        if let Some(value) = self.shared.globals.get(&form) {
+        if let Some(value) = self.shared.global_vars.globals.get(&form) {
             return Ok(f64::from(*value));
         }
 
@@ -197,6 +69,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
 
         let locals = self
             .shared
+            .global_vars
             .quest_locals
             .get(&form)
             .ok_or(ScriptError::MissingReference)?;
@@ -216,6 +89,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
         }
 
         self.shared
+            .global_vars
             .remote_writes
             .entry(form)
             .or_default()
@@ -235,7 +109,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
             return Err(ScriptError::MissingReference);
         }
 
-        self.shared.globals.insert(form, value);
+        self.shared.global_vars.globals.insert(form, value);
 
         Ok(())
     }
@@ -245,7 +119,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
         multiplier: f32,
         ignore_audio: bool,
     ) -> Result<(), ScriptError> {
-        self.shared.time_multiplier = Some(TimeMultiplierAction {
+        self.shared.clock.time_multiplier = Some(TimeMultiplierAction {
             multiplier,
             ignore_audio,
         });
@@ -310,13 +184,18 @@ impl ScriptCoreHost for HostAdapter<'_> {
 
     fn set_reference_scale(&mut self, form: FormId, scale: f32) -> Result<(), ScriptError> {
         if form == PLAYER_REFERENCE {
-            self.shared.player_scale = Some(scale);
+            self.shared.presentation.player_scale = Some(scale);
 
             return Ok(());
         }
 
         self.require_reference(form)?;
-        self.shared.references.entry(form).or_default().scale = Some(scale);
+        self.shared
+            .reference_state
+            .references
+            .entry(form)
+            .or_default()
+            .scale = Some(scale);
 
         Ok(())
     }
@@ -386,7 +265,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
                 .effective_transform(form)
                 .ok_or(ScriptError::MissingReference)?;
             let transform = moved_transform(target_transform, current, offset);
-            self.shared.player_transform = Some(transform);
+            self.shared.presentation.player_transform = Some(transform);
 
             return Ok(());
         }
@@ -394,7 +273,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
         self.require_reference(form)?;
 
         if self.task_queue_active() {
-            self.shared.queued_moves.push(QueuedMove {
+            self.shared.reference_state.queued_moves.push(QueuedMove {
                 form,
                 target,
                 offset,
@@ -422,26 +301,30 @@ impl ScriptCoreHost for HostAdapter<'_> {
             return Err(ScriptError::MissingReference);
         }
 
-        self.shared.quest_delays.insert(form, delay);
+        self.shared.quest_state.quest_delays.insert(form, delay);
 
         Ok(())
     }
 
     fn set_weather(&mut self, weather: FormId, override_others: bool) -> Result<(), ScriptError> {
-        self.shared.weather_actions.push(WeatherAction::SetWeather {
-            weather,
-            override_others,
-        });
+        self.shared
+            .reference_state
+            .weather_actions
+            .push(WeatherAction::SetWeather {
+                weather,
+                override_others: override_others.into(),
+            });
 
         Ok(())
     }
 
     fn force_weather(&mut self, weather: FormId, override_mode: bool) -> Result<(), ScriptError> {
         self.shared
+            .reference_state
             .weather_actions
             .push(WeatherAction::ForceWeather {
                 weather,
-                override_mode,
+                override_mode: override_mode.into(),
             });
 
         Ok(())
@@ -449,6 +332,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
 
     fn release_weather_override(&mut self) -> Result<(), ScriptError> {
         self.shared
+            .reference_state
             .weather_actions
             .push(WeatherAction::ReleaseWeatherOverride);
 

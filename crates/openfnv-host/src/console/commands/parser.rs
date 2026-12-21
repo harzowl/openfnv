@@ -9,6 +9,21 @@ use crate::SessionHost;
 /// Player reference FormID used when a reference command omits its prefix.
 pub(super) const PLAYER_REFERENCE: FormId = FormId::from_raw(0x0000_0014);
 
+/// Numeric value parsed for the console `set` statement.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AssignedValue {
+    /// Parsed finite number assigned to the selected global.
+    value: f64,
+}
+
+impl std::ops::Deref for AssignedValue {
+    type Target = f64;
+
+    fn deref(&self) -> &Self::Target {
+        &self.value
+    }
+}
+
 /// Parsed command line ready for execution.
 pub(super) enum ParsedInput {
     /// Special `set <global> to <value>` assignment statement.
@@ -17,7 +32,7 @@ pub(super) enum ParsedInput {
         global: GlobalName,
 
         /// Parsed numeric value.
-        value: f64,
+        assigned: AssignedValue,
     },
 
     /// Resolved table command with parsed arguments and optional owner.
@@ -62,7 +77,9 @@ impl ParsedInput {
             None => None,
         };
         let requires_reference = openfnv_obscript::CommandDefinition::find(&command.name)
-            .map_or(command.requires_reference, |definition| definition.owner);
+            .map_or(command.requires_reference, |definition| {
+                definition.ownership.owner
+            });
         let owner = explicit_owner
             .or_else(|| default_owner(host))
             .or_else(|| requires_reference.then_some(PLAYER_REFERENCE));
@@ -192,7 +209,10 @@ fn parse_set(tokens: &[String]) -> Result<ParsedInput, String> {
         GlobalName::parse(&tokens[1]).ok_or_else(|| format!("Unknown global: {}", tokens[1]))?;
     let value = parse_number(&tokens[3])?;
 
-    Ok(ParsedInput::Set { global, value })
+    Ok(ParsedInput::Set {
+        global,
+        assigned: AssignedValue { value },
+    })
 }
 
 /// Returns the derived argument schema when a canonical definition exists.
@@ -224,13 +244,28 @@ fn command_syntax(command: &CommandInfo) -> String {
     text
 }
 
+/// Optionality carried by one positional parameter.
+#[derive(Debug, Clone, Copy)]
+struct ParameterOptional {
+    /// Whether the argument may be omitted.
+    optional: bool,
+}
+
+impl std::ops::Deref for ParameterOptional {
+    type Target = bool;
+
+    fn deref(&self) -> &Self::Target {
+        &self.optional
+    }
+}
+
 /// Returns one positional parameter kind and optionality.
 struct ParameterSpec {
     /// Argument category used by the parser.
     kind: CommandParameterKind,
 
     /// Whether the argument may be omitted.
-    optional: bool,
+    optional: ParameterOptional,
 }
 
 /// Returns declaration fallback parameters for non-runnable commands.
@@ -240,7 +275,9 @@ fn table_parameters(command: &CommandInfo) -> Vec<ParameterSpec> {
         .iter()
         .map(|parameter| ParameterSpec {
             kind: parameter.kind,
-            optional: parameter.optional,
+            optional: ParameterOptional {
+                optional: parameter.optional,
+            },
         })
         .collect()
 }
@@ -252,14 +289,16 @@ fn parse_arguments(command: &CommandInfo, tokens: &[String]) -> Result<Vec<Argum
             .iter()
             .map(|argument| ParameterSpec {
                 kind: argument.kind,
-                optional: argument.optional,
+                optional: ParameterOptional {
+                    optional: argument.optional,
+                },
             })
             .collect(),
         None => table_parameters(command),
     };
     let required = schema
         .iter()
-        .filter(|parameter| !parameter.optional)
+        .filter(|parameter| !*parameter.optional)
         .count();
 
     if tokens.len() < required || tokens.len() > schema.len() {

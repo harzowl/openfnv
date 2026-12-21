@@ -1,36 +1,37 @@
 //! Reference, cell, form-type and state query command tests.
 
-use openfnv_core::Position;
+use openfnv_core::{FormId, Position};
 use openfnv_test_support::script::{integer_arg as integer, ref_arg, string_arg, z_number};
 
-use super::fixture::{A, B, C, D, PLAYER, RefIndex, fixture};
+use super::fixture::{A, B, C, D, PLAYER, RefIndex, WorldFixture, fixture};
 
 fn axis(value: u8) -> Vec<u8> {
     vec![value]
+}
+
+fn assert_reference_query(
+    fixture: &mut WorldFixture,
+    code: u16,
+    owner: FormId,
+    argument: u16,
+    expected: f64,
+) {
+    assert_eq!(
+        fixture.call(code, Some(owner), &[ref_arg(argument)]),
+        expected
+    );
 }
 
 #[test]
 fn queries_cell_and_worldspace_membership() {
     let mut fixture = fixture();
 
-    assert_eq!(fixture.call(0x020, Some(A), &[ref_arg(RefIndex::B)]), 1.0);
-    assert_eq!(fixture.call(0x020, Some(A), &[ref_arg(RefIndex::C)]), 0.0);
-    assert_eq!(
-        fixture.call(0x020, Some(PLAYER), &[ref_arg(RefIndex::A)]),
-        1.0
-    );
-    assert_eq!(
-        fixture.call(0x043, Some(A), &[ref_arg(RefIndex::CELL_EXT)]),
-        1.0
-    );
-    assert_eq!(
-        fixture.call(0x043, Some(A), &[ref_arg(RefIndex::CELL_INT)]),
-        0.0
-    );
-    assert_eq!(
-        fixture.call(0x043, Some(C), &[ref_arg(RefIndex::CELL_INT)]),
-        1.0
-    );
+    assert_reference_query(&mut fixture, 0x020, A, RefIndex::B, 1.0);
+    assert_reference_query(&mut fixture, 0x020, A, RefIndex::C, 0.0);
+    assert_reference_query(&mut fixture, 0x020, PLAYER, RefIndex::A, 1.0);
+    assert_reference_query(&mut fixture, 0x043, A, RefIndex::CELL_EXT, 1.0);
+    assert_reference_query(&mut fixture, 0x043, A, RefIndex::CELL_INT, 0.0);
+    assert_reference_query(&mut fixture, 0x043, C, RefIndex::CELL_INT, 1.0);
     assert_eq!(
         fixture.call(
             0x0e6,
@@ -47,18 +48,9 @@ fn queries_cell_and_worldspace_membership() {
         ),
         1.0
     );
-    assert_eq!(
-        fixture.call(0x136, Some(A), &[ref_arg(RefIndex::WORLDSPACE)]),
-        1.0
-    );
-    assert_eq!(
-        fixture.call(0x136, Some(C), &[ref_arg(RefIndex::WORLDSPACE)]),
-        0.0
-    );
-    assert_eq!(
-        fixture.call(0x136, Some(A), &[ref_arg(RefIndex::STATIC_BASE)]),
-        0.0
-    );
+    assert_reference_query(&mut fixture, 0x136, A, RefIndex::WORLDSPACE, 1.0);
+    assert_reference_query(&mut fixture, 0x136, C, RefIndex::WORLDSPACE, 0.0);
+    assert_reference_query(&mut fixture, 0x136, A, RefIndex::STATIC_BASE, 0.0);
 }
 
 #[test]
@@ -123,10 +115,7 @@ fn queries_starting_pose_and_heading() {
     assert!((fixture.call(0x00b, Some(C), &[axis(b'Y')]) - start_y).abs() < 1e-3);
 }
 
-#[test]
-fn queries_destruction_locks_open_state_region_and_persistence() {
-    let mut fixture = fixture();
-
+fn assert_destruction_and_lock_queries(fixture: &mut WorldFixture) {
     assert_eq!(fixture.eval(0x0cb, C), 0.0);
     fixture.call(0x0cc, Some(C), &[integer(1)]);
     assert_eq!(fixture.eval(0x0cb, C), 1.0);
@@ -142,7 +131,9 @@ fn queries_destruction_locks_open_state_region_and_persistence() {
     assert_eq!(fixture.eval(0x0d7, C), 0.0);
     fixture.call(0x0d8, Some(C), &[integer(1)]);
     assert_eq!(fixture.eval(0x09d, C), 2.0);
+}
 
+fn assert_open_state_queries(fixture: &mut WorldFixture) {
     assert_eq!(fixture.eval(0x005, C), 1.0);
     assert_eq!(fixture.eval(0x041, C), 50.0);
     assert_eq!(fixture.eval(0x20a, C), 0.0);
@@ -161,6 +152,14 @@ fn queries_destruction_locks_open_state_region_and_persistence() {
     fixture.eval(0x073, B);
     assert_eq!(fixture.eval(0x005, B), 0.0);
     assert_eq!(fixture.eval(0x20a, B), 0.0);
+}
+
+#[test]
+fn queries_destruction_locks_open_state_region_and_persistence() {
+    let mut fixture = fixture();
+
+    assert_destruction_and_lock_queries(&mut fixture);
+    assert_open_state_queries(&mut fixture);
 
     fixture.view.feet = Position::from_xy(10.0, 20.0);
     assert_eq!(fixture.call(0x260, None, &[ref_arg(RefIndex::REGION)]), 1.0);
@@ -173,5 +172,5 @@ fn queries_destruction_locks_open_state_region_and_persistence() {
     assert_eq!(fixture.call(0x135, None, &[]), 0.0);
 
     fixture.call(0x230, None, &[ref_arg(RefIndex::D)]);
-    assert_eq!(fixture.shared.last_exterior_door, Some(D));
+    assert_eq!(fixture.shared.reference_state.last_exterior_door, Some(D));
 }

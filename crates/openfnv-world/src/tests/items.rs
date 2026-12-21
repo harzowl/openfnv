@@ -14,9 +14,12 @@ fn item(kind: ItemKind, value: i32) -> Item {
         editor_id: Some("TestItem".to_string()),
         name: Some("Test Item".to_string()),
         kind,
-        value,
-        weight: 1.5,
-        health: 100,
+        stats: openfnv_data::ItemStats {
+            value,
+            weight: 1.5,
+            health: 100,
+            ..openfnv_data::ItemStats::default()
+        },
         ..Item::default()
     }
 }
@@ -29,9 +32,8 @@ fn stores_items_and_base_container_entries() {
     let mut container = item(ItemKind::Container, 25);
     container.contained_items.push(ContainerEntry {
         item: id(0x800),
-        count: 2,
+        values: openfnv_data::ContainerEntryValues { count: 2, extra: 0 },
         owner: None,
-        extra: 0,
         condition: Some(0.5),
     });
 
@@ -82,21 +84,21 @@ fn stores_resolved_form_lists() {
     assert_eq!(world.form_list_by_form(id(0x810)), Some(&list));
 }
 
-#[test]
-fn stores_leveled_lists_armor_addons_and_actor_bases() {
-    let mut world = World::new();
-    let list_form = add(&mut world, 0x820, RecordKind::LeveledItem);
+fn assert_leveled_item_store(world: &mut World) {
+    let list_form = add(world, 0x820, RecordKind::LeveledItem);
     let list = LeveledItem {
         editor_id: Some("TestLeveled".to_string()),
         chance_none: 10,
         flags: 0x05,
         chance_global: None,
         entries: vec![LeveledItemEntry {
-            level: 2,
             item: id(0x800),
-            count: 3,
+            values: openfnv_data::LeveledItemEntryValues {
+                level: 2,
+                count: 3,
+                extra: 0,
+            },
             owner: None,
-            extra: 0,
             condition: Some(0.75),
         }],
     };
@@ -104,8 +106,10 @@ fn stores_leveled_lists_armor_addons_and_actor_bases() {
         .set_leveled_item(list_form, list.clone())
         .expect("leveled item");
     assert_eq!(world.leveled_item_by_form(id(0x820)), Some(&list));
+}
 
-    let addon_form = add(&mut world, 0x821, RecordKind::ArmorAddon);
+fn assert_armor_addon_store(world: &mut World) {
+    let addon_form = add(world, 0x821, RecordKind::ArmorAddon);
     let addon = ArmorAddon {
         editor_id: Some("TestAddon".to_string()),
         name: Some("Test Addon".to_string()),
@@ -114,22 +118,38 @@ fn stores_leveled_lists_armor_addons_and_actor_bases() {
         .set_armor_addon(addon_form, addon.clone())
         .expect("armor addon");
     assert_eq!(world.armor_addon_by_form(id(0x821)), Some(&addon));
+}
 
-    let actor_form = add(&mut world, 0x822, RecordKind::ActorBase);
+fn assert_actor_base_store(world: &mut World) {
+    let actor_form = add(world, 0x822, RecordKind::ActorBase);
     let actor = ActorBase {
-        editor_id: Some("TestActor".to_string()),
-        name: Some("Test Actor".to_string()),
-        barter_gold: 250,
-        level: 4,
-        calc_level_min: 1,
-        calc_level_max: 10,
-        pc_level_mult: false,
+        configuration: openfnv_data::ActorConfiguration {
+            barter_gold: 250,
+            calc_level_min: 1,
+            level: 4,
+            calc_level_max: 10,
+            ..openfnv_data::ActorConfiguration::default()
+        },
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("TestActor".to_string()),
+            name: Some("Test Actor".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
         ..ActorBase::default()
     };
     world
         .set_actor_base(actor_form, actor.clone())
         .expect("actor base");
     assert_eq!(world.actor_base_by_form(id(0x822)), Some(&actor));
+}
+
+#[test]
+fn stores_leveled_lists_armor_addons_and_actor_bases() {
+    let mut world = World::new();
+
+    assert_leveled_item_store(&mut world);
+    assert_armor_addon_store(&mut world);
+    assert_actor_base_store(&mut world);
 }
 
 #[test]
@@ -159,36 +179,46 @@ fn resolves_script_attachments_on_items_statics_actors_and_references() {
         Some("AttachedScript")
     );
 
-    let item_form = add(&mut world, 0x811, RecordKind::Item);
-    world
-        .set_item(
-            item_form,
-            Item {
-                kind: ItemKind::Miscellaneous,
-                script: Some(id(0x810)),
-                ..Item::default()
-            },
-        )
-        .expect("item");
-    assert_eq!(world.script_attachment(id(0x811)), Some(id(0x810)));
-
-    let actor_form = add(&mut world, 0x812, RecordKind::ActorBase);
-    world
-        .set_actor_base(
-            actor_form,
-            ActorBase {
-                script: Some(id(0x810)),
-                ..ActorBase::default()
-            },
-        )
-        .expect("actor base");
-    assert_eq!(world.script_attachment(id(0x812)), Some(id(0x810)));
+    attach_item_script(&mut world, 0x810);
+    attach_actor_script(&mut world, 0x810);
 
     let reference_form = add(&mut world, 0x801, RecordKind::Reference);
     world
         .place_reference(reference_form, stat, cell, reference_value(id(0x800)))
         .expect("reference");
     assert_eq!(world.reference_script(id(0x801)), Some(id(0x810)));
+}
+
+fn attach_item_script(world: &mut World, script: u32) {
+    let item_form = add(world, 0x811, RecordKind::Item);
+    world
+        .set_item(
+            item_form,
+            Item {
+                kind: ItemKind::Miscellaneous,
+                script: Some(id(script)),
+                ..Item::default()
+            },
+        )
+        .expect("item");
+    assert_eq!(world.script_attachment(id(0x811)), Some(id(script)));
+}
+
+fn attach_actor_script(world: &mut World, script: u32) {
+    let actor_form = add(world, 0x812, RecordKind::ActorBase);
+    world
+        .set_actor_base(
+            actor_form,
+            ActorBase {
+                attachments: openfnv_data::ActorAttachments {
+                    script: Some(id(script)),
+                    ..openfnv_data::ActorAttachments::default()
+                },
+                ..ActorBase::default()
+            },
+        )
+        .expect("actor base");
+    assert_eq!(world.script_attachment(id(0x812)), Some(id(script)));
 }
 
 #[test]
@@ -216,7 +246,7 @@ fn stores_actor_base_and_faction_components() {
         flags: 0x02,
         relations: vec![FactionRelation {
             faction: id(0x840),
-            modifier: 3,
+            standing: openfnv_data::FactionRelationModifier { modifier: 3 },
             fight_reaction: FactionReaction::Friend,
         }],
         ranks: vec![FactionRank::default()],
@@ -279,6 +309,30 @@ fn stores_race_class_perk_and_voice_components() {
     assert!(world.voice_type_by_form(id(0x844)).is_some());
 }
 
+fn assert_actor_reference_types(
+    world: &mut World,
+    cell: crate::CellHandle,
+    base_handle: crate::FormHandle,
+) {
+    for (raw, kind, type_id, signature) in [
+        (0x847, RecordKind::ActorReference, 59, "ACHR"),
+        (0x848, RecordKind::CreatureReference, 60, "ACRE"),
+    ] {
+        let reference_form = add(world, raw, kind);
+        world
+            .place_reference(
+                reference_form,
+                base_handle,
+                cell,
+                reference_value(id(0x840)),
+            )
+            .expect("actor reference");
+        assert_eq!(world.form_type_id(id(raw)), Some(type_id));
+        assert_eq!(world.form_type_signature(id(raw)), Some(signature));
+        assert!(world.has_reference(id(raw)));
+    }
+}
+
 #[test]
 fn resolves_reference_actor_queries_and_form_type_ids() {
     let (mut world, cell) = actor_world();
@@ -303,7 +357,7 @@ fn resolves_reference_actor_queries_and_form_type_ids() {
     assert_eq!(
         world
             .reference_actor(id(0x846))
-            .map(|actor| actor.editor_id.as_deref()),
+            .map(|actor| actor.identity.editor_id.as_deref()),
         Some(Some("ActorBase"))
     );
     assert_eq!(world.form_type_id(id(0x841)), Some(8));
@@ -312,24 +366,7 @@ fn resolves_reference_actor_queries_and_form_type_ids() {
     assert_eq!(world.form_type_signature(id(0x843)), Some("CLAS"));
     assert_eq!(world.form_type_signature(id(0x845)), Some("PERK"));
     assert_eq!(world.form_type_signature(id(0x844)), Some("VTYP"));
-
-    for (raw, kind, type_id, signature) in [
-        (0x847, RecordKind::ActorReference, 59, "ACHR"),
-        (0x848, RecordKind::CreatureReference, 60, "ACRE"),
-    ] {
-        let reference_form = add(&mut world, raw, kind);
-        world
-            .place_reference(
-                reference_form,
-                base_handle,
-                cell,
-                reference_value(id(0x840)),
-            )
-            .expect("actor reference");
-        assert_eq!(world.form_type_id(id(raw)), Some(type_id));
-        assert_eq!(world.form_type_signature(id(raw)), Some(signature));
-        assert!(world.has_reference(id(raw)));
-    }
+    assert_actor_reference_types(&mut world, cell, base_handle);
 }
 
 fn actor_world() -> (World, crate::CellHandle) {
@@ -346,21 +383,35 @@ fn actor_base(faction: FormId, race: FormId, class: FormId, voice: FormId) -> Ac
     use openfnv_data::{ActorAttributes, ActorFaction, ActorSkill, ActorValue};
 
     ActorBase {
-        editor_id: Some("ActorBase".to_string()),
-        base_health: 120,
+        identity: openfnv_data::ActorIdentity {
+            editor_id: Some("ActorBase".to_string()),
+            ..openfnv_data::ActorIdentity::default()
+        },
+        configuration: openfnv_data::ActorConfiguration {
+            base_health: 120,
+            ..openfnv_data::ActorConfiguration::default()
+        },
         attributes: ActorAttributes {
             luck: 7,
             ..ActorAttributes::default()
         },
         skills: vec![ActorSkill {
             skill: ActorValue::Guns,
-            value: 30,
-            offset: 5,
+            values: openfnv_data::ActorSkillValues {
+                value: 30,
+                offset: 5,
+            },
         }],
-        factions: vec![ActorFaction { faction, rank: 2 }],
-        race: Some(race),
-        class: Some(class),
-        voice_type: Some(voice),
+        factions: vec![ActorFaction {
+            faction,
+            membership: openfnv_data::ActorFactionRank { rank: 2 },
+        }],
+        relations: openfnv_data::ActorRelations {
+            race: Some(race),
+            class: Some(class),
+            voice_type: Some(voice),
+            ..openfnv_data::ActorRelations::default()
+        },
         ..ActorBase::default()
     }
 }

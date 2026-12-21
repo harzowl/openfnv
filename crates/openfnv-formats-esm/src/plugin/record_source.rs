@@ -57,7 +57,7 @@ impl PluginRecordSource {
             })?;
 
         if info.flags.is_compressed() {
-            Ok(record_data(&stored, true, info.offset)?.into_owned())
+            Ok(record_data(&stored, true, info.location.offset)?.into_owned())
         } else {
             Ok(stored)
         }
@@ -66,7 +66,7 @@ impl PluginRecordSource {
     /// Returns every subrecord of one deferred record without per-subrecord copies.
     pub fn subrecords(&mut self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
         let bytes: Arc<[u8]> = Arc::from(self.record_bytes(info)?);
-        let mut cursor = Subrecords::new(&bytes, info.data_offset);
+        let mut cursor = Subrecords::new(&bytes, info.location.data_offset);
 
         cursor.collect_shared(&bytes, 0)
     }

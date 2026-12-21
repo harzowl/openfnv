@@ -27,9 +27,11 @@ fn app_with_globals() -> App {
             .set_global(
                 form,
                 Global {
-                    editor_id: Some(name.to_string()),
+                    data: openfnv_data::GlobalData {
+                        editor_id: Some(name.to_string()),
+                        value,
+                    },
                     kind,
-                    value,
                 },
             )
             .expect("global data");
@@ -88,9 +90,11 @@ fn console_show_vars_keeps_order_when_a_global_changes() {
             .set_global(
                 form,
                 Global {
-                    editor_id: Some("sShort".to_string()),
+                    data: openfnv_data::GlobalData {
+                        editor_id: Some("sShort".to_string()),
+                        value: -13.7,
+                    },
                     kind: GlobalKind::Short,
-                    value: -13.7,
                 },
             )
             .expect("update");
@@ -146,11 +150,14 @@ fn console_toggle_scripts_flips_session_script_processing() {
 /// Builds a minimal item record for inventory console tests.
 fn inventory_item(kind: openfnv_data::ItemKind, name: &str) -> openfnv_data::Item {
     openfnv_data::Item {
+        kind,
         editor_id: Some(name.replace(' ', "")),
         name: Some(name.to_string()),
-        kind,
-        value: 10,
-        weight: 1.0,
+        stats: openfnv_data::ItemStats {
+            weight: 1.0,
+            value: 10,
+            ..openfnv_data::ItemStats::default()
+        },
         ..openfnv_data::Item::default()
     }
 }
@@ -227,16 +234,14 @@ fn seed_inventory_container(world: &mut World, cell_id: FormId) {
     crate_item.contained_items = vec![
         openfnv_data::ContainerEntry {
             item: FormId::from_raw(0x0100_0900),
-            count: 2,
+            values: openfnv_data::ContainerEntryValues { count: 2, extra: 0 },
             owner: None,
-            extra: 0,
             condition: Some(0.75),
         },
         openfnv_data::ContainerEntry {
             item: FormId::from_raw(0x0100_0902),
-            count: 3,
+            values: openfnv_data::ContainerEntryValues { count: 3, extra: 0 },
             owner: None,
-            extra: 0,
             condition: Some(1.0),
         },
     ];
@@ -261,8 +266,7 @@ fn seed_inventory_container(world: &mut World, cell_id: FormId) {
                     openfnv_data::Position::ZERO,
                     openfnv_data::Rotation::ZERO,
                 ),
-                scale: 1.0,
-                initially_disabled: false,
+
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()

@@ -268,6 +268,19 @@ fn render_input(
         gutter_width,
     );
 
+    let geometry = InputGeometry {
+        view_start,
+        cursor,
+        selection,
+        cell_width,
+        line_height,
+        gutter_width,
+    };
+    update_input_nodes(nodes, &geometry);
+}
+
+/// Applies input geometry to the console nodes that display the editable row.
+fn update_input_nodes(nodes: &mut Query<ConsoleNodeQuery>, geometry: &InputGeometry) {
     for mut item in nodes.iter_mut() {
         match *item.kind {
             ConsoleNodeKind::SuggestionPopup
@@ -278,18 +291,9 @@ fn render_input(
             | ConsoleNodeKind::InputHighlight
             | ConsoleNodeKind::InputText
             | ConsoleNodeKind::InputOutline { .. }
-            | ConsoleNodeKind::Cursor => update_input_node(
-                &mut item.node,
-                *item.kind,
-                InputGeometry {
-                    view_start,
-                    cursor,
-                    selection: selection.clone(),
-                    cell_width,
-                    line_height,
-                    gutter_width,
-                },
-            ),
+            | ConsoleNodeKind::Cursor => {
+                update_input_node(&mut item.node, *item.kind, geometry.clone())
+            }
             ConsoleNodeKind::OutputText
             | ConsoleNodeKind::OutputOutline { .. }
             | ConsoleNodeKind::ScrollbarTrack
@@ -306,8 +310,8 @@ fn update_input_spans(
 ) {
     for mut item in spans.iter_mut() {
         if let Some(entry) = highlighted.get(item.marker.index) {
-            if item.span.0 != entry.text {
-                item.span.0 = entry.text.clone();
+            if item.visuals.span.0 != entry.text {
+                item.visuals.span.0 = entry.text.clone();
             }
 
             let target = if item.marker.outline {
@@ -316,16 +320,17 @@ fn update_input_spans(
                 entry.color
             };
 
-            if item.color.0 != target {
-                item.color.0 = target;
+            if item.visuals.color.0 != target {
+                item.visuals.color.0 = target;
             }
-        } else if !item.span.0.is_empty() {
-            item.span.0.clear();
+        } else if !item.visuals.span.0.is_empty() {
+            item.visuals.span.0.clear();
         }
     }
 }
 
 /// Input geometry values applied to one console node.
+#[derive(Clone)]
 struct InputGeometry {
     /// First visible input character column as a float.
     view_start: f32,
@@ -415,8 +420,8 @@ pub(super) fn set_text_kind(
     value: &str,
 ) {
     for mut item in texts.iter_mut() {
-        if console_text_matches(*item.kind, target) && item.text.0 != value {
-            item.text.0 = value.to_string();
+        if console_text_matches(*item.kind, target) && item.payload.text.0 != value {
+            item.payload.text.0 = value.to_string();
         }
     }
 }

@@ -8,6 +8,31 @@ use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::fade::{AlphaFade, fade_visibility};
 
+/// Visibility last written for one imposter child entity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ImposterVisibility {
+    /// Whether the child entity was last shown.
+    visible: bool,
+}
+
+impl ImposterVisibility {
+    /// Builds a hidden initial visibility state.
+    const fn hidden() -> Self {
+        Self { visible: false }
+    }
+
+    /// Records the new visibility and returns whether it changed.
+    fn update(&mut self, visible: bool) -> bool {
+        if self.visible == visible {
+            return false;
+        }
+
+        self.visible = visible;
+
+        true
+    }
+}
+
 /// One spawned mesh whose visibility follows its imposter reference's region.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SceneImposter {
@@ -18,7 +43,7 @@ pub(crate) struct SceneImposter {
     fade: AlphaFade,
 
     /// Visibility last written to the child entity.
-    visible: bool,
+    visibility: ImposterVisibility,
 }
 
 impl SceneImposter {
@@ -28,9 +53,17 @@ impl SceneImposter {
         Self {
             reference,
             fade: AlphaFade::hidden(),
-            visible: false,
+            visibility: ImposterVisibility::hidden(),
         }
     }
+}
+
+/// Visibility component of one imposter child entity.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct ImposterVisibilityQuery {
+    /// Entity visibility mirroring the imposter fade alpha.
+    visibility: &'static mut Visibility,
 }
 
 /// Components read and updated by imposter fade processing.
@@ -41,7 +74,7 @@ pub(crate) struct SceneImposterComponents {
     imposter: &'static mut SceneImposter,
 
     /// Entity visibility mirroring the imposter fade alpha.
-    visibility: &'static mut Visibility,
+    visibility: ImposterVisibilityQuery,
 
     /// Optional world material whose alpha follows the fade.
     material: Option<&'static MeshMaterial3d<WorldMaterial>>,
@@ -74,9 +107,8 @@ pub(crate) fn update_scene_imposters(
 
         let visible = item.imposter.fade.alpha() > 0.0;
 
-        if visible != item.imposter.visible {
-            *item.visibility = fade_visibility(visible);
-            item.imposter.visible = visible;
+        if item.imposter.visibility.update(visible) {
+            *item.visibility.visibility = fade_visibility(visible);
         }
     }
 }

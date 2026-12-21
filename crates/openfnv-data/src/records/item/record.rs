@@ -1,13 +1,25 @@
 //! Inventory item, equipment and container records.
 
+use std::ops::{Deref, DerefMut};
+
 use super::ItemKind;
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{f32_value, i32_value, text, u32_value};
+use crate::bytes::{f32_value, i32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::records::item_extra::ItemExtra;
 use crate::signature::{BIPL, BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL, SCRI};
+
+/// Stack count and secondary `COED` word carried by a container entry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ContainerEntryValues {
+    /// Stack count from `CNTO`.
+    pub count: i32,
+
+    /// Raw second `COED` word, either a global form or required faction rank.
+    pub extra: u32,
+}
 
 /// One item stack stored in a container's base record.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,31 +27,33 @@ pub struct ContainerEntry {
     /// Item base form from `CNTO`.
     pub item: FormId,
 
-    /// Stack count from `CNTO`.
-    pub count: i32,
+    /// Stack count and secondary word from `CNTO` and `COED`.
+    pub values: ContainerEntryValues,
 
     /// Owner form from `COED`, or `None` when absent.
     pub owner: Option<FormId>,
-
-    /// Raw second `COED` word, either a global form or required faction rank.
-    pub extra: u32,
 
     /// Item condition fraction from `COED`, when present.
     pub condition: Option<f32>,
 }
 
-/// Fields decoded from one item or container record.
+impl Deref for ContainerEntry {
+    type Target = ContainerEntryValues;
+
+    fn deref(&self) -> &Self::Target {
+        &self.values
+    }
+}
+
+impl DerefMut for ContainerEntry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.values
+    }
+}
+
+/// Value, weight, health, armor and equipment flags shared by item families.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Item {
-    /// Editor ID from `EDID`.
-    pub editor_id: Option<String>,
-
-    /// Display name from `FULL`.
-    pub name: Option<String>,
-
-    /// Record family and engine form type.
-    pub kind: ItemKind,
-
+pub struct ItemStats {
     /// Base item value from `DATA` or `ENIT`.
     pub value: i32,
 
@@ -67,6 +81,25 @@ pub struct Item {
     /// Whether the record marks the item as non-playable.
     pub non_playable: bool,
 
+    /// Whether a container respawns its contents.
+    pub respawns: bool,
+}
+
+/// Fields decoded from one item or container record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Item {
+    /// Editor ID from `EDID`.
+    pub editor_id: Option<String>,
+
+    /// Display name from `FULL`.
+    pub name: Option<String>,
+
+    /// Record family and engine form type.
+    pub kind: ItemKind,
+
+    /// Value, weight, health, armor and equipment flags.
+    pub stats: ItemStats,
+
     /// Equipment type from `ETYP`.
     pub equip_type: Option<i32>,
 
@@ -76,11 +109,22 @@ pub struct Item {
     /// Attached script form from `SCRI`, when present.
     pub script: Option<FormId>,
 
-    /// Whether a container respawns its contents.
-    pub respawns: bool,
-
     /// Base items stored in a container record.
     pub contained_items: Vec<ContainerEntry>,
+}
+
+impl Deref for Item {
+    type Target = ItemStats;
+
+    fn deref(&self) -> &Self::Target {
+        &self.stats
+    }
+}
+
+impl DerefMut for Item {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.stats
+    }
 }
 
 #[bon::bon]
@@ -104,29 +148,29 @@ impl Item {
     }
 
     /// Applies one subrecord to this item.
-    fn apply(&mut self, subrecord: Signature, payload: &[u8]) -> Result<()> {
+    fn apply(&mut self, subrecord: Signature, data: &[u8]) -> Result<()> {
         match subrecord {
-            EDID => self.editor_id = Some(text(subrecord, payload)?),
-            FULL => self.name = Some(text(subrecord, payload)?),
-            DATA => self.decode_data(payload)?,
-            DNAM => self.decode_dnam(payload)?,
-            BMDT => self.decode_biped(payload)?,
-            ETYP => self.equip_type = Some(i32_value(subrecord, payload)?),
+            EDID => self.editor_id = Some(text(subrecord, data)?),
+            FULL => self.name = Some(text(subrecord, data)?),
+            DATA => self.decode_data(data)?,
+            DNAM => self.decode_dnam(data)?,
+            BMDT => self.decode_biped(data)?,
+            ETYP => self.equip_type = Some(i32_value(subrecord, data)?),
             BIPL => {
-                self.biped_model_list = Some(FormId::from_raw(u32_value(subrecord, payload)?));
+                self.biped_model_list = Some(FormId::from_raw(uni32_value(subrecord, data)?));
             }
-            SCRI => self.script = Some(FormId::from_raw(u32_value(subrecord, payload)?)),
-            ENIT => self.decode_enit_value(payload)?,
-            DAT2 => self.decode_ammo_extra(payload)?,
-            CNTO => self.decode_container_item(subrecord, payload)?,
-            COED => self.decode_container_extra(subrecord, payload)?,
+            SCRI => self.script = Some(FormId::from_raw(uni32_value(subrecord, data)?)),
+            ENIT => self.decode_enit_value(data)?,
+            DAT2 => self.decode_ammo_extra(data)?,
+            CNTO => self.decode_container_item(subrecord, data)?,
+            COED => self.decode_container_extra(subrecord, data)?,
             _ => {}
         }
 
         Ok(())
     }
 
-    /// Decodes the record-family-specific `DATA` payload.
+    /// Decodes the record-family-specific `DATA` data.
     fn decode_data(&mut self, data: &[u8]) -> Result<()> {
         match self.kind {
             ItemKind::Armor | ItemKind::Weapon => self.decode_slot_data(data, Some(4), 8),
@@ -142,7 +186,7 @@ impl Item {
             }
             ItemKind::Container => self.decode_container_data(data),
             ItemKind::CaravanMoney | ItemKind::CaravanCard => {
-                self.value = u32_value(DATA, data)? as i32;
+                self.value = uni32_value(DATA, data)? as i32;
 
                 Ok(())
             }
@@ -158,7 +202,7 @@ impl Item {
         }
     }
 
-    /// Decodes value, optional health and weight from a fixed item `DATA` payload.
+    /// Decodes value, optional health and weight from a fixed item `DATA` data.
     fn decode_slot_data(
         &mut self,
         data: &[u8],
@@ -205,7 +249,8 @@ impl Item {
         Ok(())
     }
 
-    /// Reads ammo value from its `DATA` payload.
+    /// Reads the ammo value from the `DATA` payload, requiring at least 12 bytes
+    /// and decoding the four-byte integer at offset 8.
     fn decode_ammo_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 12 {
             return Err(DataError::wrong_size(DATA, data.len(), 12));
@@ -216,7 +261,7 @@ impl Item {
         Ok(())
     }
 
-    /// Reads the leading value from an inventory `ENIT` payload.
+    /// Reads the leading value from an inventory `ENIT` data.
     fn decode_enit_value(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 4 {
             return Err(DataError::wrong_size(ENIT, data.len(), 4));
@@ -227,7 +272,7 @@ impl Item {
         Ok(())
     }
 
-    /// Reads container flags and weight from its `DATA` payload.
+    /// Reads container flags and weight from its `DATA` data.
     fn decode_container_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 5 {
             return Err(DataError::wrong_size(DATA, data.len(), 5));
@@ -241,7 +286,7 @@ impl Item {
         Ok(())
     }
 
-    /// Reads light value and weight from its `DATA` payload.
+    /// Reads light value and weight from its `DATA` data.
     fn decode_light_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 32 {
             return Err(DataError::wrong_size(DATA, data.len(), 32));
@@ -289,7 +334,7 @@ impl Item {
             return Err(DataError::wrong_size(BMDT, data.len(), 5));
         }
 
-        self.biped_slots = u32_value(BMDT, data.get(..4).unwrap_or_default())?;
+        self.biped_slots = uni32_value(BMDT, data.get(..4).unwrap_or_default())?;
 
         let flags = data[4];
         self.heavy_armor = flags & 0x80 != 0;
@@ -316,14 +361,13 @@ impl Item {
             return Err(DataError::wrong_size(signature, data.len(), 8));
         }
 
-        let item = FormId::from_raw(u32_value(signature, data.get(..4).unwrap_or_default())?);
+        let item = FormId::from_raw(uni32_value(signature, data.get(..4).unwrap_or_default())?);
 
         let count = i32::from_le_bytes([data[4], data[5], data[6], data[7]]);
         self.contained_items.push(ContainerEntry {
             item,
-            count,
+            values: ContainerEntryValues { count, extra: 0 },
             owner: None,
-            extra: 0,
             condition: None,
         });
 
@@ -335,7 +379,11 @@ impl Item {
         let decoded = ItemExtra::decode(signature, data)?;
 
         if let Some(entry) = self.contained_items.last_mut() {
-            decoded.apply(&mut entry.owner, &mut entry.extra, &mut entry.condition);
+            decoded.apply(
+                &mut entry.owner,
+                &mut entry.values.extra,
+                &mut entry.condition,
+            );
         }
 
         Ok(())

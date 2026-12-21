@@ -25,7 +25,9 @@ pub(crate) fn save_inventory(snapshot: &InventorySnapshot) -> SaveInventoryState
             .iter()
             .map(|entry| SavedItemValue {
                 item: entry.item,
-                value: entry.value,
+                amount: openfnv_save::ItemBaseValue {
+                    value: *entry.amount,
+                },
             })
             .collect(),
         references: snapshot.references.iter().map(save_reference).collect(),
@@ -37,12 +39,16 @@ pub(crate) fn save_inventory(snapshot: &InventorySnapshot) -> SaveInventoryState
 /// Converts one runtime stack into its saved fields.
 fn save_stack(stack: &InventoryStack) -> SavedInventoryStack {
     SavedInventoryStack {
-        item: stack.item,
-        count: stack.count,
-        condition: stack.condition,
-        equipped: stack.equipped,
-        owner: stack.owner,
-        leveled_item: stack.leveled_item,
+        core: openfnv_data::InventoryStackCore {
+            item: stack.item,
+            state: openfnv_data::InventoryItemState::new(
+                stack.count,
+                stack.condition,
+                stack.equipped,
+            ),
+            owner: stack.owner,
+            leveled_item: stack.leveled_item,
+        },
     }
 }
 
@@ -72,7 +78,7 @@ pub(crate) fn restore_inventory(saved: &SaveInventoryState) -> InventorySnapshot
             .iter()
             .map(|item| ItemValueSnapshot {
                 item: item.item,
-                value: item.value,
+                amount: openfnv_obscript::ItemBaseValue { value: item.value },
             })
             .collect(),
         references: saved

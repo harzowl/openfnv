@@ -58,7 +58,7 @@ struct FloatKey {
     /// Key time in seconds.
     time: f32,
 
-    /// Key value.
+    /// Curve sample stored beside the key time in the `NiFloatData` list.
     value: f32,
 }
 
@@ -166,47 +166,39 @@ fn emitter_controller_fields(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<Emitt
     })
 }
 
+/// Builds an interpolator that has no keyed curve data.
+fn constant_interpolator(value: f32) -> FloatInterpolator {
+    FloatInterpolator {
+        value,
+        kind: None,
+        keys: Vec::new(),
+    }
+}
+
 /// Parses a `NiFloatInterpolator` and its optional `NiFloatData` keys.
 fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     let block = block_at(nif, index)?;
 
     if nif.block_kind(block) != Some(BlockKind::FloatInterpolator) {
-        return Ok(FloatInterpolator {
-            value: 0.0,
-            kind: None,
-            keys: Vec::new(),
-        });
+        return Ok(constant_interpolator(0.0));
     }
 
     let mut cursor = Cursor::start(nif.block_body(block));
-    let value = cursor.f32()?;
-    let data_index = optional_ref(&mut cursor, nif)?;
-    let Some(data_index) = data_index else {
-        return Ok(FloatInterpolator {
-            value,
-            kind: None,
-            keys: Vec::new(),
-        });
+    let base_value = cursor.f32()?;
+    let Some(data_index) = optional_ref(&mut cursor, nif)? else {
+        return Ok(constant_interpolator(base_value));
     };
     let data_block = block_at(nif, data_index)?;
 
     if nif.block_kind(data_block) != Some(BlockKind::FloatData) {
-        return Ok(FloatInterpolator {
-            value,
-            kind: None,
-            keys: Vec::new(),
-        });
+        return Ok(constant_interpolator(base_value));
     }
 
     let mut data = Cursor::start(nif.block_body(data_block));
     let key_count = data.u32()? as usize;
 
     if key_count == 0 {
-        return Ok(FloatInterpolator {
-            value,
-            kind: None,
-            keys: Vec::new(),
-        });
+        return Ok(constant_interpolator(base_value));
     }
 
     let kind = KeyType::from_stored(data.u32()?);
@@ -222,7 +214,11 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
         keys.push(FloatKey { time, value });
     }
 
-    Ok(FloatInterpolator { value, kind, keys })
+    Ok(FloatInterpolator {
+        value: base_value,
+        kind,
+        keys,
+    })
 }
 
 /// Returns the tangent or TBC bytes stored after one key of `kind`.

@@ -33,7 +33,8 @@ impl Session {
     /// Returns the active cell's water surface height when the cell has water.
     #[must_use]
     pub fn water_height(&self) -> Option<f32> {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .cell_water_height(self.player.cell)

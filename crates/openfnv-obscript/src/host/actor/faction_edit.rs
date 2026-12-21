@@ -131,7 +131,12 @@ impl ActorFactionEditHost for HostAdapter<'_> {
             return Ok(());
         }
 
-        let map = self.shared.faction_reactions.entry(faction).or_default();
+        let map = self
+            .shared
+            .actor_state
+            .faction_reactions
+            .entry(faction)
+            .or_default();
 
         if value == 0 {
             map.remove(&target);
@@ -214,6 +219,7 @@ impl HostAdapter<'_> {
 
         let map = self
             .shared
+            .actor_state
             .faction_fight_reactions
             .entry(faction)
             .or_default();
@@ -278,7 +284,7 @@ fn actor_factions_mut<'a>(
     form: FormId,
 ) -> &'a mut BTreeMap<FormId, i8> {
     let seeded = faction_map(world, shared, form);
-    let state = shared.actors.entry(form).or_default();
+    let state = shared.actor_state.actors.entry(form).or_default();
 
     state.factions.get_or_insert(seeded)
 }
@@ -289,7 +295,13 @@ fn update_faction_state(
     faction: FormId,
     update: impl FnOnce(&mut FactionRuntimeState),
 ) -> Result<(), ScriptError> {
-    update(shared.faction_states.entry(faction).or_default());
+    update(
+        shared
+            .actor_state
+            .faction_states
+            .entry(faction)
+            .or_default(),
+    );
 
     Ok(())
 }

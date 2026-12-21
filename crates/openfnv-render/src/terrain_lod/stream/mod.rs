@@ -10,10 +10,15 @@ use openfnv_core::FormId;
 use super::extract::PreparedLodChunk;
 use super::material::TerrainLodMaterial;
 use super::settings::DlodSettings;
-use super::tree::{LodNodeKey, TextureCorner};
+use super::tree::LodNodeKey;
 
+mod chunk_state;
 mod objects;
 mod update;
+
+use chunk_state::{
+    FadeStartTime, FadeState, LodChunkEntity, LodChunkState, RetiredLodChunk, SpawnedLodChunk,
+};
 
 #[cfg(test)]
 pub(crate) use objects::ObjectBlockSegments;
@@ -40,51 +45,6 @@ const MAX_RETIRING_CHUNKS: usize = 64;
 /// parent's images are still bound while that fade runs.
 pub(super) const RETIRED_IMAGE_LINGER_PADDING_SECONDS: f32 = 0.5;
 
-/// One spawned distant-land chunk and its asset handles.
-struct SpawnedLodChunk {
-    /// Quadtree node represented by this entity.
-    node: LodNodeKey,
-
-    /// Mesh entity.
-    entity: Entity,
-
-    /// Mesh asset handle.
-    mesh: Handle<Mesh>,
-
-    /// Material asset handle.
-    material: Handle<TerrainLodMaterial>,
-
-    /// Diffuse texture handle owned by this chunk.
-    diffuse: Option<Handle<Image>>,
-
-    /// Normal texture handle owned by this chunk.
-    normal: Option<Handle<Image>>,
-
-    /// Whether the entity is currently visible.
-    visible: bool,
-
-    /// Active fade from this node's parent chunk, when one is running.
-    fade: Option<FadeState>,
-
-    /// Whether this material currently has parent texture handles bound.
-    parent_textures_active: bool,
-}
-
-/// One quarter's fade from its parent chunk's textures.
-struct FadeState {
-    /// Wall-clock start time in seconds.
-    since: f32,
-
-    /// Corner of this quarter in its parent's texture.
-    offset: TextureCorner,
-
-    /// Parent diffuse map sampled while the quarter fades in.
-    parent_diffuse: Option<Handle<Image>>,
-
-    /// Parent normal map sampled while the quarter fades in.
-    parent_normal: Option<Handle<Image>>,
-}
-
 /// One prepared window being spawned under the per-frame budget.
 struct TargetWindow {
     /// Requested leaf nodes that have terrain geometry.
@@ -94,21 +54,6 @@ struct TargetWindow {
     pending: VecDeque<Arc<PreparedLodChunk>>,
 }
 
-/// A hidden chunk waiting for budgeted entity/asset release.
-struct RetiredLodChunk {
-    /// Entity to despawn.
-    entity: Entity,
-
-    /// Mesh asset to remove.
-    mesh: Handle<Mesh>,
-
-    /// Material asset to remove.
-    material: Handle<TerrainLodMaterial>,
-
-    /// Texture handles released after the fade linger time.
-    images: Vec<Handle<Image>>,
-}
-
 /// Texture handles waiting until fading quarters no longer sample them.
 struct RetiringImages {
     /// Handles to remove from the image asset collection.
@@ -116,6 +61,20 @@ struct RetiringImages {
 
     /// Wall-clock time when removal is safe.
     release_at: f32,
+}
+
+/// Releases one retired chunk entity and its mesh and material assets.
+fn release_retired_chunk(
+    chunk: RetiredLodChunk,
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<TerrainLodMaterial>,
+) -> Vec<Handle<Image>> {
+    commands.entity(chunk.entity.entity()).despawn();
+    meshes.remove(chunk.mesh.id());
+    materials.remove(chunk.material.id());
+
+    chunk.images
 }
 
 /// Spawns one hidden mesh entity for a streamed scene chunk.
@@ -245,14 +204,13 @@ impl TerrainLodStream {
                 node,
                 SpawnedLodChunk {
                     node,
-                    entity,
+                    entity: LodChunkEntity::new(entity),
                     mesh: mesh_handle,
                     material: material_handle,
                     diffuse,
                     normal,
-                    visible: false,
+                    state: LodChunkState::default(),
                     fade: None,
-                    parent_textures_active: false,
                 },
             );
             spawned += 1;
@@ -318,8 +276,10 @@ impl TerrainLodStream {
             };
 
             if !old_visible.contains(&node) {
-                commands.entity(chunk.entity).insert(Visibility::Visible);
-                chunk.visible = true;
+                commands
+                    .entity(chunk.entity.entity())
+                    .insert(Visibility::Visible);
+                chunk.state.set_visible(true);
                 chunk.fade = None;
             }
         }
@@ -327,7 +287,7 @@ impl TerrainLodStream {
         for (node, offset, parent_diffuse, parent_normal) in fades {
             if let Some(chunk) = self.spawned.get_mut(&node) {
                 chunk.fade = Some(FadeState {
-                    since: now,
+                    since: FadeStartTime::new(now),
                     offset,
                     parent_diffuse,
                     parent_normal,
@@ -347,9 +307,11 @@ impl TerrainLodStream {
 
             if keep_hidden {
                 if let Some(chunk) = self.spawned.get_mut(&node) {
-                    if chunk.visible {
-                        commands.entity(chunk.entity).insert(Visibility::Hidden);
-                        chunk.visible = false;
+                    if chunk.state.is_visible() {
+                        commands
+                            .entity(chunk.entity.entity())
+                            .insert(Visibility::Hidden);
+                        chunk.state.set_visible(false);
                     }
 
                     chunk.fade = None;
@@ -369,7 +331,9 @@ impl TerrainLodStream {
         let Some(chunk) = self.spawned.remove(&node) else {
             return;
         };
-        commands.entity(chunk.entity).insert(Visibility::Hidden);
+        commands
+            .entity(chunk.entity.entity())
+            .insert(Visibility::Hidden);
 
         let mut images = Vec::new();
 
@@ -401,11 +365,9 @@ impl TerrainLodStream {
     ) {
         while self.retiring.len() > MAX_RETIRING_CHUNKS {
             let chunk = self.retiring.remove(0);
-            commands.entity(chunk.entity).despawn();
-            meshes.remove(chunk.mesh.id());
-            materials.remove(chunk.material.id());
+            let retired_images = release_retired_chunk(chunk, commands, meshes, materials);
 
-            for handle in chunk.images {
+            for handle in retired_images {
                 images.remove(handle.id());
             }
         }
@@ -414,13 +376,11 @@ impl TerrainLodStream {
         let retired: Vec<_> = self.retiring.drain(..count).collect();
 
         for chunk in retired {
-            commands.entity(chunk.entity).despawn();
-            meshes.remove(chunk.mesh.id());
-            materials.remove(chunk.material.id());
+            let retired_images = release_retired_chunk(chunk, commands, meshes, materials);
 
-            if !chunk.images.is_empty() {
+            if !retired_images.is_empty() {
                 self.retiring_images.push(RetiringImages {
-                    handles: chunk.images,
+                    handles: retired_images,
                     release_at: now + image_linger_seconds,
                 });
             }

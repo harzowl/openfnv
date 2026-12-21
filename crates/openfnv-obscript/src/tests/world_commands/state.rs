@@ -3,7 +3,8 @@
 use openfnv_test_support::script::{integer_arg as integer, ref_arg, z_number};
 
 use super::fixture::{
-    A, CELL_INT, D, ITEM, LEVELED, LIST, RefIndex, STATIC_BASE, WATER_SOURCE, WATER_TARGET, fixture,
+    A, CELL_INT, D, ITEM, LEVELED, LIST, RefIndex, STATIC_BASE, WATER_SOURCE, WATER_TARGET,
+    WorldFixture, fixture,
 };
 
 #[test]
@@ -48,10 +49,7 @@ fn assert_public(fixture: &super::fixture::WorldFixture, expected: bool) {
     );
 }
 
-#[test]
-fn adds_leveled_item_entries_and_remaps_water_types() {
-    let mut fixture = fixture();
-
+fn assert_leveled_entry_added(fixture: &mut WorldFixture) {
     assert!(
         fixture
             .world
@@ -84,7 +82,9 @@ fn adds_leveled_item_entries_and_remaps_water_types() {
     assert_eq!(entry.item, ITEM);
     assert_eq!(entry.count, 2);
     assert!((entry.condition.unwrap_or(0.0) - 0.5).abs() < 1e-6);
+}
 
+fn assert_water_remaps(fixture: &mut WorldFixture) {
     fixture.call(
         0x237,
         None,
@@ -103,4 +103,12 @@ fn adds_leveled_item_entries_and_remaps_water_types() {
         ],
     );
     assert_eq!(fixture.world.water_remap(STATIC_BASE), None);
+}
+
+#[test]
+fn adds_leveled_item_entries_and_remaps_water_types() {
+    let mut fixture = fixture();
+
+    assert_leveled_entry_added(&mut fixture);
+    assert_water_remaps(&mut fixture);
 }

@@ -1,6 +1,7 @@
 //! objectives
 
 use super::super::{flag, prelude::*};
+use crate::vm::command::arguments::*;
 
 /// Marks one quest objective visible in the HUD.
 #[derive(Debug, ObscriptCommand)]
@@ -18,18 +19,20 @@ struct SetObjectiveDisplayed {
 
     /// Objective index within the owning quest.
     #[arg(integer)]
-    objective: i32,
+    objective: ObjectiveArg,
 
     /// Non-zero displays the objective.
     #[arg(integer)]
-    state: i32,
+    state: StateArg,
 }
 
 impl ExecuteCommand for SetObjectiveDisplayed {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context
-            .host
-            .set_objective_displayed(self.quest, self.objective, self.state != 0)?;
+        context.host.set_objective_displayed(
+            self.quest,
+            self.objective.value(),
+            self.state.value() != 0,
+        )?;
 
         Ok(0.0)
     }
@@ -51,18 +54,20 @@ struct SetObjectiveCompleted {
 
     /// Objective index within the owning quest.
     #[arg(integer)]
-    objective: i32,
+    objective: ObjectiveArg,
 
     /// Non-zero completes the objective.
     #[arg(integer)]
-    state: i32,
+    state: StateArg,
 }
 
 impl ExecuteCommand for SetObjectiveCompleted {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context
-            .host
-            .set_objective_completed(self.quest, self.objective, self.state != 0)?;
+        context.host.set_objective_completed(
+            self.quest,
+            self.objective.value(),
+            self.state.value() != 0,
+        )?;
 
         Ok(0.0)
     }
@@ -84,14 +89,14 @@ struct GetObjectiveDisplayed {
 
     /// Objective index within the owning quest.
     #[arg(integer)]
-    objective: i32,
+    objective: ObjectiveArg,
 }
 
 impl ExecuteCommand for GetObjectiveDisplayed {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .objective_displayed(self.quest, self.objective)
+            .objective_displayed(self.quest, self.objective.value())
             .map(flag)
     }
 }
@@ -112,14 +117,14 @@ struct GetObjectiveCompleted {
 
     /// Objective index within the owning quest.
     #[arg(integer)]
-    objective: i32,
+    objective: ObjectiveArg,
 }
 
 impl ExecuteCommand for GetObjectiveCompleted {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .objective_completed(self.quest, self.objective)
+            .objective_completed(self.quest, self.objective.value())
             .map(flag)
     }
 }

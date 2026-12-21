@@ -1,5 +1,7 @@
 //! Game-setting records from `FalloutNV.esm`.
 
+use std::ops::{Deref, DerefMut};
+
 use crate::bytes::{f32_value, flag, text};
 use crate::error::Result;
 use crate::signature::{DATA, EDID, FLTV, FNAM};
@@ -52,25 +54,25 @@ impl GameSettingKind {
 /// Typed value stored in one game setting.
 #[derive(Debug, Clone, PartialEq)]
 pub enum GameSettingValue {
-    /// Boolean setting decoded from a one- or four-byte payload.
+    /// Boolean setting decoded from a one- or four-byte data.
     Bool {
         /// Current boolean state.
         value: bool,
     },
 
-    /// Signed integer setting decoded from a four-byte payload.
+    /// Signed integer setting decoded from a four-byte data.
     Int {
         /// Current signed value.
         value: i32,
     },
 
-    /// Unsigned integer setting decoded from a four-byte payload.
+    /// Unsigned integer setting decoded from a four-byte data.
     Unsigned {
         /// Current unsigned value.
         value: u32,
     },
 
-    /// Floating-point setting decoded from a four-byte payload.
+    /// Floating-point setting decoded from a four-byte data.
     Float {
         /// Current float value.
         value: f32,
@@ -78,7 +80,7 @@ pub enum GameSettingValue {
 
     /// UTF-8 setting text decoded up to the first NUL terminator.
     String {
-        /// Current text payload.
+        /// UTF-8 characters from `DATA` restored up to the first NUL terminator.
         value: String,
     },
 }
@@ -109,14 +111,14 @@ impl GameSettingValue {
 
 /// Fields decoded from a `GMST` record.
 ///
-/// The payload is kept as stored bytes because the editor-ID prefix selects
+/// The data is kept as stored bytes because the editor-ID prefix selects
 /// whether the setting is a float, integer or string.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GameSetting {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
 
-    /// Raw payload from `DATA`.
+    /// Encoded bytes from `DATA`, kept verbatim until the editor-ID prefix selects a type.
     pub data: Vec<u8>,
 }
 
@@ -142,7 +144,7 @@ impl GameSetting {
         self.editor_id.as_deref().map(GameSettingKind::of)
     }
 
-    /// Returns the stored value when the payload is a four-byte float.
+    /// Returns the stored value when the data is a four-byte float.
     #[must_use]
     pub fn float(&self) -> Option<f32> {
         let bytes: [u8; 4] = self.data.as_slice().try_into().ok()?;
@@ -150,7 +152,7 @@ impl GameSetting {
         Some(f32::from_le_bytes(bytes))
     }
 
-    /// Returns the stored value when the payload is a four-byte integer.
+    /// Returns the stored value when the data is a four-byte integer.
     #[must_use]
     pub fn int(&self) -> Option<i32> {
         let bytes: [u8; 4] = self.data.as_slice().try_into().ok()?;
@@ -158,14 +160,15 @@ impl GameSetting {
         Some(i32::from_le_bytes(bytes))
     }
 
-    /// Returns the stored string payload.
+    /// Returns the `DATA` bytes as UTF-8 text only when the editor-ID prefix
+    /// marks a string setting.
     #[must_use]
     pub fn string(&self) -> Option<String> {
         (self.kind()? == GameSettingKind::String)
             .then(|| crate::bytes::text_lossy(self.data.as_slice()))
     }
 
-    /// Returns the stored boolean payload in its one- or four-byte forms.
+    /// Returns the stored boolean data in its one- or four-byte forms.
     #[must_use]
     pub fn bool(&self) -> Option<bool> {
         match self.data.as_slice() {
@@ -174,7 +177,7 @@ impl GameSetting {
         }
     }
 
-    /// Decodes the stored payload according to its editor-ID prefix.
+    /// Decodes the stored data according to its editor-ID prefix.
     #[must_use]
     pub fn value(&self) -> Option<GameSettingValue> {
         Some(match self.kind()? {
@@ -313,17 +316,38 @@ impl GlobalKind {
     }
 }
 
-/// Fields decoded from a `GLOB` record.
+/// Editor ID and live scalar value stored by a global record.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Global {
+pub struct GlobalData {
     /// Editor ID from `EDID`.
     pub editor_id: Option<String>,
 
+    /// Numeric amount from `FLTV`.
+    pub value: f32,
+}
+
+/// Fields decoded from a `GLOB` record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Global {
     /// Scalar type marker from `FNAM`.
     pub kind: GlobalKind,
 
-    /// Value from `FLTV`.
-    pub value: f32,
+    /// Editor ID and value from `EDID` and `FLTV`.
+    pub data: GlobalData,
+}
+
+impl Deref for Global {
+    type Target = GlobalData;
+
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+impl DerefMut for Global {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.data
+    }
 }
 
 impl Global {
@@ -333,9 +357,9 @@ impl Global {
 
         for crate::RecordField { signature, data } in fields {
             match signature {
-                EDID => global.editor_id = Some(text(signature, data)?),
+                EDID => global.data.editor_id = Some(text(signature, data)?),
                 FNAM => global.kind = GlobalKind::from_marker(flag(data)),
-                FLTV => global.value = f32_value(signature, data)?,
+                FLTV => global.data.value = f32_value(signature, data)?,
                 _ => {}
             }
         }

@@ -5,48 +5,15 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{Attribute, Expr, Ident, Item, Lit, Token};
 
-use super::{Definition, FIRST_FUNCTION, ParameterDescriptor};
+use super::{
+    CommandClassification, CommandLifecycle, CommandMetadata, CommandSpecification, CommandStatus,
+    Definition, FIRST_FUNCTION, ParameterDescriptor, SourceLocation,
+};
 
 /// Parsed metadata fields from one declaration's `#[command(...)]` attributes.
 pub(super) struct CommandAttribute {
-    /// Canonical command name.
-    pub(super) name: String,
-
-    /// Command scope: `console`, `script` or `parser`.
-    pub(super) scope: &'static str,
-
-    /// Expected retail opcode.
-    pub(super) opcode: u16,
-
-    /// Retail short alias, or an empty string when absent.
-    pub(super) alias: String,
-
-    /// Retail help description, possibly empty.
-    pub(super) description: String,
-
-    /// Public documentation link.
-    pub(super) documentation: String,
-
-    /// Audit status string.
-    pub(super) status: &'static str,
-
-    /// Prerequisite subsystem for blocked rows.
-    pub(super) blocker: Option<String>,
-
-    /// Owning and test audit paths separated by `;`.
-    pub(super) audit: String,
-
-    /// Whether the definition explicitly requires an owning reference.
-    pub(super) owner: bool,
-
-    /// Whether the definition is declared as not implemented yet.
-    pub(super) unimplemented: bool,
-
-    /// Fallback parameter descriptors for non-runnable declarations.
-    pub(super) parameters: Vec<ParameterDescriptor>,
-
-    /// Whether the declaration carried a `parameters` attribute.
-    pub(super) has_parameters: bool,
+    /// Shared command metadata parsed from the declaration.
+    metadata: CommandMetadata,
 }
 
 /// Returns whether any derive attribute names `ObscriptCommand`.
@@ -114,9 +81,9 @@ impl CommandAttribute {
     }
 }
 
-/// Mutable command attribute fields before validation.
+/// Mutable identity fields collected before validation.
 #[derive(Default)]
-struct RawCommandAttribute {
+struct RawCommandSpecification {
     /// Canonical command name.
     name: Option<String>,
 
@@ -137,72 +104,65 @@ struct RawCommandAttribute {
 
     /// Public documentation link.
     documentation: String,
-
-    /// Owning and test audit paths.
-    audit: String,
-
-    /// Whether the definition requires an owning reference.
-    owner: bool,
-
-    /// Whether the definition is non-runnable.
-    unimplemented: bool,
-
-    /// Blocked prerequisite identifier.
-    blocker: Option<String>,
-
-    /// Whether the declaration is unused.
-    unused: bool,
-
-    /// Fallback parameter descriptors.
-    parameters: Vec<ParameterDescriptor>,
-
-    /// Whether `parameters` was explicitly supplied.
-    has_parameters: bool,
 }
 
-/// Lifecycle classification and non-runnable markers for one declaration.
-struct ResolvedStatus {
-    /// Classification string: `implemented`, `blocked`, `unused` or `parser`.
-    status: &'static str,
-
-    /// Prerequisite subsystem identifier for a blocked declaration.
-    blocker: Option<String>,
-
-    /// Whether the declaration is non-runnable and has no handler.
-    unimplemented: bool,
-}
-
-impl RawCommandAttribute {
-    /// Validates scope-specific fields and builds the parsed attribute.
-    fn finish(self) -> Result<CommandAttribute, String> {
+impl RawCommandSpecification {
+    /// Validates and resolves the canonical specification fields.
+    fn resolve(self, scope: &'static str, opcode: u16) -> Result<CommandSpecification, String> {
         let name = self
             .name
-            .as_deref()
-            .ok_or_else(|| "command attribute needs name".to_string())?
-            .to_string();
-        let scope = self.scope.unwrap_or("script");
-        let opcode = resolve_opcode(&self, scope)?;
-        let resolved = self.resolve_status(scope)?;
+            .ok_or_else(|| "command attribute needs name".to_string())?;
 
-        Ok(CommandAttribute {
+        Ok(CommandSpecification {
             name,
             scope,
             opcode,
             alias: self.alias,
             description: self.description,
             documentation: self.documentation,
-            status: resolved.status,
-            blocker: resolved.blocker,
-            audit: self.audit,
-            owner: self.owner,
-            unimplemented: resolved.unimplemented,
-            parameters: self.parameters,
-            has_parameters: self.has_parameters,
         })
     }
 
-    /// Resolves the non-runnable status and blocker marker.
-    fn resolve_status(&self, scope: &'static str) -> Result<ResolvedStatus, String> {
+    /// Resolves the absolute opcode from scope-specific code fields.
+    fn resolve_opcode(&self, scope: &'static str) -> Result<u16, String> {
+        if scope == "script" {
+            let index = self
+                .index
+                .ok_or_else(|| "script command needs index".to_string())?;
+
+            if self.opcode.is_some() {
+                return Err("script command uses index instead of opcode".to_string());
+            }
+
+            return Ok(FIRST_FUNCTION + index);
+        }
+
+        let opcode = self
+            .opcode
+            .ok_or_else(|| format!("{scope} command needs opcode"))?;
+
+        if self.index.is_some() {
+            return Err(format!("{scope} command uses opcode instead of index"));
+        }
+
+        Ok(opcode)
+    }
+
+    /// Sets one non-script scope keyword, rejecting duplicate declarations.
+    fn set_scope(&mut self, meta: &ParseNestedMeta<'_>, scope: &'static str) -> syn::Result<()> {
+        if self.scope.is_some() {
+            return Err(meta.error("command scope is already set"));
+        }
+
+        self.scope = Some(scope);
+
+        Ok(())
+    }
+}
+
+impl CommandLifecycle {
+    /// Resolves the lifecycle classification label for one declaration scope.
+    fn resolve_status(&self, scope: &'static str) -> Result<&'static str, String> {
         if scope == "parser" {
             if !self.unimplemented {
                 return Err("parser keyword must be unimplemented".to_string());
@@ -212,11 +172,7 @@ impl RawCommandAttribute {
                 return Err("parser keyword cannot be blocked or unused".to_string());
             }
 
-            return Ok(ResolvedStatus {
-                status: "parser",
-                blocker: None,
-                unimplemented: true,
-            });
+            return Ok("parser");
         }
 
         if !self.unimplemented {
@@ -224,106 +180,85 @@ impl RawCommandAttribute {
                 return Err("blocked and unused commands must be unimplemented".to_string());
             }
 
-            return Ok(ResolvedStatus {
-                status: "implemented",
-                blocker: None,
-                unimplemented: false,
-            });
+            return Ok("implemented");
         }
 
         match (&self.blocker, self.unused) {
-            (Some(blocker), false) => Ok(ResolvedStatus {
-                status: "blocked",
-                blocker: Some(blocker.clone()),
-                unimplemented: true,
-            }),
-            (None, true) => Ok(ResolvedStatus {
-                status: "unused",
-                blocker: None,
-                unimplemented: true,
-            }),
+            (Some(_), false) => Ok("blocked"),
+            (None, true) => Ok("unused"),
             (Some(_), true) => Err("command cannot be both blocked and unused".to_string()),
             (None, false) => Err("unimplemented command needs blocked = ... or unused".to_string()),
         }
     }
 }
 
-/// Resolves the absolute opcode from scope-specific code fields.
-fn resolve_opcode(fields: &RawCommandAttribute, scope: &'static str) -> Result<u16, String> {
-    if scope == "script" {
-        let index = fields
-            .index
-            .ok_or_else(|| "script command needs index".to_string())?;
+/// Mutable command attribute fields before validation.
+#[derive(Default)]
+struct RawCommandAttribute {
+    /// Identity and registration fields.
+    specification: RawCommandSpecification,
 
-        if fields.opcode.is_some() {
-            return Err("script command uses index instead of opcode".to_string());
-        }
+    /// Lifecycle and fallback metadata fields.
+    lifecycle: CommandLifecycle,
+}
 
-        return Ok(FIRST_FUNCTION + index);
+impl RawCommandAttribute {
+    /// Validates scope-specific fields and builds the parsed attribute.
+    fn finish(self) -> Result<CommandAttribute, String> {
+        let scope = self.specification.scope.unwrap_or("script");
+        let opcode = self.specification.resolve_opcode(scope)?;
+        let status = self.lifecycle.resolve_status(scope)?;
+        let specification = self.specification.resolve(scope, opcode)?;
+        let classification = CommandClassification {
+            status: CommandStatus { label: status },
+            lifecycle: self.lifecycle,
+        };
+
+        Ok(CommandAttribute {
+            metadata: CommandMetadata {
+                specification,
+                classification,
+            },
+        })
     }
-
-    let opcode = fields
-        .opcode
-        .ok_or_else(|| format!("{scope} command needs opcode"))?;
-
-    if fields.index.is_some() {
-        return Err(format!("{scope} command uses opcode instead of index"));
-    }
-
-    Ok(opcode)
 }
 
 /// Applies one meta entry from a command attribute.
 fn apply_meta(meta: &ParseNestedMeta<'_>, fields: &mut RawCommandAttribute) -> syn::Result<()> {
     if meta.path.is_ident("name") {
-        fields.name = Some(meta.value()?.parse::<syn::LitStr>()?.value());
+        fields.specification.name = Some(meta.value()?.parse::<syn::LitStr>()?.value());
     } else if meta.path.is_ident("console") {
-        set_scope(meta, fields, "console")?;
+        fields.specification.set_scope(meta, "console")?;
     } else if meta.path.is_ident("parser") {
-        set_scope(meta, fields, "parser")?;
+        fields.specification.set_scope(meta, "parser")?;
     } else if meta.path.is_ident("index") {
-        fields.index = Some(parse_u16(meta)?);
+        fields.specification.index = Some(parse_u16(meta)?);
     } else if meta.path.is_ident("opcode") {
-        fields.opcode = Some(parse_u16(meta)?);
+        fields.specification.opcode = Some(parse_u16(meta)?);
     } else if meta.path.is_ident("alias") {
-        fields.alias = meta.value()?.parse::<syn::LitStr>()?.value();
+        fields.specification.alias = meta.value()?.parse::<syn::LitStr>()?.value();
     } else if meta.path.is_ident("description") {
-        fields.description = meta.value()?.parse::<syn::LitStr>()?.value();
+        fields.specification.description = meta.value()?.parse::<syn::LitStr>()?.value();
     } else if meta.path.is_ident("docs") {
-        fields.documentation = meta.value()?.parse::<syn::LitStr>()?.value();
+        fields.specification.documentation = meta.value()?.parse::<syn::LitStr>()?.value();
     } else if meta.path.is_ident("audit") {
-        fields.audit = meta.value()?.parse::<syn::LitStr>()?.value();
+        fields.lifecycle.audit = meta.value()?.parse::<syn::LitStr>()?.value();
     } else if meta.path.is_ident("owner") {
-        fields.owner = true;
+        fields.lifecycle.owner = true;
     } else if meta.path.is_ident("unimplemented") {
-        fields.unimplemented = true;
+        fields.lifecycle.unimplemented = true;
     } else if meta.path.is_ident("blocked") {
         let blocker = meta.value()?.parse::<Ident>()?;
 
-        fields.blocker = Some(blocker.to_string());
+        fields.lifecycle.blocker = Some(blocker.to_string());
     } else if meta.path.is_ident("unused") {
-        fields.unused = true;
+        fields.lifecycle.unused = true;
     } else if meta.path.is_ident("parameters") {
-        fields.parameters = parse_parameters(meta)?;
-        fields.has_parameters = true;
+        fields.lifecycle.parameters = parse_parameters(meta)?;
+        fields.lifecycle.has_parameters = true;
     } else if meta.path.is_ident("console_result") || meta.path.is_ident("console_label") {
         let _: Expr = meta.value()?.parse()?;
     }
-
-    Ok(())
-}
-
-/// Sets one non-script scope keyword.
-fn set_scope(
-    meta: &ParseNestedMeta<'_>,
-    fields: &mut RawCommandAttribute,
-    scope: &'static str,
-) -> syn::Result<()> {
-    if fields.scope.is_some() {
-        return Err(meta.error("command scope is already set"));
-    }
-
-    fields.scope = Some(scope);
 
     Ok(())
 }
@@ -437,21 +372,8 @@ impl CommandAttribute {
     /// Converts this parsed declaration into one scan record.
     pub(super) fn into_definition(self, path: String, line: usize) -> Definition {
         Definition {
-            name: self.name,
-            scope: self.scope,
-            opcode: self.opcode,
-            alias: self.alias,
-            description: self.description,
-            documentation: self.documentation,
-            status: self.status,
-            blocker: self.blocker,
-            audit: self.audit,
-            owner: self.owner,
-            unimplemented: self.unimplemented,
-            parameters: self.parameters,
-            has_parameters: self.has_parameters,
-            path,
-            line,
+            metadata: self.metadata,
+            location: SourceLocation::new(path, line),
         }
     }
 }

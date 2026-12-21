@@ -1,6 +1,7 @@
 //! Rust source scanning for command definitions and parallel paths.
 
 use std::collections::HashSet;
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -26,10 +27,33 @@ struct LocalDefinition {
     unimplemented: bool,
 }
 
+/// Relative source path of one scanned Rust file.
+struct ScannedFile {
+    /// Relative path of the scanned file.
+    path: String,
+}
+
+impl ScannedFile {
+    /// Wraps the relative source path being scanned.
+    fn new(path: String) -> Self {
+        Self { path }
+    }
+
+    /// Returns the relative path used in scan failures.
+    fn path(&self) -> &str {
+        &self.path
+    }
+
+    /// Formats one failure anchored at the given source line.
+    fn failure(&self, line: usize, message: impl fmt::Display) -> String {
+        format!("{}:{line}: {message}", self.path)
+    }
+}
+
 /// Per-file AST visitor.
 struct FileVisitor<'a> {
     /// Relative path of the scanned file.
-    path: String,
+    file: ScannedFile,
 
     /// Shared scan result.
     scan: &'a mut Scan,
@@ -55,7 +79,7 @@ pub(super) fn scan_file(path: &str, source: &str, scan: &mut Scan) {
     }
 
     let mut visitor = FileVisitor {
-        path: path.to_string(),
+        file: ScannedFile::new(path.to_string()),
         scan,
         runnable_impls: HashSet::new(),
         local_definitions: Vec::new(),
@@ -77,9 +101,12 @@ impl FileVisitor<'_> {
     fn check_unimplemented_impls(&mut self) {
         for definition in &self.local_definitions {
             if definition.unimplemented && self.runnable_impls.contains(&definition.type_name) {
-                self.scan.failures.push(format!(
-                    "{}:{}: unimplemented command {} has a runnable ExecuteCommand implementation",
-                    self.path, definition.line, definition.name
+                self.scan.failures.push(self.file.failure(
+                    definition.line,
+                    format!(
+                        "unimplemented command {} has a runnable ExecuteCommand implementation",
+                        definition.name
+                    ),
                 ));
             }
         }
@@ -94,9 +121,9 @@ impl FileVisitor<'_> {
 
     /// Records a parallel handler registration path failure.
     fn handler_failure(&mut self, line: usize) {
-        self.scan.failures.push(format!(
-            "{}:{line}: parallel HandlerRegistration path is forbidden; define the command through #[derive(ObscriptCommand)]",
-            self.path
+        self.scan.failures.push(self.file.failure(
+            line,
+            "parallel HandlerRegistration path is forbidden; define the command through #[derive(ObscriptCommand)]",
         ));
     }
 
@@ -111,9 +138,9 @@ impl FileVisitor<'_> {
         let line = mac.span().start().line;
 
         if segments.last().is_some_and(|name| name == "handler") {
-            self.scan.failures.push(format!(
-                "{}:{line}: parallel command handler macro is forbidden; define the command through #[derive(ObscriptCommand)]",
-                self.path
+            self.scan.failures.push(self.file.failure(
+                line,
+                "parallel command handler macro is forbidden; define the command through #[derive(ObscriptCommand)]",
             ));
         }
 
@@ -121,9 +148,9 @@ impl FileVisitor<'_> {
             && segments[segments.len() - 2] == "inventory"
             && segments.last().is_some_and(|name| name == "submit")
         {
-            self.scan.failures.push(format!(
-                "{}:{line}: direct inventory registration is forbidden; let the command definition macro register the command",
-                self.path
+            self.scan.failures.push(self.file.failure(
+                line,
+                "direct inventory registration is forbidden; let the command definition macro register the command",
             ));
         }
     }
@@ -135,11 +162,12 @@ impl FileVisitor<'_> {
             .iter()
             .find(|attr| attr.path().is_ident("command"))
         else {
-            self.scan.failures.push(format!(
-                "{}:{}: command struct {} has no #[command(...)] attribute",
-                self.path,
+            self.scan.failures.push(self.file.failure(
                 structure.span().start().line,
-                structure.ident
+                format!(
+                    "command struct {} has no #[command(...)] attribute",
+                    structure.ident
+                ),
             ));
 
             return;
@@ -148,23 +176,21 @@ impl FileVisitor<'_> {
         let parsed = match CommandAttribute::parse(&structure.attrs) {
             Ok(parsed) => parsed,
             Err(message) => {
-                self.scan.failures.push(format!(
-                    "{}:{}: {message}",
-                    self.path,
-                    command_attr.span().start().line
-                ));
+                self.scan
+                    .failures
+                    .push(self.file.failure(command_attr.span().start().line, message));
 
                 return;
             }
         };
         let line = command_attr.span().start().line;
-        let definition = parsed.into_definition(self.path.clone(), line);
+        let definition = parsed.into_definition(self.file.path().to_owned(), line);
 
         self.local_definitions.push(LocalDefinition {
             type_name: structure.ident.to_string(),
-            name: definition.name.clone(),
+            name: definition.metadata.specification.name.clone(),
             line,
-            unimplemented: definition.unimplemented,
+            unimplemented: definition.metadata.classification.lifecycle.unimplemented,
         });
         self.scan.definitions.push(definition);
     }
@@ -226,7 +252,7 @@ impl<'ast> Visit<'ast> for FileVisitor<'_> {
 
 impl Scan {
     /// Walks the repository roots and collects every production command definition.
-    pub(super) fn scan_tree(root: &Path, roots: &[PathBuf]) -> Self {
+    pub(super) fn tree(root: &Path, roots: &[PathBuf]) -> Self {
         let mut scan = Self::default();
 
         for relative_root in roots {

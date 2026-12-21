@@ -242,26 +242,42 @@ pub(super) struct ConsoleNodeQuery {
     pub(super) kind: &'static ConsoleNodeKind,
 }
 
+/// Mutable text payload queried for one console entity.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(super) struct ConsoleTextPayload {
+    /// Text payload displayed by the console entity.
+    text: &'static mut Text,
+}
+
 /// Mutable console text paired with the role that selects its content.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(super) struct ConsoleTextQuery {
-    /// Text payload displayed by the console entity.
-    pub(super) text: &'static mut Text,
-
     /// Text role matched against the requested content update.
     pub(super) kind: &'static ConsoleTextKind,
+
+    /// Text payload receiving the selected content.
+    pub(super) payload: ConsoleTextPayload,
+}
+
+/// Mutable span content and colour queried for one pooled input layer.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct InputSpanVisuals {
+    /// Text span content displayed by this pooled input layer.
+    span: &'static mut TextSpan,
+
+    /// Syntax-highlight colour applied to the span.
+    color: &'static mut TextColor,
 }
 
 /// Mutable input text span paired with its colour and pool slot marker.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(super) struct ConsoleInputSpanQuery {
-    /// Text span content displayed by this pooled input layer.
-    pub(super) span: &'static mut TextSpan,
-
-    /// Syntax-highlight colour applied to the span.
-    pub(super) color: &'static mut TextColor,
+    /// Span content and colour of the pooled input layer.
+    visuals: InputSpanVisuals,
 
     /// Pool slot marker recording the span index and outline layer.
     pub(super) marker: &'static ConsoleInputSpan,

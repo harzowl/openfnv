@@ -1,5 +1,7 @@
 //! Shared helpers for world host query and edit implementations.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::{FormId, Position};
 use openfnv_data::{LockData, Transform};
 use openfnv_world::{CellHandle, World};
@@ -15,13 +17,33 @@ pub(super) const SPAWN_RING_RADIUS: f32 = 100.0;
 /// Angle step between consecutive references on the spawn ring.
 pub(super) const SPAWN_RING_STEP: f32 = std::f32::consts::FRAC_PI_4;
 
+/// Cell that owns and receives references spawned by one command.
+pub(super) struct OwnerCell {
+    /// Cell that owns and receives the spawned references.
+    pub(super) cell: CellHandle,
+}
+
 /// Effective placement and cell receiving references spawned by a command.
 pub(super) struct OwnerPlacement {
     /// Effective transform of the spawn owner after script overrides.
     pub(super) transform: Transform,
 
-    /// Cell that owns and receives the spawned references.
-    pub(super) cell: CellHandle,
+    /// Cell owning the spawned references.
+    pub(super) cell_link: OwnerCell,
+}
+
+impl Deref for OwnerPlacement {
+    type Target = OwnerCell;
+
+    fn deref(&self) -> &Self::Target {
+        &self.cell_link
+    }
+}
+
+impl DerefMut for OwnerPlacement {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.cell_link
+    }
 }
 
 /// Record defaults needed by script state queries.
@@ -68,15 +90,17 @@ impl HostAdapter<'_> {
                 .map(|reference| reference.cell())
         };
 
-        Ok(transform
-            .zip(cell)
-            .map(|(transform, cell)| OwnerPlacement { transform, cell }))
+        Ok(transform.zip(cell).map(|(transform, cell)| OwnerPlacement {
+            transform,
+            cell_link: OwnerCell { cell },
+        }))
     }
 
     /// Returns a reference's lock override or record lock state.
     pub(super) fn lock_state(&self, form: FormId) -> Result<Option<LockState>, ScriptError> {
         if let Some(lock) = self
             .shared
+            .reference_state
             .references
             .get(&form)
             .and_then(|state| state.lock)

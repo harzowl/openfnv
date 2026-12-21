@@ -31,7 +31,7 @@ impl Transform {
     /// Rotation is applied before uniform scale and translation.
     pub(crate) fn pose_matrix(&self, scale: f32) -> TransformMatrix {
         TransformMatrix::from_rotation_scale(
-            self.rotation.rotation_matrix(),
+            self.rotation.matrix(),
             Offset::new(self.position.x, self.position.y, self.position.z),
             scale,
         )

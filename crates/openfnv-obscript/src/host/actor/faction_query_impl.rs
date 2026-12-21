@@ -13,6 +13,18 @@ use super::support::{
 };
 use super::{ActorFactionQueryHost, HostAdapter, PLAYER_REFERENCE};
 
+impl HostAdapter<'_> {
+    /// Returns runtime faction state for one form when it exists.
+    fn faction_state(&self, faction: FormId) -> Option<&crate::actor_state::FactionRuntimeState> {
+        self.shared.actor_state.faction_states.get(&faction)
+    }
+
+    /// Returns runtime actor state for one form when it exists.
+    fn actor_state_entry(&self, form: FormId) -> Option<&crate::actor_state::ActorState> {
+        self.shared.actor_state.actors.get(&form)
+    }
+}
+
 impl ActorFactionQueryHost for HostAdapter<'_> {
     fn faction_rank(&self, form: FormId, faction: FormId) -> Result<i32, ScriptError> {
         if !require_actor(self.world, form)? || faction.raw() == 0 {
@@ -63,6 +75,7 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
 
         Ok(self
             .shared
+            .actor_state
             .actors
             .get(&form)
             .and_then(|state| state.perks.get(&perk))
@@ -86,7 +99,7 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
         }
 
         Ok(
-            match stored_reaction(&self.shared.faction_reactions, faction, target) {
+            match stored_reaction(&self.shared.actor_state.faction_reactions, faction, target) {
                 Some(value) => value,
                 None => self
                     .world
@@ -107,7 +120,7 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
 
         Ok(
             match stored_reaction(
-                &self.shared.faction_fight_reactions,
+                &self.shared.actor_state.faction_fight_reactions,
                 first_faction,
                 other_faction,
             ) {
@@ -143,33 +156,25 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
 
     fn pc_expelled(&self, faction: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .faction_states
-            .get(&faction)
+            .faction_state(faction)
             .is_some_and(|state| state.pc_expelled))
     }
 
     fn pc_faction_murder(&self, faction: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .faction_states
-            .get(&faction)
+            .faction_state(faction)
             .is_some_and(|state| state.pc_murder))
     }
 
     fn pc_enemy_of_faction(&self, faction: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .faction_states
-            .get(&faction)
+            .faction_state(faction)
             .is_some_and(|state| state.pc_enemy || state.player_enemy_flag))
     }
 
     fn pc_faction_attack(&self, faction: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .faction_states
-            .get(&faction)
+            .faction_state(faction)
             .is_some_and(|state| state.pc_attack))
     }
 
@@ -183,39 +188,32 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
 
     fn unconscious(&self, form: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .is_some_and(|state| state.unconscious))
     }
 
     fn ignore_friendly_hits(&self, form: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .is_some_and(|state| state.ignore_friendly_hits))
     }
 
     fn friend_hits(&self, form: FormId) -> Result<i32, ScriptError> {
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .map_or(0, |state| state.friend_hits))
     }
 
     fn teammate(&self, form: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .is_some_and(|state| state.teammate))
     }
 
     fn teammate_count(&self) -> Result<i32, ScriptError> {
         let count = self
             .shared
+            .actor_state
             .actors
             .values()
             .filter(|state| state.teammate)
@@ -230,17 +228,13 @@ impl ActorFactionQueryHost for HostAdapter<'_> {
         }
 
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .is_some_and(|state| state.sneaking))
     }
 
     fn ignore_crime(&self, form: FormId) -> Result<bool, ScriptError> {
         Ok(self
-            .shared
-            .actors
-            .get(&form)
+            .actor_state_entry(form)
             .is_some_and(|state| state.ignore_crime))
     }
 

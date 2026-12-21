@@ -26,9 +26,9 @@ pub(crate) struct CursorNodeQuery {
     pub(crate) node: &'static ComputedNode,
 }
 
-/// Input resources and UI queries read by the console interaction system.
+/// Input resources shared by console interaction and pointer mapping.
 #[derive(SystemParam)]
-pub(crate) struct ConsoleInput<'w, 's> {
+pub(crate) struct ConsoleInputResources<'w, 's> {
     /// Frame keyboard state.
     pub(crate) keys: Res<'w, ButtonInput<KeyCode>>,
 
@@ -52,7 +52,11 @@ pub(crate) struct ConsoleInput<'w, 's> {
 
     /// Measured monospace metrics used for pointer mapping.
     pub(crate) metrics: Res<'w, ConsoleMetrics>,
+}
 
+/// UI queries read by console pointer and click handling.
+#[derive(SystemParam)]
+pub(crate) struct ConsoleInputQueries<'w, 's> {
     /// Primary window cursor position and height.
     pub(crate) windows: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
 
@@ -73,4 +77,28 @@ pub(crate) struct ConsoleInput<'w, 's> {
 
     /// Suggestion popup candidate rows for hover, click and wheel input.
     pub(crate) suggestion_lists: Query<'w, 's, CursorNodeQuery, With<ConsoleSuggestionList>>,
+}
+
+/// Input resources and UI queries read by the console interaction system.
+#[derive(SystemParam)]
+pub(crate) struct ConsoleInput<'w, 's> {
+    /// Keyboard, mouse, time and clipboard resources.
+    pub(crate) resources: ConsoleInputResources<'w, 's>,
+
+    /// UI queries used for pointer targeting and scrolling.
+    pub(crate) queries: ConsoleInputQueries<'w, 's>,
+}
+
+impl<'w, 's> std::ops::Deref for ConsoleInput<'w, 's> {
+    type Target = ConsoleInputResources<'w, 's>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.resources
+    }
+}
+
+impl<'w, 's> std::ops::DerefMut for ConsoleInput<'w, 's> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.resources
+    }
 }

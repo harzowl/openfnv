@@ -9,13 +9,31 @@ use crate::plugin::load_order::LoadOrder;
 use crate::plugin::{Plugin, PluginRecordSource};
 use crate::record::header::PluginHeader;
 
-/// One plugin path and the header read during discovery.
-struct PluginEntry {
+/// Filename and path of one discovered plugin.
+struct PluginLocation {
     /// Filename used by load-order lookups.
     name: String,
 
     /// Path opened when the loader needs this plugin body.
     path: PathBuf,
+}
+
+impl PluginLocation {
+    /// Returns the plugin filename.
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Returns the plugin path.
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+/// One plugin path and the header read during discovery.
+struct PluginEntry {
+    /// Filename and path used by load-order lookups and body opening.
+    location: PluginLocation,
 
     /// Header already read by discovery and validation.
     header: PluginHeader,
@@ -56,7 +74,10 @@ impl PluginLibrary {
                 .to_string();
             let header = PluginHeader::open(&path)?;
             names.push(name.clone());
-            entries.push(PluginEntry { name, path, header });
+            entries.push(PluginEntry {
+                location: PluginLocation { name, path },
+                header,
+            });
         }
 
         let load_order = LoadOrder::new(names)?;
@@ -79,7 +100,7 @@ impl PluginLibrary {
 
     /// Returns plugin filenames in the caller-supplied order.
     pub fn names(&self) -> impl Iterator<Item = &str> {
-        self.entries.iter().map(|entry| entry.name.as_str())
+        self.entries.iter().map(|entry| entry.location.name())
     }
 
     /// Returns the number of plugins in the library.
@@ -104,14 +125,14 @@ impl PluginLibrary {
     pub fn open_index(&self, index: usize) -> Result<Plugin> {
         let entry = self.entry(index)?;
 
-        Plugin::open(&entry.path)
+        Plugin::open(entry.location.path())
     }
 
     /// Opens a seek-based reader for one plugin's deferred records.
     pub fn open_record_source(&self, index: usize) -> Result<PluginRecordSource> {
         let entry = self.entry(index)?;
 
-        Plugin::record_source(&entry.path)
+        Plugin::record_source(entry.location.path())
     }
 
     /// Resolves a file-local FormID from one plugin through this load order.
@@ -119,7 +140,7 @@ impl PluginLibrary {
         let entry = self.entry(index)?;
 
         self.load_order
-            .resolve(&entry.name, &entry.header.masters, form_id)
+            .resolve(entry.location.name(), &entry.header.masters, form_id)
     }
 
     /// Returns one validated entry or a load-order error for a bad index.

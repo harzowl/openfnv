@@ -50,10 +50,10 @@ impl InGameSettings {
 
     /// Adds one schema field to its in-game page.
     fn push_field(&mut self, section: &SectionMeta, field: &FieldMeta, page_title: &str) {
-        let Some(ui) = field.ui.or(section.ui) else {
+        let Some(ui) = field.in_app.control.or(section.ui) else {
             tracing::warn!(
                 section = section.key,
-                field = field.key,
+                field = field.binding.key,
                 "linked in-game setting has no ui control"
             );
 
@@ -68,10 +68,12 @@ impl InGameSettings {
         page.controls.push(InGameControl {
             setting: InGameSetting {
                 section: section.key,
-                field: field.key,
+                field: field.binding.key,
             },
-            label: title_case(field.key),
-            conflicts: field.conflicts,
+            presentation: InGameControlPresentation {
+                label: title_case(field.binding.key),
+                conflicts: field.behavior.conflicts,
+            },
             kind,
         });
     }
@@ -108,20 +110,68 @@ pub struct InGamePage {
     pub controls: Vec<InGameControl>,
 }
 
+/// Label and sibling conflict keys shown for one in-game control.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InGameControlPresentation {
+    /// Human-readable field label.
+    label: String,
+
+    /// Sibling field keys that disable this control while enabled.
+    conflicts: &'static [&'static str],
+}
+
+impl InGameControlPresentation {
+    /// Returns the human-readable field label.
+    #[must_use]
+    pub fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Returns the sibling field keys that disable this control while enabled.
+    #[must_use]
+    pub const fn conflicts(&self) -> &'static [&'static str] {
+        self.conflicts
+    }
+
+    /// Returns whether one enabled sibling field key disables this control.
+    #[must_use]
+    pub fn is_disabled_by(&self, field: &str) -> bool {
+        self.conflicts.contains(&field)
+    }
+}
+
 /// One linked setting control.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InGameControl {
     /// Runtime binding updated by this control.
     pub setting: InGameSetting,
 
-    /// Human-readable field label.
-    pub label: String,
-
-    /// Sibling field keys that disable this control while enabled.
-    pub conflicts: &'static [&'static str],
+    /// Human-readable label and sibling conflict keys.
+    pub presentation: InGameControlPresentation,
 
     /// UI element type and choices.
     pub kind: InGameControlKind,
+}
+
+/// How a numeric slider value is formatted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SliderFormat {
+    /// Slider value display format.
+    format: UiFormat,
+}
+
+impl SliderFormat {
+    /// Wraps a slider value display format.
+    #[must_use]
+    pub const fn new(format: UiFormat) -> Self {
+        Self { format }
+    }
+
+    /// Returns the slider value display format.
+    #[must_use]
+    pub const fn format(self) -> UiFormat {
+        self.format
+    }
 }
 
 /// The UI element used to edit a linked setting.
@@ -136,7 +186,7 @@ pub enum InGameControlKind {
         range: SliderRange,
 
         /// How the current value is formatted.
-        format: UiFormat,
+        format: SliderFormat,
     },
 
     /// Mutually exclusive options taken from the field's value enum.
@@ -190,7 +240,7 @@ pub struct InGameSetting {
 /// Returns the page for a field after applying its override.
 #[must_use]
 pub fn field_page(section: &SectionMeta, field: &FieldMeta) -> Option<&'static str> {
-    match field.in_ui {
+    match field.in_app.placement {
         Some(UiOverride::Hide) => None,
         Some(UiOverride::Page { page }) => Some(page),
         None => section.in_ui,
@@ -203,6 +253,7 @@ fn control_kind(field: &FieldMeta, ui: UiControl) -> Option<InGameControlKind> {
         UiControl::Toggle => Some(InGameControlKind::Toggle),
         UiControl::Options => {
             let options = field
+                .documentation
                 .values
                 .iter()
                 .map(|value| InGameOption {
@@ -214,15 +265,18 @@ fn control_kind(field: &FieldMeta, ui: UiControl) -> Option<InGameControlKind> {
             Some(InGameControlKind::Options { options })
         }
         UiControl::Slider => {
-            let Some(range) = field.range else {
-                tracing::warn!(field = field.key, "slider in-game setting has no range");
+            let Some(range) = field.in_app.range else {
+                tracing::warn!(
+                    field = field.binding.key,
+                    "slider in-game setting has no range"
+                );
 
                 return None;
             };
 
             Some(InGameControlKind::Slider {
                 range: SliderRange::new(range.min, range.max, range.step),
-                format: field.format.unwrap_or(UiFormat::Number),
+                format: SliderFormat::new(field.in_app.format.unwrap_or(UiFormat::Number)),
             })
         }
     }

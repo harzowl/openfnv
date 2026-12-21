@@ -105,23 +105,29 @@ impl Session {
         );
         let time = SessionTime::new(time_scale, DEFAULT_GAME_HOUR);
         let mut session = Self {
-            world: shared,
-            cells,
+            world_state: super::SessionWorld {
+                world: shared,
+                cells,
+                cell_radius,
+                active_imposters: HashSet::new(),
+            },
             physics,
             player,
-            cell_radius,
             time,
             weather,
-            active_imposters: HashSet::new(),
             script,
-            plugins: vec!["FalloutNV.esm".to_string()],
             character_sheet,
-            player_scale: 1.0,
             script_actions: Vec::new(),
             dialogue: dialogue::DialogueState::default(),
             opening_ui: opening_ui::OpeningUi::default(),
-            opening_triggers: HashSet::new(),
-            exit_conversation_started: false,
+            flags: super::SessionFlags {
+                player_scale: 1.0,
+                exit_conversation_started: false,
+            },
+            persistence: super::SessionPersistence {
+                plugins: vec!["FalloutNV.esm".to_string()],
+                opening_triggers: HashSet::new(),
+            },
         };
         session.enter_imposter_cell(cell, spawn_position);
         session.push_character_profile();

@@ -184,7 +184,7 @@ fn indexes_nested_groups() {
     let (_dir, plugin) = open_body(outer);
 
     assert_eq!(plugin.groups().len(), 2);
-    assert_eq!(plugin.groups()[1].depth, 1);
+    assert_eq!(plugin.groups()[1].location.depth, 1);
     assert_eq!(plugin.groups()[1].parent, Some(0));
     assert_eq!(plugin.groups()[1].kind, GroupKind::WorldChildren);
     assert_eq!(

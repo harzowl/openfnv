@@ -1,13 +1,15 @@
 //! Faction records (`FACT`): flags, reactions, rank names and reputation link.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{i32_value, text, u32_value};
+use crate::bytes::{i32_value, text, uni32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{DATA, EDID, FNAM, FULL, INAM, MNAM, RNAM, XNAM};
 
-/// Number of bytes in one `XNAM` reaction payload.
+/// Number of bytes in one `XNAM` reaction data.
 const RELATION_BYTES: usize = 12;
 
 /// Group-combat reaction value from `XNAM`.
@@ -51,6 +53,13 @@ impl FactionReaction {
     }
 }
 
+/// Signed reaction modifier carried by one faction relation.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FactionRelationModifier {
+    /// Signed reaction modifier kept by the record.
+    pub modifier: i32,
+}
+
 /// One `XNAM` relation entry stored by a faction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FactionRelation {
@@ -58,17 +67,31 @@ pub struct FactionRelation {
     pub faction: FormId,
 
     /// Signed reaction modifier kept by the record.
-    pub modifier: i32,
+    pub standing: FactionRelationModifier,
 
     /// Group combat reaction toward the target faction.
     pub fight_reaction: FactionReaction,
+}
+
+impl Deref for FactionRelation {
+    type Target = FactionRelationModifier;
+
+    fn deref(&self) -> &Self::Target {
+        &self.standing
+    }
+}
+
+impl DerefMut for FactionRelation {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.standing
+    }
 }
 
 /// One `RNAM`/`MNAM`/`FNAM`/`INAM` rank presentation entry.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FactionRank {
     /// Rank number from `RNAM`.
-    pub number: i32,
+    pub value: i32,
 
     /// Male rank title from `MNAM`.
     pub male_name: Option<String>,
@@ -120,7 +143,7 @@ impl Faction {
             DATA => self.flags = decode_flags(body),
             XNAM => self.apply_relation(body)?,
             RNAM => self.ranks.push(FactionRank {
-                number: i32_value(RNAM, body)?,
+                value: i32_value(RNAM, body)?,
                 ..FactionRank::default()
             }),
             MNAM => self.set_rank_name(body, true)?,
@@ -138,10 +161,12 @@ impl Faction {
             return Err(DataError::wrong_size(XNAM, data.len(), RELATION_BYTES));
         }
 
-        let reaction = u32_value(XNAM, &data[8..12])?;
+        let reaction = uni32_value(XNAM, &data[8..12])?;
         self.relations.push(FactionRelation {
-            faction: FormId::from_raw(u32_value(XNAM, &data[..4])?),
-            modifier: i32_value(XNAM, &data[4..8])?,
+            faction: FormId::from_raw(uni32_value(XNAM, &data[..4])?),
+            standing: FactionRelationModifier {
+                modifier: i32_value(XNAM, &data[4..8])?,
+            },
             fight_reaction: FactionReaction::from_raw(reaction),
         });
 
@@ -205,7 +230,7 @@ impl Faction {
     /// other sex's title when the requested one is absent.
     #[must_use]
     pub fn rank_title(&self, rank: i32, female: bool) -> Option<&str> {
-        let entry = self.ranks.iter().find(|entry| entry.number == rank)?;
+        let entry = self.ranks.iter().find(|entry| entry.value == rank)?;
         let primary = if female {
             entry.female_name.as_deref()
         } else {

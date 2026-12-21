@@ -64,17 +64,36 @@ impl AppearancePreviewTarget {
 #[derive(Component)]
 pub(crate) struct AppearancePreviewCamera;
 
+/// Draft preview actor sex selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PreviewSex {
+    /// Whether the draft race is female.
+    female: bool,
+}
+
+impl PreviewSex {
+    /// Builds the sex selection from the draft race flag.
+    const fn new(female: bool) -> Self {
+        Self { female }
+    }
+
+    /// Returns whether the draft race is female.
+    const fn is_female(self) -> bool {
+        self.female
+    }
+}
+
 /// Cached preview actor identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct PreviewIdentity {
-    /// Whether the draft race is female.
-    female: bool,
-
     /// Draft race form.
     race: FormId,
 
     /// Draft facial, hair and eye preset selections.
     appearance: Appearance,
+
+    /// Draft race sex selection.
+    sex: PreviewSex,
 }
 
 /// Race parts, selected hair and eye texture used to build one preview actor.
@@ -178,7 +197,8 @@ pub(crate) fn update(
     mut cameras: Query<&mut Camera, With<AppearancePreviewCamera>>,
     mut stores: PreviewStores<'_>,
 ) {
-    let identity = host.as_deref().and_then(active_identity);
+    let host = host.as_deref();
+    let identity = host.and_then(active_identity);
 
     let Ok(mut camera) = cameras.single_mut() else {
         return;
@@ -186,7 +206,7 @@ pub(crate) fn update(
 
     camera.is_active = identity.is_some();
 
-    let Some(identity) = identity else {
+    let (Some(host), Some(identity)) = (host, identity) else {
         return;
     };
     let Some(assets) = assets else {
@@ -205,9 +225,6 @@ pub(crate) fn update(
         &mut stores.images,
     );
 
-    let Some(host) = host.as_deref() else {
-        return;
-    };
     let actor = preview_actor(host, identity);
 
     spawn_actor(
@@ -227,9 +244,9 @@ fn active_identity(host: &SessionHost) -> Option<PreviewIdentity> {
 
     match modal {
         OpeningModal::Appearance { modal } => Some(PreviewIdentity {
-            female: modal.sex.is_female(),
             race: modal.race,
             appearance: modal.draft,
+            sex: PreviewSex::new(modal.sex.is_female()),
         }),
         _ => None,
     }
@@ -247,7 +264,7 @@ fn preview_actor(host: &SessionHost, identity: PreviewIdentity) -> PreviewActor 
     let world = world
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut parts = RaceActorPart::for_race(&world, identity.race, identity.female);
+    let mut parts = RaceActorPart::for_race(&world, identity.race, identity.sex.is_female());
     let head = parts.head_model().map(str::to_string);
 
     if let (Some(head), Some(hair_style)) = (head, identity.appearance.hair_style)

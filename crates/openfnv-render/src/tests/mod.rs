@@ -11,10 +11,13 @@ use openfnv_core::{
     Direction, Position, Rgb, Rgba, TextureCoordinate, TransformMatrix, TransformRow,
 };
 use openfnv_formats_nif::{
-    Alpha, GeometryData, Material, Mesh, NoLightingProperty, Shader, Stencil, TextureSet, ZBuffer,
+    Alpha, GeometryData, Material, Mesh, NoLightingProperty, Shader, Stencil, SurfaceState,
+    TextureSet, ZBuffer,
 };
 
-use crate::{BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex};
+use crate::{
+    AlphaThreshold, BlendFactor, BlendMode, Compare, CullMode, RenderMaterial, ShaderModel, Vertex,
+};
 
 pub(crate) fn geometry() -> GeometryData {
     GeometryData {
@@ -25,8 +28,10 @@ pub(crate) fn geometry() -> GeometryData {
         uvs: Vec::new(),
         colors: Vec::new(),
         indices: Vec::new(),
-        bound_center: Position::ZERO,
-        bound_radius: 0.0,
+        bounds: openfnv_formats_nif::BoundingSphere {
+            center: Position::ZERO,
+            radius: openfnv_formats_nif::Radius::ZERO,
+        },
         additional_data: None,
     }
 }
@@ -49,8 +54,8 @@ fn mesh(material: Material, x: f32, name: &str) -> Mesh {
 fn shader(shader_type: u32) -> Shader {
     Shader {
         property_flags: 0,
-        shader_type,
-        shader_flags: 0,
+        kind: shader_type,
+        flags: 0,
         second_shader_flags: 0,
         environment_scale: 0.0,
         clamp_mode: 0,
@@ -76,7 +81,10 @@ fn no_lighting(second_shader_flags: u32) -> NoLightingProperty {
 
 fn alpha_material(flags: u16, threshold: u8) -> RenderMaterial {
     RenderMaterial::from_nif(&Material {
-        alpha: Some(Alpha { flags, threshold }),
+        surface: SurfaceState {
+            alpha: Some(Alpha { flags, threshold }),
+            ..SurfaceState::default()
+        },
         ..Material::default()
     })
 }
@@ -116,7 +124,7 @@ fn maps_blend_and_alpha_test() {
         material.state.alpha_test,
         Some(crate::AlphaTest {
             function: Compare::LessEqual,
-            threshold: 128,
+            threshold: AlphaThreshold::new(128),
         })
     );
 }
@@ -129,8 +137,12 @@ fn reads_the_no_transparency_multisampling_flag() {
     };
     let converted = RenderMaterial::from_nif(&material);
 
-    assert!(converted.no_transparency_multisampling);
-    assert!(!RenderMaterial::from_nif(&Material::default()).no_transparency_multisampling);
+    assert!(converted.multisampling.is_disabled());
+    assert!(
+        !RenderMaterial::from_nif(&Material::default())
+            .multisampling
+            .is_disabled()
+    );
 }
 
 #[test]
@@ -185,10 +197,13 @@ fn transparency_multisampling_follows_the_retail_alpha_test() {
     );
 
     let flagged = RenderMaterial::from_nif(&Material {
-        alpha: Some(Alpha {
-            flags: 0x0200 | (4 << 10),
-            threshold: 128,
-        }),
+        surface: SurfaceState {
+            alpha: Some(Alpha {
+                flags: 0x0200 | (4 << 10),
+                threshold: 128,
+            }),
+            ..SurfaceState::default()
+        },
         no_lighting: Some(no_lighting(0x0040_0000)),
         ..Material::default()
     });
@@ -238,20 +253,23 @@ fn coverage_material_uses_bevy_alpha_to_coverage_pipeline() {
 #[test]
 fn maps_depth_and_cull() {
     let material = RenderMaterial::from_nif(&Material {
-        zbuffer: Some(ZBuffer {
-            flags: 0x0001 | 0x0002 | (4 << 2),
-        }),
-        stencil: Some(Stencil {
-            flags: 0x0001 | (3 << 10),
-            reference: 0,
-            mask: 0,
-        }),
+        surface: SurfaceState {
+            zbuffer: Some(ZBuffer {
+                flags: 0x0001 | 0x0002 | (4 << 2),
+            }),
+            stencil: Some(Stencil {
+                flags: 0x0001 | (3 << 10),
+                reference: 0,
+                mask: 0,
+            }),
+            ..SurfaceState::default()
+        },
         ..Material::default()
     });
 
     assert_eq!(material.state.depth.function, Compare::Greater);
-    assert!(material.state.depth.test);
-    assert!(material.state.depth.write);
+    assert!(material.state.depth.writes.test);
+    assert!(material.state.depth.writes.write);
     assert_eq!(material.state.cull, CullMode::None);
 }
 

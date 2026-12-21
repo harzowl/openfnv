@@ -4,6 +4,7 @@ pub(crate) mod reticle;
 pub(crate) mod toast;
 
 use bevy::ecs::query::QueryData;
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 
 /// Text entity bundle with the shared white colour used by static labels.
@@ -129,12 +130,28 @@ pub(crate) fn absolute_node(left: Val, top: Val) -> Node {
     }
 }
 
+/// Logical-pixel rectangle used by reticle and console layout overlays.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PixelRect {
+    /// Left edge in logical pixels.
+    pub left: f32,
+
+    /// Top edge in logical pixels.
+    pub top: f32,
+
+    /// Rectangle width in logical pixels.
+    pub width: f32,
+
+    /// Rectangle height in logical pixels.
+    pub height: f32,
+}
+
 /// Mutable layout node and visibility pair queried by overlay systems.
 #[derive(QueryData)]
 #[query_data(mutable)]
 pub(crate) struct NodeVisibilityQuery {
     /// Layout node whose display property follows overlay visibility.
-    pub(crate) node: &'static mut Node,
+    pub(crate) node: &'static mut UiNode,
 
     /// Bevy visibility state paired with the layout node.
     pub(crate) visibility: &'static mut Visibility,

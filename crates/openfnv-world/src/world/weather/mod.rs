@@ -9,27 +9,53 @@ use openfnv_data::{
 };
 
 use crate::error::Result;
-use crate::form::{Form, FormHandle};
+use crate::form::{Form, FormHandle, FormLink};
 use crate::world::{RegionHit, World};
 
 /// One weather form handle paired with its loaded weather data.
 #[derive(Clone, Copy)]
 pub struct WeatherRecord<'a> {
     /// Handle identifying the weather in the form arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Loaded weather data referenced by `handle`.
     pub weather: &'a Weather,
+}
+impl std::ops::Deref for WeatherRecord<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for WeatherRecord<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 /// One global form handle paired with its loaded global data.
 #[derive(Clone, Copy)]
 pub struct GlobalRecord<'a> {
     /// Handle identifying the global in the form arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Loaded global data referenced by `handle`.
     pub global: &'a Global,
+}
+impl std::ops::Deref for GlobalRecord<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for GlobalRecord<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 impl World {
@@ -37,24 +63,31 @@ impl World {
     pub fn set_weather(&mut self, form: FormHandle, value: Weather) -> Result<()> {
         self.require_kind(form, RecordKind::Weather)?;
 
-        let key = value.editor_id.as_deref().map(str::to_ascii_lowercase);
-        let previous = self.weathers.insert(form, value);
+        let key = value
+            .identity
+            .editor_id
+            .as_deref()
+            .map(str::to_ascii_lowercase);
+        let previous = self.weather_store.weathers.insert(form, value);
 
         if previous.is_none() {
-            self.weather_order.push(form);
+            self.weather_store.weather_order.push(form);
         }
 
         if let Some(old_key) = previous
-            .and_then(|weather| weather.editor_id)
+            .and_then(|weather| weather.identity.editor_id)
             .map(|editor_id| editor_id.to_ascii_lowercase())
             && key.as_deref() != Some(old_key.as_str())
-            && self.weathers_by_editor_id.get(&old_key) == Some(&form)
+            && self.weather_store.weathers_by_editor_id.get(&old_key) == Some(&form)
         {
-            self.weathers_by_editor_id.remove(&old_key);
+            self.weather_store.weathers_by_editor_id.remove(&old_key);
         }
 
         if let Some(key) = key {
-            self.weathers_by_editor_id.entry(key).or_insert(form);
+            self.weather_store
+                .weathers_by_editor_id
+                .entry(key)
+                .or_insert(form);
         }
 
         Ok(())
@@ -64,6 +97,7 @@ impl World {
     #[must_use]
     pub fn weather_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
         let handle = self
+            .weather_store
             .weathers_by_editor_id
             .get(&editor_id.to_ascii_lowercase())?;
 
@@ -73,17 +107,20 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn weather_data(&self, form: FormHandle) -> Option<&Weather> {
-        self.weathers.get(&form)
+        self.weather_store.weathers.get(&form)
     }
 
     /// Iterates weather forms in first-component insertion order.
     pub fn weather_records(&self) -> impl Iterator<Item = WeatherRecord<'_>> {
-        self.weather_order.iter().filter_map(|handle| {
-            self.weather_data(*handle).map(|weather| WeatherRecord {
-                handle: *handle,
-                weather,
+        self.weather_store
+            .weather_order
+            .iter()
+            .filter_map(|handle| {
+                self.weather_data(*handle).map(|weather| WeatherRecord {
+                    link: FormLink::new(*handle),
+                    weather,
+                })
             })
-        })
     }
 
     /// Requires an `IMAD` form.
@@ -93,7 +130,7 @@ impl World {
         value: ImageSpaceModifier,
     ) -> Result<()> {
         self.require_kind(form, RecordKind::ImageSpaceModifier)?;
-        self.image_space_modifiers.insert(form, value);
+        self.weather_store.image_space_modifiers.insert(form, value);
 
         Ok(())
     }
@@ -101,13 +138,13 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn image_space_modifier_data(&self, form: FormHandle) -> Option<&ImageSpaceModifier> {
-        self.image_space_modifiers.get(&form)
+        self.weather_store.image_space_modifiers.get(&form)
     }
 
     /// Requires an `IMGS` form.
     pub fn set_image_space(&mut self, form: FormHandle, value: ImageSpace) -> Result<()> {
         self.require_kind(form, RecordKind::ImageSpace)?;
-        self.image_spaces.insert(form, value);
+        self.weather_store.image_spaces.insert(form, value);
 
         Ok(())
     }
@@ -115,13 +152,13 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn image_space_data(&self, form: FormHandle) -> Option<&ImageSpace> {
-        self.image_spaces.get(&form)
+        self.weather_store.image_spaces.get(&form)
     }
 
     /// Requires a `CLMT` form.
     pub fn set_climate(&mut self, form: FormHandle, value: Climate) -> Result<()> {
         self.require_kind(form, RecordKind::Climate)?;
-        self.climates.insert(form, value);
+        self.weather_store.climates.insert(form, value);
 
         Ok(())
     }
@@ -129,29 +166,32 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn climate_data(&self, form: FormHandle) -> Option<&Climate> {
-        self.climates.get(&form)
+        self.weather_store.climates.get(&form)
     }
 
     /// Requires a `GLOB` form.
     pub fn set_global(&mut self, form: FormHandle, value: Global) -> Result<()> {
         self.require_kind(form, RecordKind::Global)?;
 
-        let key = value.editor_id.clone();
-        let previous = self.globals.insert(form, value);
+        let key = value.data.editor_id.clone();
+        let previous = self.global_store.globals.insert(form, value);
 
         if previous.is_none() {
-            self.global_order.push(form);
+            self.global_store.global_order.push(form);
         }
 
-        if let Some(old_key) = previous.and_then(|global| global.editor_id)
+        if let Some(old_key) = previous.and_then(|global| global.data.editor_id)
             && key.as_deref() != Some(old_key.as_str())
-            && self.globals_by_editor_id.get(&old_key) == Some(&form)
+            && self.global_store.globals_by_editor_id.get(&old_key) == Some(&form)
         {
-            self.globals_by_editor_id.remove(&old_key);
+            self.global_store.globals_by_editor_id.remove(&old_key);
         }
 
         if let Some(key) = key {
-            self.globals_by_editor_id.entry(key).or_insert(form);
+            self.global_store
+                .globals_by_editor_id
+                .entry(key)
+                .or_insert(form);
         }
 
         Ok(())
@@ -160,14 +200,14 @@ impl World {
     /// `None` when absent.
     #[must_use]
     pub fn global_data(&self, form: FormHandle) -> Option<&Global> {
-        self.globals.get(&form)
+        self.global_store.globals.get(&form)
     }
 
     /// Iterates global forms in first-component insertion order.
     pub fn global_records(&self) -> impl Iterator<Item = GlobalRecord<'_>> {
-        self.global_order.iter().filter_map(|handle| {
+        self.global_store.global_order.iter().filter_map(|handle| {
             self.global_data(*handle).map(|global| GlobalRecord {
-                handle: *handle,
+                link: FormLink::new(*handle),
                 global,
             })
         })
@@ -176,15 +216,15 @@ impl World {
     /// Returns a global by its editor ID using the editor-ID index.
     #[must_use]
     pub fn global_by_editor_id(&self, editor_id: &str) -> Option<&Global> {
-        let handle = self.globals_by_editor_id.get(editor_id)?;
+        let handle = self.global_store.globals_by_editor_id.get(editor_id)?;
 
-        self.globals.get(handle)
+        self.global_store.globals.get(handle)
     }
 
     /// Returns the FormID of a global by its editor ID using the editor-ID index.
     #[must_use]
     pub fn global_form_by_editor_id(&self, editor_id: &str) -> Option<FormId> {
-        let handle = *self.globals_by_editor_id.get(editor_id)?;
+        let handle = *self.global_store.globals_by_editor_id.get(editor_id)?;
 
         self.forms.get(handle).map(Form::id)
     }
@@ -194,7 +234,9 @@ impl World {
         self.require_kind(form, RecordKind::GameSetting)?;
 
         if let Some(editor_id) = &value.editor_id {
-            self.game_settings.insert(editor_id.clone(), value);
+            self.global_store
+                .game_settings
+                .insert(editor_id.clone(), value);
         }
 
         Ok(())
@@ -203,12 +245,12 @@ impl World {
     /// Returns a setting by its editor ID, including later plugin overrides.
     #[must_use]
     pub fn game_setting(&self, editor_id: &str) -> Option<&GameSetting> {
-        self.game_settings.get(editor_id)
+        self.global_store.game_settings.get(editor_id)
     }
 
     /// Iterates loaded game settings in unspecified order for console listings.
     pub fn game_settings(&self) -> impl Iterator<Item = &GameSetting> {
-        self.game_settings.values()
+        self.global_store.game_settings.values()
     }
 
     /// Returns a four-byte float setting by editor ID.
@@ -225,9 +267,9 @@ impl World {
 
     /// Iterates regions with their handles in form insertion order.
     pub(crate) fn regions(&self) -> impl Iterator<Item = RegionHit<'_>> {
-        self.region_order.iter().filter_map(|handle| {
+        self.records.region_order.iter().filter_map(|handle| {
             self.region_data(*handle).map(|region| RegionHit {
-                handle: *handle,
+                link: FormLink::new(*handle),
                 region,
             })
         })

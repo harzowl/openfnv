@@ -87,6 +87,7 @@ impl LegacyField {
                 .iter()
                 .find(|field| {
                     field
+                        .binding
                         .legacy_field
                         .is_some_and(|legacy| legacy.eq_ignore_ascii_case(key))
                 })
@@ -100,7 +101,7 @@ impl Settings {
     #[must_use]
     pub fn legacy_value(&self, name: &str) -> Option<LegacySettingValue> {
         let matched = LegacyField::find(name)?;
-        let value = self.in_ui_value(matched.section.key, matched.field.key)?;
+        let value = self.in_ui_value(matched.section.key, matched.field.binding.key)?;
 
         legacy_value_from_ui(matched.field, value)
     }
@@ -110,7 +111,7 @@ impl Settings {
         let Some(matched) = LegacyField::find(name) else {
             return LegacySettingChange::NotFound;
         };
-        let Some(current) = self.in_ui_value(matched.section.key, matched.field.key) else {
+        let Some(current) = self.in_ui_value(matched.section.key, matched.field.binding.key) else {
             return LegacySettingChange::Unsupported;
         };
         let Some(next) = legacy_ui_value(matched.field, &current, text) else {
@@ -120,7 +121,7 @@ impl Settings {
             return LegacySettingChange::Unsupported;
         };
 
-        if self.set_in_ui_value(matched.section.key, matched.field.key, next) {
+        if self.set_in_ui_value(matched.section.key, matched.field.binding.key, next) {
             LegacySettingChange::Updated { value }
         } else {
             LegacySettingChange::Unsupported
@@ -155,7 +156,7 @@ fn legacy_number(field: &FieldMeta, value: f32) -> LegacySettingValue {
 
 /// Converts an enum spelling into its original numeric setting value when known.
 fn legacy_text(field: &FieldMeta, value: String) -> Option<LegacySettingValue> {
-    if field.legacy_field == Some("iMultiSample") {
+    if field.binding.legacy_field == Some("iMultiSample") {
         let parsed = value.parse::<Antialiasing>().ok()?;
 
         return Some(LegacySettingValue::Int {
@@ -189,19 +190,19 @@ fn legacy_enum_text(field: &FieldMeta, text: &str) -> Option<UiValue> {
     let text = text.trim();
 
     if let Ok(value) = text.parse::<Antialiasing>()
-        && field.legacy_field == Some("iMultiSample")
+        && field.binding.legacy_field == Some("iMultiSample")
     {
         return Some(UiValue::Text {
             value: value.to_string(),
         });
     }
 
-    if field.legacy_field == Some("iMultiSample") {
+    if field.binding.legacy_field == Some("iMultiSample") {
         let value = match text.parse::<u32>().ok()? {
             0 => Antialiasing::Off,
-            2 => Antialiasing::Msaa2,
-            4 => Antialiasing::Msaa4,
-            8 => Antialiasing::Msaa8,
+            2 => Antialiasing::MsaaTwo,
+            4 => Antialiasing::MsaaFour,
+            8 => Antialiasing::MsaaEight,
             _ => return None,
         };
 
@@ -218,6 +219,7 @@ fn legacy_enum_text(field: &FieldMeta, text: &str) -> Option<UiValue> {
 /// Returns the first character of the recorded legacy name, defaulting to untyped.
 fn legacy_prefix(field: &FieldMeta) -> u8 {
     field
+        .binding
         .legacy_field
         .and_then(|legacy| legacy.as_bytes().first().copied())
         .unwrap_or_default()
@@ -232,7 +234,7 @@ mod tests {
         let matched = LegacyField::find("fquestscriptdelaytime:MAIN").expect("delay field");
 
         assert_eq!(matched.section.key, "gameplay");
-        assert_eq!(matched.field.key, "quest_script_delay");
+        assert_eq!(matched.field.binding.key, "quest_script_delay");
         assert!(LegacyField::find("missingSetting").is_none());
         assert!(LegacyField::find(":MAIN").is_none());
     }
@@ -251,7 +253,7 @@ mod tests {
                 value: LegacySettingValue::Bool { value: false }
             }
         );
-        assert!(!settings.graphics.precipitation);
+        assert!(!settings.graphics.effects.precipitation);
         assert_eq!(
             settings.set_legacy_value("fQuestScriptDelayTime:MAIN", "7.5"),
             LegacySettingChange::Updated {
@@ -282,7 +284,7 @@ mod tests {
                 value: LegacySettingValue::Int { value: 4 }
             }
         );
-        assert_eq!(settings.graphics.antialiasing, Antialiasing::Msaa4);
+        assert_eq!(settings.graphics.antialiasing, Antialiasing::MsaaFour);
         assert_eq!(
             settings.legacy_value("iMultiSample:Display"),
             Some(LegacySettingValue::Int { value: 4 })
@@ -293,7 +295,7 @@ mod tests {
                 value: LegacySettingValue::Int { value: 7 }
             }
         );
-        assert_eq!(settings.graphics.grids_to_load, 7);
+        assert_eq!(settings.graphics.effects.grids_to_load, 7);
         assert_eq!(
             LegacySettingValue::Float { value: 1.5 }.display_text(),
             "1.50"

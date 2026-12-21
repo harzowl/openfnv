@@ -138,10 +138,7 @@ fn follows_the_cell_under_the_player() {
     assert_eq!(session.pose().expect("pose").cell, next);
 }
 
-#[test]
-fn session_saves_and_restores_character_creation_state() {
-    let (mut session, directory) = session_with_directory();
-    let path = directory.path().join("character.ofsave");
+fn customized_character() -> CharacterSheet {
     let race = FormId::from_raw(0x0000_424a);
     let hair = FormId::from_raw(0x0007_294c);
     let eyes = FormId::from_raw(0x0000_4255);
@@ -173,7 +170,15 @@ fn session_saves_and_restores_character_creation_state() {
     sheet.appearance_mut().skin_tone = 2;
     sheet.appearance_mut().hair_color.red = 12;
 
-    let expected = sheet.clone();
+    sheet
+}
+
+#[test]
+fn session_saves_and_restores_character_creation_state() {
+    let (mut session, directory) = session_with_directory();
+    let path = directory.path().join("character.ofsave");
+    let expected = customized_character();
+
     session.set_character(expected.clone());
 
     session.save(&path).expect("save");

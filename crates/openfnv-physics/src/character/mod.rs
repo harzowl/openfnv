@@ -163,11 +163,8 @@ impl Default for CharacterConfig {
     }
 }
 
-/// A kinematic character capsule.
-///
-/// Holds the Rapier body and movement tuning; move it through [`PhysicsWorld`]
-/// so the body and the cached state stay in step.
-pub struct Character {
+/// Rapier body, collider and capsule shape owned by one character.
+pub(crate) struct CharacterBody {
     /// Rapier body owned by this controller.
     pub(crate) body: RigidBodyHandle,
 
@@ -176,10 +173,20 @@ pub struct Character {
 
     /// Capsule dimensions reused for movement and collider builds.
     pub(crate) shape: Capsule,
+}
 
-    /// Tuning values.
-    pub(crate) config: CharacterConfig,
+impl CharacterBody {
+    /// Builds the query filter that skips this body's capsule and sensors.
+    pub(crate) fn query_filter(&self) -> QueryFilter<'static> {
+        QueryFilter::default()
+            .exclude_collider(self.collider)
+            .exclude_rigid_body(self.body)
+            .exclude_sensors()
+    }
+}
 
+/// Vertical motion and environment state of one character.
+pub(crate) struct CharacterMotion {
     /// Current upward velocity.
     pub(crate) vertical_velocity: f32,
 
@@ -190,17 +197,87 @@ pub struct Character {
     pub(crate) swimming: bool,
 }
 
+impl CharacterMotion {
+    /// Starts a grounded-in-stasis motion state at rest.
+    fn new() -> Self {
+        Self {
+            vertical_velocity: 0.0,
+            grounded: false,
+            swimming: false,
+        }
+    }
+
+    /// Returns whether the swimming state is active.
+    pub(crate) const fn is_swimming(&self) -> bool {
+        self.swimming
+    }
+
+    /// Sets whether the swimming state is active.
+    pub(crate) fn set_swimming(&mut self, swimming: bool) {
+        self.swimming = swimming;
+    }
+
+    /// Copies vertical motion and environment state from another character.
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.vertical_velocity = other.vertical_velocity;
+        self.grounded = other.grounded;
+        self.swimming = other.swimming;
+    }
+
+    /// Clears velocity and ground support after a teleport.
+    pub(crate) fn reset_support(&mut self) {
+        self.vertical_velocity = 0.0;
+        self.grounded = false;
+    }
+}
+
+/// A kinematic character capsule.
+///
+/// Holds the Rapier body and movement tuning; move it through [`PhysicsWorld`]
+/// so the body and the cached state stay in step.
+pub struct Character {
+    /// Rapier body handles and capsule shape.
+    pub(crate) body: CharacterBody,
+
+    /// Tuning values.
+    pub(crate) config: CharacterConfig,
+
+    /// Vertical velocity, support and swimming state.
+    pub(crate) motion: CharacterMotion,
+}
+
+/// Ground support and vertical velocity returned by one character move.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CharacterMotionState {
+    /// Whether the character touched the ground.
+    pub grounded: bool,
+
+    /// Current upward velocity.
+    pub vertical_velocity: f32,
+}
+
 /// The result of one character move.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CharacterState {
     /// Capsule centre in game coordinates.
     pub position: Position,
 
-    /// Whether the character touched the ground.
-    pub grounded: bool,
+    /// Ground support and vertical velocity after the move.
+    pub motion: CharacterMotionState,
+}
 
-    /// Current upward velocity.
-    pub vertical_velocity: f32,
+impl std::ops::Deref for CharacterState {
+    type Target = CharacterMotionState;
+
+    fn deref(&self) -> &Self::Target {
+        &self.motion
+    }
+}
+
+impl std::ops::DerefMut for CharacterState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.motion
+    }
 }
 
 /// One collider returned by a shape cast together with its impact data.
@@ -215,10 +292,7 @@ pub(crate) struct ColliderCastHit {
 impl Character {
     /// Builds the query filter that skips the character capsule and sensors.
     pub(crate) fn query_filter(&self) -> QueryFilter<'static> {
-        QueryFilter::default()
-            .exclude_collider(self.collider)
-            .exclude_rigid_body(self.body)
-            .exclude_sensors()
+        self.body.query_filter()
     }
 
     /// Returns the eye offset above the capsule centre.
@@ -253,12 +327,12 @@ impl Character {
     /// Returns whether the swimming state is active.
     #[must_use]
     pub const fn is_swimming(&self) -> bool {
-        self.swimming
+        self.motion.is_swimming()
     }
 
     /// Sets whether the swimming state is active.
     pub fn set_swimming(&mut self, swimming: bool) {
-        self.swimming = swimming;
+        self.motion.set_swimming(swimming);
     }
 
     /// Copies vertical motion and support state from another character.
@@ -266,9 +340,7 @@ impl Character {
     /// A replacement physics world creates a fresh capsule; copying these
     /// fields keeps an in-progress jump or fall continuous across the swap.
     pub fn copy_vertical_motion_from(&mut self, other: &Self) {
-        self.vertical_velocity = other.vertical_velocity;
-        self.grounded = other.grounded;
-        self.swimming = other.swimming;
+        self.motion.copy_from(&other.motion);
     }
 }
 
@@ -276,25 +348,25 @@ impl PhysicsWorld {
     /// Adds a kinematic capsule centred at a game-space position.
     #[must_use]
     pub fn add_character(&mut self, position: Position, config: CharacterConfig) -> Character {
-        let body = self.bodies.insert(
+        let body = self.scene.bodies.insert(
             RigidBodyBuilder::kinematic_position_based()
                 .translation(to_rapier_point(position))
                 .build(),
         );
-        let collider = self.colliders.insert_with_parent(
+        let collider = self.scene.colliders.insert_with_parent(
             ColliderBuilder::capsule_y(config.half_height, config.radius).build(),
             body,
-            &mut self.bodies,
+            &mut self.scene.bodies,
         );
 
         Character {
-            body,
-            collider,
-            shape: Capsule::new_y(config.half_height, config.radius),
+            body: CharacterBody {
+                body,
+                collider,
+                shape: Capsule::new_y(config.half_height, config.radius),
+            },
             config,
-            vertical_velocity: 0.0,
-            grounded: false,
-            swimming: false,
+            motion: CharacterMotion::new(),
         }
     }
 
@@ -303,12 +375,7 @@ impl PhysicsWorld {
         &'a self,
         character: &Character,
     ) -> QueryPipeline<'a> {
-        self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.bodies,
-            &self.colliders,
-            character.query_filter(),
-        )
+        self.scene.query_pipeline(character.query_filter())
     }
 
     /// Casts a shape while ignoring the character and listed colliders.
@@ -323,12 +390,7 @@ impl PhysicsWorld {
     ) -> Option<ColliderCastHit> {
         let predicate = |handle: ColliderHandle, _: &Collider| !ignored.contains(&handle);
         let filter = character.query_filter().predicate(&predicate);
-        let pipeline = self.broad_phase.as_query_pipeline(
-            self.narrow_phase.query_dispatcher(),
-            &self.bodies,
-            &self.colliders,
-            filter,
-        );
+        let pipeline = self.scene.query_pipeline(filter);
         let (handle, hit) = pipeline.cast_shape(start, direction, shape, options)?;
 
         Some(ColliderCastHit { handle, hit })
@@ -338,23 +400,22 @@ impl PhysicsWorld {
     pub fn teleport_character(&mut self, character: &mut Character, position: Position) {
         let target = to_rapier_point(position);
 
-        if let Some(body) = self.bodies.get_mut(character.body) {
+        if let Some(body) = self.scene.bodies.get_mut(character.body.body) {
             body.set_translation(target, true);
             body.set_next_kinematic_translation(target);
         }
 
-        if let Some(collider) = self.colliders.get_mut(character.collider) {
+        if let Some(collider) = self.scene.colliders.get_mut(character.body.collider) {
             collider.set_translation(target);
         }
 
-        character.vertical_velocity = 0.0;
-        character.grounded = false;
+        character.motion.reset_support();
     }
 
     /// Returns a character's centre in game coordinates.
     #[must_use]
     pub fn character_position(&self, character: &Character) -> Option<Position> {
-        let body = self.bodies.get(character.body)?;
+        let body = self.scene.bodies.get(character.body.body)?;
 
         Some(from_rapier_point(body.translation()))
     }

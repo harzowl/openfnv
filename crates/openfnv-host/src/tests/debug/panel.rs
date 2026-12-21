@@ -79,7 +79,9 @@ fn opening_f4_panel_without_input_does_not_touch_render_settings() {
     app.add_systems(Update, record_settings_change);
     app.update();
 
-    app.world_mut().resource_mut::<DebugUi>().panel_visible = true;
+    app.world_mut()
+        .resource_mut::<DebugUi>()
+        .set_panel_visible(true);
     app.world_mut().resource_mut::<SettingsChanged>().changed = false;
     app.update();
 
@@ -90,7 +92,7 @@ fn opening_f4_panel_without_input_does_not_touch_render_settings() {
 fn f4_panel_hdr_override_highlights_and_accepts_clicks() {
     let mut app = linked_app();
     press_key(&mut app, KeyCode::F4);
-    assert!(app.world().resource::<DebugUi>().panel_visible);
+    assert!(app.world().resource::<DebugUi>().panel_visible());
 
     let button = app
         .world_mut()

@@ -51,7 +51,10 @@ fn child_space(world: &mut World, flags: u16) -> FormHandle {
         0x800,
         Worldspace {
             parent: Some(id(0x801)),
-            parent_use_flags: flags,
+            inheritance: openfnv_data::WorldspaceInheritance {
+                parent_use_flags: flags,
+                ..openfnv_data::WorldspaceInheritance::default()
+            },
             ..Worldspace::default()
         },
     )

@@ -411,7 +411,7 @@ pub(crate) const XRNK: Signature = record_signature(b'X', b'R', b'N', b'K');
 /// Reference lock data subrecord.
 pub(crate) const XLOC: Signature = record_signature(b'X', b'L', b'O', b'C');
 
-/// The weather colour group subrecord.
+/// The weather colour group or race head-model marker subrecord.
 pub(crate) const NAM0: Signature = record_signature(b'N', b'A', b'M', b'0');
 
 /// The worldspace default land and water height pair.

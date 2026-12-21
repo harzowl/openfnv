@@ -13,7 +13,8 @@ use openfnv_world::{Cell, CellHandle, ReferenceHandle, World};
 use crate::terrain::{DEFAULT_LAND_TEXTURE_PATH, QuadrantSource, TerrainBoundarySnapshot};
 use crate::{RenderMaterial, Vertex};
 
-use super::fade::ModelFade;
+use super::chunk::ChunkContents;
+use super::fade::{ModelFade, ModelRadius};
 use super::world::{SceneMesh, TerrainSurface};
 
 /// The default pipeline state for terrain and untextured meshes.
@@ -151,29 +152,11 @@ impl TerrainSurface {
 /// Statics collected before their textures are merged into the scene.
 #[derive(Default)]
 pub(in crate::scene) struct Statics {
-    /// Scene meshes in terrain-first order; see `SceneMesh`.
-    pub(in crate::scene) meshes: Vec<SceneMesh>,
-
-    /// Model fade data parallel to `meshes`; `None` for terrain and imposters.
-    pub(in crate::scene) fades: Vec<Option<ModelFade>>,
-
-    /// Owning imposter reference FormID parallel to `meshes`.
-    pub(in crate::scene) imposters: Vec<Option<FormId>>,
-
-    /// Texture sources, in first-use order.
-    pub(in crate::scene) textures: Vec<Dds>,
+    /// Extracted meshes, textures and diagnostics.
+    pub(in crate::scene) contents: ChunkContents,
 
     /// Texture path to loaded index, including cached misses.
     texture_indices: HashMap<String, Option<usize>>,
-
-    /// Number of scene meshes that resolved a real texture.
-    pub(in crate::scene) textured: usize,
-
-    /// Models skipped because they failed to load.
-    pub(in crate::scene) skipped: usize,
-
-    /// Missing texture paths and how many draws requested them.
-    pub(in crate::scene) missing_textures: BTreeMap<String, usize>,
 }
 
 impl Statics {
@@ -187,7 +170,7 @@ impl Statics {
 
         if let Some(index) = self.texture_indices.get(path) {
             if index.is_none() {
-                *self.missing_textures.entry(path.to_string()).or_default() += 1;
+                self.contents.record_missing_texture(path);
             }
 
             return *index;
@@ -197,13 +180,13 @@ impl Statics {
             .read_archive_path(path)
             .and_then(|bytes| Dds::from_shared_bytes(bytes).ok())
             .map(|dds| {
-                self.textures.push(dds);
+                self.contents.textures.push(dds);
 
-                self.textures.len() - 1
+                self.contents.textures.len() - 1
             });
 
         if index.is_none() {
-            *self.missing_textures.entry(path.to_string()).or_default() += 1;
+            self.contents.record_missing_texture(path);
         }
 
         self.texture_indices.insert(path.to_string(), index);
@@ -283,55 +266,66 @@ pub(in crate::scene) fn place_model(
     placement: &ModelPlacement,
     result: &mut Statics,
 ) {
-    if placement.actor {
+    if placement.model.is_actor() {
         return;
     }
 
-    let Some(parsed) = models.model(assets, &placement.model) else {
-        result.skipped += 1;
+    let Some(parsed) = models.model(assets, placement.model.path()) else {
+        result.contents.record_skipped();
 
         return;
     };
     let Some(scene) = parsed.scene() else {
-        result.skipped += 1;
+        result.contents.record_skipped();
 
         return;
     };
 
     let fade = ModelFade {
         center: placement.transform.transform_point(Position::ZERO),
-        radius: model_bound_radius(scene),
+        radius: ModelRadius::new(model_bound_radius(scene)),
     };
     let base = attached_transform(models, assets, placement);
 
     for source in &scene.meshes {
         let world = base.multiply(&source.world);
-        let material = RenderMaterial::from_nif(&source.material);
-        let path = source
-            .material
-            .textures
-            .as_ref()
-            .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
-            .map(String::as_str);
-        let texture = result.texture(assets, path);
 
-        if texture.is_some() {
-            result.textured += 1;
-        }
-
-        result.meshes.push(
-            SceneMesh::builder()
-                .vertices(Vertex::from_mesh_with_world(source, &world))
-                .indices(source.geometry.indices.clone())
-                .material(material)
-                .texture(texture)
-                .build(),
-        );
-        result.fades.push((!placement.imposter).then_some(fade));
-        result
-            .imposters
-            .push(placement.imposter.then_some(placement.owner));
+        push_placed_mesh(result, assets, placement, source, &world, fade);
     }
+}
+
+/// Adds one placed model mesh and its resolved texture to the statics.
+fn push_placed_mesh(
+    result: &mut Statics,
+    assets: &AssetSource,
+    placement: &ModelPlacement,
+    source: &openfnv_formats_nif::Mesh,
+    world: &openfnv_core::TransformMatrix,
+    fade: ModelFade,
+) {
+    let material = RenderMaterial::from_nif(&source.material);
+    let path = source
+        .material
+        .textures
+        .as_ref()
+        .and_then(|set| set.paths.iter().find(|path| !path.is_empty()))
+        .map(String::as_str);
+    let texture = result.texture(assets, path);
+
+    if texture.is_some() {
+        result.contents.record_textured();
+    }
+
+    result.contents.push_mesh(
+        SceneMesh::builder()
+            .vertices(Vertex::from_mesh_with_world(source, world))
+            .indices(source.geometry.indices.clone())
+            .material(material)
+            .texture(texture)
+            .build(),
+        (!placement.model.is_imposter()).then_some(fade),
+        placement.model.is_imposter().then_some(placement.owner),
+    );
 }
 
 /// Composes a placement with its skeleton bone matrix when the part is attached.
@@ -363,11 +357,11 @@ fn model_bound_radius(scene: &openfnv_formats_nif::Scene) -> f32 {
         let scale = row_length(mesh.world.first_row)
             .max(row_length(mesh.world.second_row))
             .max(row_length(mesh.world.third_row));
-        let center = mesh.world.transform_point(mesh.geometry.bound_center);
+        let center = mesh.world.transform_point(mesh.geometry.bounds.center);
         let center_distance =
             (center.x * center.x + center.y * center.y + center.z * center.z).sqrt();
 
-        radius = radius.max(center_distance + mesh.geometry.bound_radius * scale);
+        radius = radius.max(center_distance + mesh.geometry.bounds.radius.value() * scale);
     }
 
     if radius < 0.001 {

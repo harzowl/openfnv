@@ -33,7 +33,7 @@ pub struct SweepHit {
     pub point: Position,
 
     /// Distance the swept sphere's centre travelled before contact.
-    pub distance: f32,
+    pub distance: GameUnits,
 }
 
 impl PhysicsWorld {
@@ -113,11 +113,11 @@ impl PhysicsWorld {
             hits.push(SweepHit {
                 owner: self.collider_owner(cast.handle),
                 point,
-                distance: cast.hit.time_of_impact,
+                distance: GameUnits::new(cast.hit.time_of_impact),
             });
         }
 
-        hits.sort_by(|left, right| left.distance.total_cmp(&right.distance));
+        hits.sort_by(|left, right| left.distance.value().total_cmp(&right.distance.value()));
 
         hits
     }

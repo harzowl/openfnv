@@ -2,7 +2,7 @@
 
 use openfnv_formats_esm::{Signature, Subrecord};
 
-/// One decoded record field: its four-character signature and payload bytes.
+/// One decoded record field: its four-character signature and data bytes.
 ///
 /// Decoders accept any ordered stream of these fields, preserving file order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,13 +15,13 @@ pub struct RecordField<'a> {
 }
 
 impl<'a> RecordField<'a> {
-    /// Pairs one subrecord signature with its borrowed payload bytes.
+    /// Pairs one subrecord signature with its borrowed data bytes.
     #[must_use]
     pub const fn new(signature: Signature, data: &'a [u8]) -> Self {
         Self { signature, data }
     }
 
-    /// Borrows the signature and payload range of one parsed subrecord.
+    /// Borrows the signature and data range of one parsed subrecord.
     #[must_use]
     pub fn from_subrecord(subrecord: &'a Subrecord) -> Self {
         Self {
@@ -37,13 +37,13 @@ impl<'a> From<&'a Subrecord> for RecordField<'a> {
     }
 }
 
-/// One record field whose payload is owned by a decoder accumulator.
+/// One record field whose data is owned by a decoder accumulator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OwnedRecordField {
     /// Four-character subrecord signature such as `SCHR` or `SCDA`.
     pub(crate) signature: Signature,
 
-    /// Copied payload bytes retained until the grouped field run is decoded.
+    /// Copied data bytes retained until the grouped field run is decoded.
     pub(crate) data: Vec<u8>,
 }
 

@@ -76,7 +76,7 @@ impl Session {
             return false;
         };
 
-        let world = std::sync::Arc::clone(&self.world);
+        let world = std::sync::Arc::clone(&self.world_state.world);
         let guard = world
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -212,11 +212,15 @@ impl Session {
                 modal.draft.face_preset =
                     (i32::from(modal.draft.face_preset) + delta).rem_euclid(8) as u16;
             }
-            3 => cycle_option(&modal.hair_styles, &mut modal.draft.hair_style, delta),
+            3 => cycle_option(
+                &modal.picker.hair_styles,
+                &mut modal.draft.hair_style,
+                delta,
+            ),
             4 => adjust_color(&mut modal.draft.hair_color.red, delta),
             5 => adjust_color(&mut modal.draft.hair_color.green, delta),
             6 => adjust_color(&mut modal.draft.hair_color.blue, delta),
-            7 => cycle_option(&modal.eye_colors, &mut modal.draft.eye_color, delta),
+            7 => cycle_option(&modal.picker.eye_colors, &mut modal.draft.eye_color, delta),
             8 => {
                 modal.draft.skin_tone =
                     (i32::from(modal.draft.skin_tone) + delta).rem_euclid(6) as u8;

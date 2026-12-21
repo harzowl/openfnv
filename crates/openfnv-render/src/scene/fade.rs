@@ -150,6 +150,27 @@ impl AlphaFade {
     }
 }
 
+/// Model-local world-bound radius used by fade distance selection.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ModelRadius {
+    /// Radius in world units.
+    value: f32,
+}
+
+impl ModelRadius {
+    /// Builds a model bound radius.
+    #[must_use]
+    pub(crate) const fn new(value: f32) -> Self {
+        Self { value }
+    }
+
+    /// Returns the bound radius in world units.
+    #[must_use]
+    pub(crate) const fn value(self) -> f32 {
+        self.value
+    }
+}
+
 /// One model's world position and local bound radius for fade calculation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ModelFade {
@@ -157,21 +178,31 @@ pub(crate) struct ModelFade {
     pub(crate) center: Position,
 
     /// Model-local world-bound radius, not including reference scale.
-    pub(crate) radius: f32,
+    pub(crate) radius: ModelRadius,
 }
 
-/// Per-entity `BSFadeNode` fade state.
-#[derive(Component, Clone, Copy, Debug, PartialEq)]
-pub(crate) struct SceneFade {
-    /// Model placement origin in game units.
-    pub(crate) center: Position,
+/// Category fade multiplier for one fade node.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FadeMultiplier {
+    /// Multiplier from `fLODFadeOutMultObjects` and siblings.
+    value: f32,
+}
 
-    /// Model-local world-bound radius.
-    pub(crate) radius: f32,
+impl FadeMultiplier {
+    /// Builds a fade multiplier from its category setting.
+    const fn new(value: f32) -> Self {
+        Self { value }
+    }
 
-    /// Category fade multiplier (`fLODFadeOutMultObjects` and siblings).
-    pub(crate) multiplier: f32,
+    /// Returns the category fade multiplier.
+    const fn value(self) -> f32 {
+        self.value
+    }
+}
 
+/// Runtime fade progress and output tracking for one fade node.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SceneFadeState {
     /// Current fade alpha in `0..=1`.
     pub(crate) current: f32,
 
@@ -179,13 +210,45 @@ pub(crate) struct SceneFade {
     pub(crate) faded_in: bool,
 
     /// Whether the node has received its first visibility update.
-    pub(crate) initialized: bool,
+    initialized: bool,
 
     /// Alpha last written to the entity's material.
-    pub(crate) applied_alpha: f32,
+    applied_alpha: f32,
 
     /// Visibility last written to the entity.
-    pub(crate) visible: bool,
+    visible: bool,
+}
+
+impl SceneFadeState {
+    /// Starts a fade node before its first visibility update.
+    const fn new() -> Self {
+        Self {
+            current: 0.0,
+            faded_in: false,
+            initialized: false,
+            applied_alpha: 1.0,
+            visible: false,
+        }
+    }
+
+    /// Snaps the fade alpha and faded-in flag to one visibility decision.
+    fn snap(&mut self, visible: bool) {
+        self.current = if visible { 1.0 } else { 0.0 };
+        self.faded_in = visible;
+    }
+}
+
+/// Per-entity `BSFadeNode` fade state.
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub(crate) struct SceneFade {
+    /// Model placement origin and bound radius.
+    pub(crate) model: ModelFade,
+
+    /// Category fade multiplier (`fLODFadeOutMultObjects` and siblings).
+    pub(crate) multiplier: FadeMultiplier,
+
+    /// Runtime fade progress and output tracking.
+    pub(crate) state: SceneFadeState,
 }
 
 impl SceneFade {
@@ -196,14 +259,9 @@ impl SceneFade {
     #[must_use]
     pub(crate) fn new(model: ModelFade, multiplier: f32) -> Self {
         Self {
-            center: model.center,
-            radius: model.radius,
-            multiplier,
-            current: 0.0,
-            faded_in: false,
-            initialized: false,
-            applied_alpha: 1.0,
-            visible: false,
+            model,
+            multiplier: FadeMultiplier::new(multiplier),
+            state: SceneFadeState::new(),
         }
     }
 }
@@ -229,26 +287,26 @@ impl FadeRange {
     pub(crate) fn from_radius(radius: f32, grid_size: i32, lod: &Lod) -> Self {
         let loaded_half = grid_size as f32 * CellGrid::world_size().value() * 0.5;
         let limit = loaded_half - (radius + LOADED_AREA_MARGIN);
-        let scaled = radius * lod.bound_radius_multiplier;
+        let scaled = radius * lod.fades.bound_radius_multiplier;
         let range = if radius != 0.0 && scaled < limit {
             scaled
         } else {
             limit
         };
-        let mut near = range * lod.fade_out_percent;
+        let mut near = range * lod.fades.fade_out_percent;
         let mut far = range;
 
-        if near < lod.minimum_near_distance {
-            near = lod.minimum_near_distance;
+        if near < lod.fades.minimum_near_distance {
+            near = lod.fades.minimum_near_distance;
 
-            if far < lod.minimum_near_distance * 2.0 {
-                far = lod.minimum_near_distance * 2.0;
+            if far < lod.fades.minimum_near_distance * 2.0 {
+                far = lod.fades.minimum_near_distance * 2.0;
             }
         }
 
         Self::new(
-            near * lod.fade_distance_multiplier,
-            far * lod.fade_distance_multiplier,
+            near * lod.fades.fade_distance_multiplier,
+            far * lod.fades.fade_distance_multiplier,
         )
     }
 }
@@ -286,13 +344,12 @@ pub(crate) fn target_fade(
 
 /// Returns whether a snapped fade node is visible with threshold hysteresis.
 fn snaps_visible(target: f32, faded_in: bool, lod: &Lod) -> bool {
-    target > lod.fade_in_threshold || (faded_in && target > lod.fade_out_threshold)
+    target > lod.fades.fade_in_threshold || (faded_in && target > lod.fades.fade_out_threshold)
 }
 
 /// Writes one snapped visibility into a fade node.
 fn snap_fade(fade: &mut SceneFade, visible: bool) {
-    fade.current = if visible { 1.0 } else { 0.0 };
-    fade.faded_in = visible;
+    fade.state.snap(visible);
 }
 
 impl SceneFade {
@@ -305,45 +362,56 @@ impl SceneFade {
         delta_seconds: f32,
     ) {
         let target = target_fade(
-            self.center,
-            self.radius,
-            self.multiplier,
+            self.model.center,
+            self.model.radius.value(),
+            self.multiplier.value(),
             camera,
             grid_size,
             lod,
         );
 
-        if !self.initialized {
-            self.initialized = true;
-            snap_fade(self, snaps_visible(target, self.faded_in, lod));
+        if !self.state.initialized {
+            self.state.initialized = true;
+            snap_fade(self, snaps_visible(target, self.state.faded_in, lod));
 
             return;
         }
 
-        if self.radius < SNAP_RADIUS {
-            snap_fade(self, snaps_visible(target, self.faded_in, lod));
+        if self.model.radius.value() < SNAP_RADIUS {
+            snap_fade(self, snaps_visible(target, self.state.faded_in, lod));
 
             return;
         }
 
-        let fade_in = delta_seconds.max(0.0) / lod.fade_in_seconds.max(f32::EPSILON);
-        let fade_out = delta_seconds.max(0.0) / lod.fade_out_seconds.max(f32::EPSILON);
-        let partial = self.current > 0.0 && self.current < 1.0;
+        let fade_in = delta_seconds.max(0.0) / lod.fades.fade_in_seconds.max(f32::EPSILON);
+        let fade_out = delta_seconds.max(0.0) / lod.fades.fade_out_seconds.max(f32::EPSILON);
+        let partial = self.state.current > 0.0 && self.state.current < 1.0;
 
-        if target > lod.fade_in_threshold && (!self.faded_in || partial) {
-            self.current = (self.current + fade_in.min(MAX_FADE_STEP)).min(1.0);
+        if target > lod.fades.fade_in_threshold && (!self.state.faded_in || partial) {
+            self.state.current = (self.state.current + fade_in.min(MAX_FADE_STEP)).min(1.0);
 
-            if self.current >= 1.0 {
-                self.faded_in = true;
+            if self.state.current >= 1.0 {
+                self.state.faded_in = true;
             }
-        } else if target < lod.fade_out_threshold && (self.faded_in || partial) {
-            self.current = (self.current - fade_out.min(MAX_FADE_STEP)).max(0.0);
+        } else if target < lod.fades.fade_out_threshold && (self.state.faded_in || partial) {
+            self.state.current = (self.state.current - fade_out.min(MAX_FADE_STEP)).max(0.0);
 
-            if self.current <= 0.0 {
-                self.faded_in = false;
+            if self.state.current <= 0.0 {
+                self.state.faded_in = false;
             }
         }
     }
+}
+
+/// Visibility and material outputs written by scene fade processing.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct SceneFadeOutputs {
+    /// Entity visibility mirroring the current fade alpha.
+    visibility: &'static mut Visibility,
+
+    /// World material whose alpha follows the fade.
+    material: &'static MeshMaterial3d<WorldMaterial>,
 }
 
 /// Components read and updated by scene fade processing.
@@ -353,11 +421,8 @@ pub(crate) struct SceneFadeComponents {
     /// Per-entity fade state and applied alpha tracking.
     fade: &'static mut SceneFade,
 
-    /// Entity visibility mirroring the current fade alpha.
-    visibility: &'static mut Visibility,
-
-    /// World material whose alpha follows the fade.
-    material: &'static MeshMaterial3d<WorldMaterial>,
+    /// Entity visibility and material outputs.
+    outputs: SceneFadeOutputs,
 }
 
 /// Updates scene model visibility and fade alpha from the camera pose.
@@ -382,19 +447,19 @@ pub(crate) fn update_scene_fades(
     for mut item in &mut fades {
         item.fade.advance(camera, grid_size, lod, delta);
 
-        if (item.fade.current - item.fade.applied_alpha).abs() > f32::EPSILON {
-            if let Some(mut asset) = materials.get_mut(item.material.0.id()) {
-                asset.set_fade_alpha(item.fade.current);
+        if (item.fade.state.current - item.fade.state.applied_alpha).abs() > f32::EPSILON {
+            if let Some(mut asset) = materials.get_mut(item.outputs.material.0.id()) {
+                asset.set_fade_alpha(item.fade.state.current);
             }
 
-            item.fade.applied_alpha = item.fade.current;
+            item.fade.state.applied_alpha = item.fade.state.current;
         }
 
-        let visible = item.fade.current > 0.0;
+        let visible = item.fade.state.current > 0.0;
 
-        if visible != item.fade.visible {
-            *item.visibility = fade_visibility(visible);
-            item.fade.visible = visible;
+        if visible != item.fade.state.visible {
+            *item.outputs.visibility = fade_visibility(visible);
+            item.fade.state.visible = visible;
         }
     }
 }

@@ -24,7 +24,7 @@ use crate::precipitation::{
 };
 use crate::scene::assets::{from_bevy_direction, to_bevy};
 pub(crate) use crate::sky::SkyLookFrame;
-use crate::sky::atmosphere::exterior_fog::FogValues;
+use crate::sky::atmosphere::fog::FogValues;
 use crate::sky::celestial::update_sun_billboards;
 use crate::sky::dome::{SkyDomeState, spawn_sky_dome, update_sky_dome};
 use crate::sky::{Sky, SkyLook, resolve_sky_look};
@@ -183,12 +183,20 @@ pub(crate) fn camera_axes(rotation: Quat) -> Basis {
     )
 }
 
+/// Directional light component of the weather sun entity.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct SunLightComponent {
+    /// Unshadowed directional light colour and illuminance.
+    light: &'static mut DirectionalLight,
+}
+
 /// Directional light and transform components of the weather sun entity.
 #[derive(QueryData)]
 #[query_data(mutable)]
 struct SunLightQuery {
     /// Unshadowed directional light colour and illuminance.
-    light: &'static mut DirectionalLight,
+    light: SunLightComponent,
 
     /// World transform placing the directional light.
     transform: &'static mut Transform,
@@ -249,8 +257,8 @@ fn update_weather(
     }
 
     if let Ok(mut sun) = outputs.sun.single_mut() {
-        sun.light.color = linear_color(sunlight);
-        sun.light.illuminance = sun_illuminance(exposure);
+        sun.light.light.color = linear_color(sunlight);
+        sun.light.light.illuminance = sun_illuminance(exposure);
         *sun.transform = crate::sky::celestial::sun::sun_transform(sun_direction);
     }
 
@@ -294,7 +302,7 @@ fn apply_image_space_uniform(
         let mut next = look.map_or_else(ImageSpaceUniform::default, |look| {
             ImageSpaceUniform::from_look_with_debug(look.image_space, graphics, debug)
         });
-        let seconds = if graphics.auto_exposure {
+        let seconds = if graphics.effects.auto_exposure {
             adapt_seconds
         } else {
             -1.0
@@ -338,13 +346,15 @@ pub(crate) fn apply_distance_fog(fog: &mut DistanceFog, interior: Option<FogValu
         return;
     };
 
-    fog.color = Color::srgba(value.color.red, value.color.green, value.color.blue, 0.0);
+    let color = value.color();
+
+    fog.color = Color::srgba(color.red, color.green, color.blue, 0.0);
     fog.falloff = FogFalloff::Linear {
-        start: value.near,
-        end: value.far,
+        start: value.near(),
+        end: value.far(),
     };
     fog.directional_light_color = Color::linear_rgba(0.0, 0.0, 0.0, 1.0);
-    fog.directional_light_exponent = value.power;
+    fog.directional_light_exponent = value.power();
 }
 
 /// Returns the ambient light brightness that maps one normalized retail
@@ -381,9 +391,9 @@ fn ambient_diffuse_scale() -> f32 {
     let roughness: f32 = 1.0;
     let n_dot_v: f32 = 1.0;
     let terms = ROUGHNESS_TERMS * roughness + CONSTANT_TERMS;
-    let a004 = (terms.x * terms.x).min((-9.28 * n_dot_v).exp2()) * terms.x + terms.y;
+    let brdf_polynomial = (terms.x * terms.x).min((-9.28 * n_dot_v).exp2()) * terms.x + terms.y;
 
-    (DFG_LUT_SCALE * a004 + terms.z).max(MIN_AMBIENT_SCALE)
+    (DFG_LUT_SCALE * brdf_polynomial + terms.z).max(MIN_AMBIENT_SCALE)
 }
 
 /// Applies live renderer setting changes to the camera and world materials.

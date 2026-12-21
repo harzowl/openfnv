@@ -22,9 +22,9 @@ pub(crate) struct ParameterDescriptor {
     pub(crate) caption: String,
 }
 
-/// One parsed command declaration located in repository source.
+/// Identity and registration fields parsed from one command declaration.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Definition {
+pub(crate) struct CommandSpecification {
     /// Canonical command identifier.
     pub(crate) name: String,
 
@@ -42,10 +42,11 @@ pub(crate) struct Definition {
 
     /// Public documentation URL.
     pub(crate) documentation: String,
+}
 
-    /// Classification: `implemented`, `blocked`, `unused` or `parser`.
-    pub(crate) status: &'static str,
-
+/// Lifecycle, ownership and fallback metadata collected from one declaration.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct CommandLifecycle {
     /// Blocking subsystem identifier when classification is `blocked`.
     pub(crate) blocker: Option<String>,
 
@@ -58,17 +59,75 @@ pub(crate) struct Definition {
     /// Whether the declaration is intentionally non-runnable.
     pub(crate) unimplemented: bool,
 
+    /// Whether the declaration is classified as unused rather than blocked.
+    pub(crate) unused: bool,
+
     /// Fallback descriptors used for non-runnable declarations.
     pub(crate) parameters: Vec<ParameterDescriptor>,
 
     /// Whether a fallback `parameters` attribute was present.
     pub(crate) has_parameters: bool,
+}
 
+/// Resolved classification label for one command declaration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CommandStatus {
+    /// Classification: `implemented`, `blocked`, `unused` or `parser`.
+    pub(crate) label: &'static str,
+}
+
+impl CommandStatus {
+    /// Returns the classification label used by validation and tests.
+    pub(crate) const fn as_str(&self) -> &'static str {
+        self.label
+    }
+}
+
+/// Lifecycle classification and fallback metadata for one command declaration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CommandClassification {
+    /// Classification: `implemented`, `blocked`, `unused` or `parser`.
+    pub(crate) status: CommandStatus,
+
+    /// Ownership, blocking and fallback metadata collected with the declaration.
+    pub(crate) lifecycle: CommandLifecycle,
+}
+
+/// Parsed command metadata shared by attribute parsing and scanned definitions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CommandMetadata {
+    /// Canonical identity and registration fields.
+    pub(crate) specification: CommandSpecification,
+
+    /// Lifecycle classification and fallback metadata.
+    pub(crate) classification: CommandClassification,
+}
+
+/// Relative source file and line that declare one command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SourceLocation {
     /// Relative path of the declaring source file.
     pub(crate) path: String,
 
     /// Source line where the declaration attribute starts.
     pub(crate) line: usize,
+}
+
+impl SourceLocation {
+    /// Records one declaration path and source line.
+    pub(crate) fn new(path: String, line: usize) -> Self {
+        Self { path, line }
+    }
+}
+
+/// One parsed command declaration located in repository source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Definition {
+    /// Metadata parsed from the command declaration.
+    pub(crate) metadata: CommandMetadata,
+
+    /// Source file and line containing the declaration.
+    pub(crate) location: SourceLocation,
 }
 
 /// One source scan result across a directory tree.
@@ -94,7 +153,7 @@ pub(crate) fn validate_definitions(definitions: &[Definition]) -> Vec<String> {
 
 /// Runs all repository-level command definition checks.
 pub(crate) fn check(root: &Path, roots: &[PathBuf]) -> Vec<String> {
-    let mut scan = Scan::scan_tree(root, roots);
+    let mut scan = Scan::tree(root, roots);
 
     scan.failures
         .extend(validate_definitions(&scan.definitions));

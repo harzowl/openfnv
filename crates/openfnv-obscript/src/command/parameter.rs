@@ -86,3 +86,25 @@ pub struct CommandArgument {
     /// Whether the argument may be omitted.
     pub optional: bool,
 }
+
+impl CommandArgument {
+    /// Builds an integer argument descriptor.
+    #[must_use]
+    pub const fn integer(name: &'static str, optional: bool) -> Self {
+        Self {
+            name,
+            kind: CommandParameterKind::Integer,
+            optional,
+        }
+    }
+
+    /// Builds a reference argument descriptor.
+    #[must_use]
+    pub const fn reference(name: &'static str, optional: bool) -> Self {
+        Self {
+            name,
+            kind: CommandParameterKind::Reference,
+            optional,
+        }
+    }
+}

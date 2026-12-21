@@ -3,7 +3,7 @@
 use openfnv_data::{Cell as CellData, RecordKind, Worldspace};
 
 use super::{add, cell_value, id, reference_value, world_with_worldspace_cell};
-use crate::World;
+use crate::{FormHandle, World};
 
 #[test]
 fn cell_indexes_follow_upsert_window_changes_and_removal() {
@@ -77,20 +77,33 @@ fn reference_window_index_follows_position_cell_and_removal() {
     assert_eq!(world.cell_in_grid(space, 0, 0), Some(cell));
 }
 
-#[test]
-fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
-    let mut world = World::new();
-    let global = add(&mut world, 0x810, RecordKind::Global);
+fn set_named_global(world: &mut World, global: FormHandle, name: &str, value: f32) {
     world
         .set_global(
             global,
             openfnv_data::Global {
-                editor_id: Some("GameHour".to_string()),
-                value: 10.0,
+                data: openfnv_data::GlobalData {
+                    editor_id: Some(name.to_string()),
+                    value,
+                },
                 ..openfnv_data::Global::default()
             },
         )
         .expect("global");
+}
+
+fn add_named_global(world: &mut World, name: &str, value: f32) -> FormHandle {
+    let global = add(world, 0x810, RecordKind::Global);
+    set_named_global(world, global, name, value);
+
+    global
+}
+
+#[test]
+fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
+    let mut world = World::new();
+    let global = add_named_global(&mut world, "GameHour", 10.0);
+
     assert_eq!(
         world
             .global_by_editor_id("GameHour")
@@ -98,16 +111,7 @@ fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
         Some(10.0)
     );
 
-    world
-        .set_global(
-            global,
-            openfnv_data::Global {
-                editor_id: Some("Renamed".to_string()),
-                value: 12.0,
-                ..openfnv_data::Global::default()
-            },
-        )
-        .expect("rename");
+    set_named_global(&mut world, global, "Renamed", 12.0);
     assert!(world.global_by_editor_id("GameHour").is_none());
     assert_eq!(
         world
@@ -121,7 +125,10 @@ fn editor_id_indexes_follow_updates_and_keep_case_insensitive_weather() {
         .set_weather(
             weather,
             openfnv_data::Weather {
-                editor_id: Some("Clear".to_string()),
+                identity: openfnv_data::WeatherIdentity {
+                    editor_id: Some("Clear".to_string()),
+                    ..openfnv_data::WeatherIdentity::default()
+                },
                 ..openfnv_data::Weather::default()
             },
         )
@@ -137,24 +144,17 @@ fn global_records_keep_first_insertion_order_across_updates() {
     let second = add(&mut world, 0x811, RecordKind::Global);
 
     for (form, name, value) in [(second, "Second", 2.0), (first, "First", 1.0)] {
-        world
-            .set_global(
-                form,
-                openfnv_data::Global {
-                    editor_id: Some(name.to_string()),
-                    value,
-                    ..openfnv_data::Global::default()
-                },
-            )
-            .expect("global");
+        set_named_global(&mut world, form, name, value);
     }
 
     world
         .set_global(
             first,
             openfnv_data::Global {
-                editor_id: Some("FirstRenamed".to_string()),
-                value: 3.0,
+                data: openfnv_data::GlobalData {
+                    editor_id: Some("FirstRenamed".to_string()),
+                    value: 3.0,
+                },
                 ..openfnv_data::Global::default()
             },
         )

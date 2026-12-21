@@ -63,6 +63,7 @@ impl Session {
         lookup: impl FnOnce(&openfnv_world::World) -> Option<CellHandle>,
     ) -> Option<CellHandle> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -74,6 +75,7 @@ impl Session {
     fn center_on_cell_handle(&mut self, cell: CellHandle) -> bool {
         let info = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -128,6 +130,7 @@ impl Session {
     /// Enters a cell's weather region against the shared world.
     fn enter_weather_cell(&mut self, cell: CellHandle, target: Position) {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -137,7 +140,7 @@ impl Session {
 
     /// Recomputes the imposter references listed by the cell's active regions.
     pub(crate) fn enter_imposter_cell(&mut self, cell: CellHandle, target: Position) {
-        self.active_imposters.clear();
+        self.world_state.active_imposters.clear();
 
         let Some(worldspace) = self.player.worldspace else {
             return;
@@ -145,6 +148,7 @@ impl Session {
 
         let references = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -152,12 +156,13 @@ impl Session {
             world.cell_imposter_refs_at(cell, worldspace, target)
         };
 
-        self.active_imposters.extend(references);
+        self.world_state.active_imposters.extend(references);
     }
 
     /// Returns a placed reference handle for a FormID.
     pub(crate) fn reference_handle(&self, form: FormId) -> Option<ReferenceHandle> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -168,7 +173,8 @@ impl Session {
 
     /// Returns the cell owning a reference handle.
     fn reference_cell(&self, handle: ReferenceHandle) -> Option<CellHandle> {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .reference(handle)
@@ -187,18 +193,14 @@ impl Session {
             Some(cell) => cell,
             None => {
                 let Some(target_cell) = self
+                    .world_state
                     .cells
                     .as_ref()
                     .and_then(|cells| cells.reference_cell(teleport.door))
                 else {
                     return false;
                 };
-                let Some(cell) = self
-                    .world
-                    .read()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .cell_by_id(target_cell)
-                else {
+                let Some(cell) = self.read_world().cell_by_id(target_cell) else {
                     return false;
                 };
 
@@ -214,6 +216,7 @@ impl Session {
 
         let (cell_id, worldspace) = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -248,6 +251,7 @@ impl Session {
 
         let terrain = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -255,7 +259,7 @@ impl Session {
             terrain::TerrainWindowSnapshot::builder()
                 .world(&world)
                 .cell(self.player.cell)
-                .radius(self.cell_radius)
+                .radius(self.world_state.cell_radius)
                 .build()
         };
 
@@ -286,6 +290,7 @@ impl Session {
 
         let next = {
             let world = self
+                .world_state
                 .world
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);

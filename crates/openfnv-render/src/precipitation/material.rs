@@ -44,9 +44,9 @@ pub(crate) struct PrecipitationMaterialKey {
     pub(crate) snow: bool,
 }
 
-/// Uniform block shared by precipitation shaders and materials.
+/// Per-system velocity, bounds, eye and timing uniform values.
 #[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
-pub(crate) struct PrecipitationUniform {
+pub(crate) struct PrecipitationSystemUniform {
     /// Rotated particle velocity in system space, game axes.
     pub(crate) velocity: Vec4,
 
@@ -62,7 +62,11 @@ pub(crate) struct PrecipitationUniform {
     /// `x` is elapsed time, `y` is particle lifetime, `z` is snow rotation
     /// speed and `w` is the current frame step in seconds.
     pub(crate) params: Vec4,
+}
 
+/// Per-system camera basis and ambient uniform values.
+#[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
+pub(crate) struct PrecipitationViewUniform {
     /// Camera up direction in system space and game axes.
     ///
     /// This is the shader boundary; callers pass the camera [`Basis`].
@@ -76,7 +80,11 @@ pub(crate) struct PrecipitationUniform {
     /// Pixel-shader ambient constant: white for the weather shader, zero for
     /// gravity-driven standard particles.
     pub(crate) ambient: Vec4,
+}
 
+/// Per-system spawn volume, gravity and growth uniform values.
+#[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
+pub(crate) struct PrecipitationSpawnUniform {
     /// `x` is the active particle count.
     pub(crate) counts: Vec4,
 
@@ -99,6 +107,52 @@ pub(crate) struct PrecipitationUniform {
     pub(crate) grow_fade: Vec4,
 }
 
+/// Uniform block shared by precipitation shaders and materials.
+#[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
+pub(crate) struct PrecipitationUniform {
+    /// Per-system motion, bounds and timing values.
+    pub(crate) system: PrecipitationSystemUniform,
+
+    /// Camera basis and ambient constant.
+    pub(crate) view: PrecipitationViewUniform,
+
+    /// Spawn volume, gravity and growth values.
+    pub(crate) spawn: PrecipitationSpawnUniform,
+}
+
+/// Shader branch and presentation mode selected for one precipitation material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PrecipitationVariant {
+    /// Whether the model path selected the rotating snow shader.
+    snow: bool,
+
+    /// Whether the system uses gravity-driven standard-particle presentation.
+    gravity_driven: bool,
+}
+
+impl PrecipitationVariant {
+    /// Builds the precipitation variant flags.
+    #[must_use]
+    pub(crate) const fn new(snow: bool, gravity_driven: bool) -> Self {
+        Self {
+            snow,
+            gravity_driven,
+        }
+    }
+
+    /// Returns whether the rotating snow shader is selected.
+    #[must_use]
+    pub(crate) const fn snow(self) -> bool {
+        self.snow
+    }
+
+    /// Returns whether gravity-driven standard particles are selected.
+    #[must_use]
+    pub(crate) const fn gravity_driven(self) -> bool {
+        self.gravity_driven
+    }
+}
+
 /// Unlit alpha-blended precipitation material.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
 #[bind_group_data(PrecipitationMaterialKey)]
@@ -116,11 +170,8 @@ pub(crate) struct PrecipitationMaterial {
     /// Billboard orientation selected by the precipitation system.
     billboard: PrecipitationBillboard,
 
-    /// Whether the model path selected the rotating snow shader.
-    snow: bool,
-
-    /// Whether the system uses gravity-driven standard-particle presentation.
-    gravity_driven: bool,
+    /// Snow and gravity-driven shader variant flags.
+    variant: PrecipitationVariant,
 
     /// Model-space placement of this system, used to map camera uniforms into
     /// system space.
@@ -147,62 +198,60 @@ impl PrecipitationMaterial {
                 fade_time: 0.0,
                 base_scale: 1.0,
             });
-        let gravity = geometry.gravity;
-        let gravity_driven =
-            (gravity.x != 0.0 || gravity.y != 0.0 || gravity.z != 0.0) && geometry.life_span > 0.0;
+        let gravity_driven = geometry.motion.gravity_driven();
         let ambient = if gravity_driven {
             STANDARD_PARTICLE_AMBIENT
         } else {
             WEATHER_AMBIENT
         };
+        let motion = geometry.motion;
+        let timing = motion.timing;
+        let spawn = geometry.spawn;
 
         Self {
             uniform: PrecipitationUniform {
-                velocity: vec3(
-                    geometry.velocity.x,
-                    geometry.velocity.y,
-                    geometry.velocity.z,
-                ),
-                bounds_min: vec3(
-                    geometry.bounds.min.x,
-                    geometry.bounds.min.y,
-                    geometry.bounds.min.z,
-                ),
-                bounds_max: vec3(
-                    geometry.bounds.max.x,
-                    geometry.bounds.max.y,
-                    geometry.bounds.max.z,
-                ),
-                eye: crate::math::vec4_point(eye.x, eye.y, eye.z),
-                params: Vec4::from_array([0.0, geometry.life_span, geometry.rotation_speed, 0.0]),
-                cam_up: crate::math::vec4_z_axis(),
-                cam_right: crate::math::vec4_x(1.0),
-                ambient: Vec4::from_array(ambient),
-                counts: crate::math::vec4_x(f32::from(geometry.particle_count)),
-                gravity: vec3(geometry.gravity.x, geometry.gravity.y, geometry.gravity.z),
-                spawn_origin: shader_vec4(
-                    geometry.spawn_origin.x,
-                    geometry.spawn_origin.y,
-                    geometry.spawn_origin.z,
-                    if geometry.spawn_box { 1.0 } else { 0.0 },
-                ),
-                spawn_x: vec3(geometry.spawn_x.x, geometry.spawn_x.y, geometry.spawn_x.z),
-                spawn_y: vec3(geometry.spawn_y.x, geometry.spawn_y.y, geometry.spawn_y.z),
-                spawn_extent: vec3(
-                    geometry.spawn_extent.x,
-                    geometry.spawn_extent.y,
-                    geometry.spawn_extent.z,
-                ),
-                grow_fade: crate::math::vec4_xyz(
-                    grow_fade.grow_time,
-                    grow_fade.fade_time,
-                    grow_fade.base_scale,
-                ),
+                system: PrecipitationSystemUniform {
+                    velocity: vec3(motion.velocity.x, motion.velocity.y, motion.velocity.z),
+                    bounds_min: vec3(
+                        geometry.bounds.min.x,
+                        geometry.bounds.min.y,
+                        geometry.bounds.min.z,
+                    ),
+                    bounds_max: vec3(
+                        geometry.bounds.max.x,
+                        geometry.bounds.max.y,
+                        geometry.bounds.max.z,
+                    ),
+                    eye: crate::math::vec4_point(eye.x, eye.y, eye.z),
+                    params: Vec4::from_array([0.0, timing.life_span, timing.rotation_speed, 0.0]),
+                },
+                view: PrecipitationViewUniform {
+                    cam_up: crate::math::vec4_z_axis(),
+                    cam_right: crate::math::vec4_x(1.0),
+                    ambient: Vec4::from_array(ambient),
+                },
+                spawn: PrecipitationSpawnUniform {
+                    counts: crate::math::vec4_x(f32::from(geometry.particle_count.value())),
+                    gravity: vec3(motion.gravity.x, motion.gravity.y, motion.gravity.z),
+                    spawn_origin: shader_vec4(
+                        spawn.origin().x,
+                        spawn.origin().y,
+                        spawn.origin().z,
+                        if spawn.is_box() { 1.0 } else { 0.0 },
+                    ),
+                    spawn_x: vec3(spawn.x().x, spawn.x().y, spawn.x().z),
+                    spawn_y: vec3(spawn.y().x, spawn.y().y, spawn.y().z),
+                    spawn_extent: vec3(spawn.z().x, spawn.z().y, spawn.z().z),
+                    grow_fade: crate::math::vec4_xyz(
+                        grow_fade.grow_time,
+                        grow_fade.fade_time,
+                        grow_fade.base_scale,
+                    ),
+                },
             },
             base_color_texture: texture,
             billboard: geometry.billboard,
-            snow,
-            gravity_driven,
+            variant: PrecipitationVariant::new(snow, gravity_driven),
             placement: geometry.placement,
         }
     }
@@ -213,12 +262,12 @@ impl PrecipitationMaterial {
             .inverse()
             .apply_point(openfnv_core::Position::ZERO);
         self.placement = placement;
-        self.uniform.eye = crate::math::vec4_point(eye.x, eye.y, eye.z);
+        self.uniform.system.eye = crate::math::vec4_point(eye.x, eye.y, eye.z);
     }
 
     /// Sets the accumulated animation time in seconds.
     pub(crate) fn set_time(&mut self, seconds: f32) {
-        self.uniform.params.x = seconds;
+        self.uniform.system.params.x = seconds;
     }
 
     /// Sets the current frame step used by gravity integration in seconds.
@@ -226,12 +275,12 @@ impl PrecipitationMaterial {
     /// The original game timer clamps a frame delta above 166 milliseconds;
     /// this matches that upper bound.
     pub(crate) fn set_frame_seconds(&mut self, seconds: f32) {
-        self.uniform.params.w = seconds.clamp(0.0, 0.166);
+        self.uniform.system.params.w = seconds.clamp(0.0, 0.166);
     }
 
     /// Sets the number of active particles drawn for this system.
     pub(crate) fn set_active_particles(&mut self, count: u16) {
-        self.uniform.counts.x = f32::from(count);
+        self.uniform.spawn.counts.x = f32::from(count);
     }
 
     /// Sets the camera right and up vectors from game axes into system space.
@@ -239,8 +288,8 @@ impl PrecipitationMaterial {
         let inverse = self.placement.inverse();
         let right = inverse.apply_direction(camera.right);
         let up = inverse.apply_direction(camera.up);
-        self.uniform.cam_right = crate::math::vec4_xyz(right.x, right.y, right.z);
-        self.uniform.cam_up = crate::math::vec4_xyz(up.x, up.y, up.z);
+        self.uniform.view.cam_right = crate::math::vec4_xyz(right.x, right.y, right.z);
+        self.uniform.view.cam_up = crate::math::vec4_xyz(up.x, up.y, up.z);
     }
 
     /// Returns the uniform block for material tests.
@@ -255,10 +304,10 @@ impl From<&PrecipitationMaterial> for PrecipitationMaterialKey {
     fn from(material: &PrecipitationMaterial) -> Self {
         Self {
             face: material.billboard == PrecipitationBillboard::CameraFacing
-                && !material.gravity_driven,
-            screen: material.gravity_driven,
-            standard: material.gravity_driven,
-            snow: material.snow,
+                && !material.variant.gravity_driven(),
+            screen: material.variant.gravity_driven(),
+            standard: material.variant.gravity_driven(),
+            snow: material.variant.snow(),
         }
     }
 }

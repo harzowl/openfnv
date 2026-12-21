@@ -181,9 +181,9 @@ pub(super) fn render(
 
     for mut item in texts.iter_mut() {
         match *item.kind {
-            ConsoleTextKind::SuggestionList => update_text(&mut item.text, &popup.text),
+            ConsoleTextKind::SuggestionList => update_text(&mut item.payload.text, &popup.text),
             ConsoleTextKind::SuggestionDescription => {
-                update_text(&mut item.text, &popup.description_text);
+                update_text(&mut item.payload.text, &popup.description_text);
             }
             _ => {}
         }

@@ -41,10 +41,26 @@ fn expand_console(command: Command) -> syn::Result<TokenStream> {
     })
 }
 
+/// Type name and script opcode of one command declaration.
+struct CommandCode<'a> {
+    /// Rust struct receiving the generated implementation.
+    name: &'a Ident,
+
+    /// Script opcode assigned to the declaration.
+    opcode: u16,
+}
+
+/// Returns one command's type name and script opcode.
+fn command_identity(command: &Command) -> CommandCode<'_> {
+    CommandCode {
+        name: &command.identity.name,
+        opcode: command.identity.opcode,
+    }
+}
+
 /// Expands one parser-keyword declaration.
 fn expand_parser(command: Command) -> syn::Result<TokenStream> {
-    let name = &command.name;
-    let opcode = command.opcode;
+    let CommandCode { name, opcode } = command_identity(&command);
     let metadata = command.metadata_impl();
 
     Ok(quote! {
@@ -62,8 +78,8 @@ fn expand_parser(command: Command) -> syn::Result<TokenStream> {
 
 /// Builds the inventory registration for one command definition.
 fn inventory_registration(command: &Command, kind: TokenStream) -> TokenStream {
-    let name = &command.name;
-    let constructor = if command.unimplemented {
+    let name = &command.identity.name;
+    let constructor = if command.flags.unimplemented {
         quote!(unimplemented::<#name>())
     } else {
         quote!(new::<#name>())
@@ -78,8 +94,8 @@ fn inventory_registration(command: &Command, kind: TokenStream) -> TokenStream {
 
 /// Generates the script command implementation with decoded field bindings.
 fn command_impl(command: &Command) -> syn::Result<TokenStream> {
-    let name = &command.name;
-    let index = command.index;
+    let name = &command.identity.name;
+    let index = command.identity.index;
     let metadata = command.metadata_impl();
     let decode = decode_body(command)?;
     let console_decode = decode_console_body(command)?;
@@ -113,8 +129,7 @@ fn command_impl(command: &Command) -> syn::Result<TokenStream> {
 
 /// Generates the console command implementation with decoded field bindings.
 fn console_command_impl(command: &Command) -> syn::Result<TokenStream> {
-    let name = &command.name;
-    let opcode = command.opcode;
+    let CommandCode { name, opcode } = command_identity(command);
     let metadata = command.metadata_impl();
     let console_decode = decode_console_body(command)?;
 
@@ -131,9 +146,21 @@ fn console_command_impl(command: &Command) -> syn::Result<TokenStream> {
     })
 }
 
+/// Returns the sole composite argument field, when the declaration uses one.
+fn composite_field(command: &Command) -> Option<&Field> {
+    command
+        .fields
+        .iter()
+        .find(|field| field.kind == ArgKind::Composite)
+}
+
 /// Generates the script bytecode decoder body.
 fn decode_body(command: &Command) -> syn::Result<TokenStream> {
-    let name = &command.name;
+    if let Some(field) = composite_field(command) {
+        return Ok(decode_composite_body(field));
+    }
+
+    let name = &command.identity.name;
     let required = u16::try_from(
         command
             .fields
@@ -144,13 +171,14 @@ fn decode_body(command: &Command) -> syn::Result<TokenStream> {
     .map_err(|_| syn::Error::new(name.span(), "too many required arguments"))?;
     let total = u16::try_from(command.fields.len())
         .map_err(|_| syn::Error::new(name.span(), "too many arguments"))?;
-    let mut bindings = Vec::with_capacity(command.fields.len());
-    let mut field_names = Vec::with_capacity(command.fields.len());
+    let mut bindings = Vec::new();
+    let mut field_names = Vec::new();
 
     for field in &command.fields {
         let ident = &field.ident;
+        let ty = &field.ty;
         let expression = decode_expression(field);
-        bindings.push(quote! { let #ident = #expression; });
+        bindings.push(quote! { let #ident = <#ty>::from(#expression); });
         field_names.push(ident);
     }
 
@@ -165,21 +193,54 @@ fn decode_body(command: &Command) -> syn::Result<TokenStream> {
     })
 }
 
+/// Generates the packed decoder body for one composite record field.
+fn decode_composite_body(field: &Field) -> TokenStream {
+    let method = Ident::new("decode", proc_macro2::Span::call_site());
+
+    composite_decode(field, &method, quote!(params, script, locals, host))
+}
+
+/// Generates the console decoder body for one composite record field.
+fn decode_composite_console_body(field: &Field) -> TokenStream {
+    let method = Ident::new("decode_console", proc_macro2::Span::call_site());
+
+    composite_decode(field, &method, quote!(args))
+}
+
+/// Wraps one composite method call in a decoder block storing the field.
+fn composite_decode(field: &Field, method: &Ident, args: TokenStream) -> TokenStream {
+    let ident = &field.ident;
+    let ty = &field.ty;
+
+    quote! {
+        {
+            let record = <#ty as ::openfnv_obscript::__command_support::CompositeCommandArgs>::#method(#args)?;
+
+            Ok(Self { #ident: record })
+        }
+    }
+}
+
 /// Generates the console argument decoder body.
 fn decode_console_body(command: &Command) -> syn::Result<TokenStream> {
+    if let Some(field) = composite_field(command) {
+        return Ok(decode_composite_console_body(field));
+    }
+
     let required = command
         .fields
         .iter()
         .take_while(|field| !field.optional)
         .count();
     let total = command.fields.len();
-    let mut bindings = Vec::with_capacity(command.fields.len());
-    let mut field_names = Vec::with_capacity(command.fields.len());
+    let mut bindings = Vec::new();
+    let mut field_names = Vec::new();
 
     for (index, field) in command.fields.iter().enumerate() {
         let ident = &field.ident;
+        let ty = &field.ty;
         let expression = decode_console_expression(field, index);
-        bindings.push(quote! { let #ident = #expression; });
+        bindings.push(quote! { let #ident = <#ty>::from(#expression); });
         field_names.push(ident);
     }
 
@@ -233,6 +294,7 @@ fn decode_kind_expression(kind: ArgKind, position: syn::Index) -> TokenStream {
         ArgKind::ActorValue => {
             console_match(position, quote!(ActorValue { value }), quote!(*value))
         }
+        ArgKind::Composite => unreachable!("composite fields are expanded before console decoding"),
     }
 }
 
@@ -270,7 +332,7 @@ fn static_display(command: &Command, variant: &str) -> TokenStream {
     let label = command
         .console_label
         .as_ref()
-        .unwrap_or(&command.command_name);
+        .unwrap_or(&command.identity.command_name);
 
     quote! {
         ::openfnv_obscript::__command_support::ConsoleDisplay::#variant {
@@ -335,7 +397,7 @@ fn field_ident<'a>(command: &'a Command, kind: ArgKind, name: &str) -> syn::Resu
         .map(|field| &field.ident)
         .ok_or_else(|| {
             syn::Error::new(
-                command.name.span(),
+                command.identity.name.span(),
                 format!("console_result = {name} needs a {name} field"),
             )
         })
@@ -351,6 +413,7 @@ fn decode_expression(field: &Field) -> TokenStream {
         ArgKind::Integer => quote!(args.next_integer(script, locals, host)?),
         ArgKind::ActorValue => quote!(args.next_actor_value()?),
         ArgKind::Short => quote!(i32::from(args.next_short()?)),
+        ArgKind::Composite => unreachable!("composite fields are expanded before scalar decoding"),
     };
 
     if !field.optional {

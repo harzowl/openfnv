@@ -2,20 +2,67 @@
 
 use std::ops::Range;
 
-use super::completion::CompletionCycle;
+use super::completion_state::CompletionState;
 use super::history::CommandHistory;
 use super::input::InputLine;
 use super::output::{OutputBuffer, OutputLine, OutputMarker, OutputScrollbar};
 use super::{CONSOLE_DEFAULT_HEIGHT, CONSOLE_MAX_HEIGHT, CONSOLE_MIN_HEIGHT};
 
-/// Open console input, output scrollback and command history.
+/// Open/closed state and dragged height of the console panel.
 #[derive(Debug)]
-pub struct ConsoleState {
+struct ConsolePanel {
     /// Whether the console overlay accepts input.
     open: bool,
 
     /// Panel height as a fraction of the window height.
     height_fraction: f32,
+}
+
+impl ConsolePanel {
+    /// Builds a closed panel at the default height fraction.
+    fn new() -> Self {
+        Self {
+            open: false,
+            height_fraction: CONSOLE_DEFAULT_HEIGHT,
+        }
+    }
+
+    /// Returns whether the panel is open.
+    const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Updates the open state and reports whether it changed.
+    fn set_open(&mut self, open: bool) -> bool {
+        if self.open == open {
+            return false;
+        }
+
+        self.open = open;
+
+        true
+    }
+
+    /// Returns the panel height as a fraction of the window height.
+    const fn height_fraction(&self) -> f32 {
+        self.height_fraction
+    }
+
+    /// Clamps a finite dragging height fraction to the usable console range.
+    fn set_height_fraction(&mut self, fraction: f32) {
+        if !fraction.is_finite() {
+            return;
+        }
+
+        self.height_fraction = fraction.clamp(CONSOLE_MIN_HEIGHT, CONSOLE_MAX_HEIGHT);
+    }
+}
+
+/// Open console input, output scrollback and command history.
+#[derive(Debug)]
+pub struct ConsoleState {
+    /// Panel visibility and height state.
+    panel: ConsolePanel,
 
     /// Editable command line with cursor and selection state.
     pub(super) input: InputLine,
@@ -26,31 +73,18 @@ pub struct ConsoleState {
     /// Recent unique submitted commands and draft browsing state.
     pub(super) history: CommandHistory,
 
-    /// Active Tab-completion cycle over the input token.
-    pub(super) completion: Option<CompletionCycle>,
-
-    /// Candidate index highlighted by the pointer, when hovering the popup.
-    pub(super) completion_hover: Option<usize>,
-
-    /// First candidate index visible in the suggestion popup window.
-    pub(super) completion_scroll: usize,
-
-    /// Incremented on popup-only visual state changes such as hover or scroll.
-    pub(super) popup_revision: u64,
+    /// Suggestion popup cycle, hover, scroll and revision state.
+    pub(super) completion: CompletionState,
 }
 
 impl Default for ConsoleState {
     fn default() -> Self {
         Self {
-            open: false,
-            height_fraction: CONSOLE_DEFAULT_HEIGHT,
+            panel: ConsolePanel::new(),
             input: InputLine::default(),
             output: OutputBuffer::default(),
             history: CommandHistory::default(),
-            completion: None,
-            completion_hover: None,
-            completion_scroll: 0,
-            popup_revision: 0,
+            completion: CompletionState::default(),
         }
     }
 }
@@ -89,16 +123,14 @@ impl ConsoleState {
     /// Returns whether the console is open.
     #[must_use]
     pub fn is_open(&self) -> bool {
-        self.open
+        self.panel.is_open()
     }
 
     /// Opens or closes the console overlay, clearing transient input state on close.
     pub fn set_open(&mut self, open: bool) {
-        if self.open == open {
+        if !self.panel.set_open(open) {
             return;
         }
-
-        self.open = open;
 
         if !open {
             self.clear_input();
@@ -113,16 +145,12 @@ impl ConsoleState {
 
     /// Returns the panel height as a fraction of the window height.
     pub const fn height_fraction(&self) -> f32 {
-        self.height_fraction
+        self.panel.height_fraction()
     }
 
     /// Clamps a dragging height fraction to the usable console range.
     pub fn set_height_fraction(&mut self, fraction: f32) {
-        if !fraction.is_finite() {
-            return;
-        }
-
-        self.height_fraction = fraction.clamp(CONSOLE_MIN_HEIGHT, CONSOLE_MAX_HEIGHT);
+        self.panel.set_height_fraction(fraction);
     }
 
     /// Appends one output line and marks output state dirty.
@@ -281,7 +309,7 @@ impl ConsoleState {
 
     /// Inserts one typed string and exits history/completion modes.
     pub fn insert_input(&mut self, text: &str) -> bool {
-        let had_completion = self.completion.is_some();
+        let had_completion = self.completion.cycle().is_some();
         let changed = self.input.insert(text);
         let changed = self.finish_edit(changed);
 

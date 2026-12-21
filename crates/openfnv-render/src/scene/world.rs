@@ -163,10 +163,10 @@ impl WorldScene {
             .filter(|handle| !in_cells.contains(handle))
             .collect();
         let statics = Statics::from_world(world, assets, &cells, &outside_cells, models);
-        scene.textured += statics.textured;
-        scene.skipped = statics.skipped;
+        scene.textured += statics.contents.textured;
+        scene.skipped = statics.contents.skipped;
 
-        for (path, count) in statics.missing_textures {
+        for (path, count) in statics.contents.missing_textures {
             *missing_textures.entry(path).or_default() += count;
         }
 
@@ -177,10 +177,10 @@ impl WorldScene {
         }
 
         let offset = scene.textures.len();
-        let texture_count = statics.textures.len();
-        scene.textures.extend(statics.textures);
+        let texture_count = statics.contents.textures.len();
+        scene.textures.extend(statics.contents.textures);
 
-        for mut mesh in statics.meshes {
+        for mut mesh in statics.contents.meshes {
             mesh.texture = mesh.texture.map(|index| offset + index);
             scene.meshes.push(mesh);
         }

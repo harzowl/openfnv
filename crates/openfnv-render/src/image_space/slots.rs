@@ -3,7 +3,7 @@
 use openfnv_data::WeatherSlot;
 
 use crate::sky::atmosphere::color::{LAST_HOUR, NOON};
-use crate::sky::celestial::sun::Timing;
+use crate::sky::celestial::sun::{BlendShare, Timing};
 
 /// Selected image-space slots and the first slot's share.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -15,7 +15,7 @@ pub(super) struct SlotBlend {
     pub(super) second: Option<WeatherSlot>,
 
     /// Share of the strength assigned to the first slot.
-    pub(super) weight: f32,
+    pub(super) weight: BlendShare,
 }
 
 /// Start and end hours of one image-space slot blend window.
@@ -80,7 +80,7 @@ impl SlotBlend {
         Self {
             first: slot,
             second: None,
-            weight: 1.0,
+            weight: BlendShare::new(1.0),
         }
     }
 }
@@ -100,14 +100,14 @@ fn edge_blend(
         return SlotBlend {
             first,
             second: Some(first_other),
-            weight: 1.0 - (middle - hour) / half,
+            weight: BlendShare::new(1.0 - (middle - hour) / half),
         };
     }
 
     SlotBlend {
         first,
         second: Some(second_other),
-        weight: 1.0 - (hour - middle) / half,
+        weight: BlendShare::new(1.0 - (hour - middle) / half),
     }
 }
 
@@ -134,7 +134,7 @@ fn between_blend(
     SlotBlend {
         first,
         second: Some(second),
-        weight: 1.0 - (range.end - hour) / span,
+        weight: BlendShare::new(1.0 - (range.end - hour) / span),
     }
 }
 

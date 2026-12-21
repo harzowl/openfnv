@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use openfnv_core::{FormId, ObjectId, PluginId, ResolvedFormId};
 
 use crate::error::{EsmError, Result};
+use crate::plugin::name::PluginName;
 use crate::record::header::Master;
 
 /// The largest load order the high byte of a FormID can address.
@@ -101,7 +102,7 @@ impl LoadOrder {
         let plugin_index =
             u8::try_from(owner_position).map_err(|_| EsmError::UnresolvableFormId {
                 form_id,
-                plugin: plugin.to_string(),
+                plugin: PluginName::new(plugin),
             })?;
 
         Ok(ResolvedFormId::from_parts(

@@ -119,6 +119,65 @@ impl CategoryGains {
     }
 }
 
+/// Cursor, looping and active state of one playing voice.
+#[derive(Debug)]
+struct VoicePlayback {
+    /// Fractional source frame cursor.
+    cursor: f64,
+
+    /// Whether the voice wraps at the end of the buffer.
+    looping: bool,
+
+    /// Whether the voice can still contribute samples.
+    active: bool,
+}
+
+impl VoicePlayback {
+    /// Starts an active playback cursor at the beginning of a buffer.
+    fn new(looping: bool) -> Self {
+        Self {
+            cursor: 0.0,
+            looping,
+            active: true,
+        }
+    }
+
+    /// Returns the fractional source frame cursor.
+    fn cursor(&self) -> f64 {
+        self.cursor
+    }
+
+    /// Returns whether playback can still contribute samples.
+    fn is_active(&self) -> bool {
+        self.active
+    }
+
+    /// Stops playback without discarding the voice slot.
+    fn stop(&mut self) {
+        self.active = false;
+    }
+
+    /// Advances the cursor by one output frame at the given source rate.
+    fn advance(&mut self, frames: usize, source_rate_hz: u32, output_rate_hz: u32) {
+        if frames == 0 {
+            self.active = false;
+
+            return;
+        }
+
+        let step = f64::from(source_rate_hz) / f64::from(output_rate_hz);
+        self.cursor += step;
+
+        if self.cursor >= frames as f64 {
+            if self.looping {
+                self.cursor = self.cursor.rem_euclid(frames as f64);
+            } else {
+                self.active = false;
+            }
+        }
+    }
+}
+
 /// One playing buffer with its cursor advanced on the output clock.
 #[derive(Debug)]
 struct Voice {
@@ -131,14 +190,32 @@ struct Voice {
     /// Decoded samples and their source format.
     buffer: PcmBuffer,
 
-    /// Fractional source frame cursor.
-    cursor: f64,
+    /// Fractional cursor, looping and active state.
+    playback: VoicePlayback,
+}
 
-    /// Whether the voice wraps at the end of the buffer.
-    looping: bool,
+/// Monotonic allocator for scheduled mixer voice handles.
+#[derive(Debug)]
+struct VoiceAllocator {
+    /// Next voice handle value.
+    next_voice: u64,
+}
 
-    /// Whether the voice can still contribute samples.
-    active: bool,
+impl VoiceAllocator {
+    /// Starts allocation at voice handle one.
+    fn new() -> Self {
+        Self { next_voice: 1 }
+    }
+
+    /// Reserves and returns the next voice handle.
+    fn allocate(&mut self) -> VoiceId {
+        let id = VoiceId {
+            value: self.next_voice,
+        };
+        self.next_voice = self.next_voice.wrapping_add(1);
+
+        id
+    }
 }
 
 /// Mixes decoded voices into one output format.
@@ -153,8 +230,8 @@ pub struct Mixer {
     /// Scheduled voices in insertion order.
     voices: Vec<Voice>,
 
-    /// Next voice handle value.
-    next_voice: u64,
+    /// Monotonic voice handle allocator.
+    allocator: VoiceAllocator,
 }
 
 impl Mixer {
@@ -165,7 +242,7 @@ impl Mixer {
             format,
             categories: CategoryGains::default(),
             voices: Vec::new(),
-            next_voice: 1,
+            allocator: VoiceAllocator::new(),
         }
     }
 
@@ -178,13 +255,16 @@ impl Mixer {
     /// Returns the number of voices still contributing audio.
     #[must_use]
     pub fn active_voices(&self) -> usize {
-        self.voices.iter().filter(|voice| voice.active).count()
+        self.voices
+            .iter()
+            .filter(|voice| voice.playback.is_active())
+            .count()
     }
 
     /// Returns whether the mixer has no active voices left.
     #[must_use]
     pub fn is_silent(&self) -> bool {
-        self.voices.iter().all(|voice| !voice.active)
+        self.voices.iter().all(|voice| !voice.playback.is_active())
     }
 
     /// Adds one decoded buffer under a category and returns its handle.
@@ -194,17 +274,12 @@ impl Mixer {
         category: SoundCategory,
         looping: bool,
     ) -> VoiceId {
-        let id = VoiceId {
-            value: self.next_voice,
-        };
-        self.next_voice = self.next_voice.wrapping_add(1);
+        let id = self.allocator.allocate();
         self.voices.push(Voice {
             id,
             category,
             buffer,
-            cursor: 0.0,
-            looping,
-            active: true,
+            playback: VoicePlayback::new(looping),
         });
 
         id
@@ -214,17 +289,17 @@ impl Mixer {
     pub fn stop_voice(&mut self, id: VoiceId) {
         for voice in &mut self.voices {
             if voice.id == id {
-                voice.active = false;
+                voice.playback.stop();
             }
         }
 
-        self.voices.retain(|voice| voice.active);
+        self.voices.retain(|voice| voice.playback.is_active());
     }
 
     /// Stops every scheduled voice.
     pub fn stop_all(&mut self) {
         for voice in &mut self.voices {
-            voice.active = false;
+            voice.playback.stop();
         }
 
         self.voices.clear();
@@ -264,7 +339,7 @@ impl Mixer {
             mix_frame(self, chunk);
         }
 
-        self.voices.retain(|voice| voice.active);
+        self.voices.retain(|voice| voice.playback.is_active());
     }
 }
 
@@ -278,7 +353,7 @@ fn mix_frame(mixer: &mut Mixer, output: &mut [f32]) {
         let output_rate = mixer.format.sample_rate_hz();
         let voice = &mut mixer.voices[index];
 
-        if !voice.active {
+        if !voice.playback.is_active() {
             continue;
         }
 
@@ -286,7 +361,11 @@ fn mix_frame(mixer: &mut Mixer, output: &mut [f32]) {
             *value += sample_channel(voice, channel, out_channels) * gain;
         }
 
-        advance_voice(voice, output_rate);
+        voice.playback.advance(
+            voice.buffer.frames(),
+            voice.buffer.format().sample_rate_hz(),
+            output_rate,
+        );
     }
 }
 
@@ -303,9 +382,10 @@ fn sample_channel(voice: &Voice, out_channel: usize, out_channels: usize) -> f32
     }
 
     let samples = voice.buffer.samples();
-    let index = voice.cursor.floor() as usize;
+    let cursor = voice.playback.cursor();
+    let index = cursor.floor() as usize;
     let next = (index + 1).min(frames - 1);
-    let blend = (voice.cursor - index as f64) as f32;
+    let blend = (cursor - index as f64) as f32;
 
     let channel_for_frame = |frame: usize, channel: usize| -> f32 {
         let source_channel = map_channel(channel, out_channels, source_channels);
@@ -329,27 +409,5 @@ fn map_channel(out_channel: usize, out_channels: usize, source_channels: usize) 
         (1, _) => 0,
         (2, 1) => out_channel.min(1),
         _ => out_channel.min(source_channels - 1),
-    }
-}
-
-/// Advances one voice cursor by the output frame ratio.
-fn advance_voice(voice: &mut Voice, output_rate_hz: u32) {
-    let frames = voice.buffer.frames();
-
-    if frames == 0 {
-        voice.active = false;
-
-        return;
-    }
-
-    let step = f64::from(voice.buffer.format().sample_rate_hz()) / f64::from(output_rate_hz);
-    voice.cursor += step;
-
-    if voice.cursor >= frames as f64 {
-        if voice.looping {
-            voice.cursor = voice.cursor.rem_euclid(frames as f64);
-        } else {
-            voice.active = false;
-        }
     }
 }

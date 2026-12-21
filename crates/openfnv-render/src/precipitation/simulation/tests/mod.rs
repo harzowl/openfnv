@@ -1,40 +1,55 @@
 use openfnv_core::{Acceleration, Direction, Position, Velocity};
 use openfnv_formats_nif::{
-    PrecipitationBillboard, PrecipitationEmitter, PrecipitationSystem, PrecipitationTemplate,
-    PrecipitationTransform, PrecipitationVolume,
+    BoxDimensions, EmitterEmission, EmitterParameters, PrecipitationBillboard,
+    PrecipitationEmitter, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
+    PrecipitationVolume, SystemDynamics,
 };
 
 use super::*;
 use crate::precipitation::geometry::{Random, build_geometry};
+
+fn parameters(life_span: f32) -> EmitterParameters {
+    EmitterParameters {
+        speed: 10.0,
+        speed_variation: 2.0,
+        declination: 0.0,
+        declination_variation: 0.0,
+        planar_angle: 0.0,
+        planar_angle_variation: 0.0,
+        initial_radius: 2.0,
+        initial_radius_variation: 0.0,
+        life_span,
+        life_span_variation: 0.0,
+    }
+}
+
+fn emitter_volume() -> PrecipitationVolume {
+    PrecipitationVolume::Box {
+        transform: PrecipitationTransform::IDENTITY,
+        size: BoxDimensions {
+            width: 4.0,
+            height: 4.0,
+            depth: 2.0,
+        },
+    }
+}
 
 fn system(life_span: f32) -> PrecipitationSystem {
     PrecipitationSystem {
         billboard: PrecipitationBillboard::CameraUp,
         texture: None,
         emitter: PrecipitationEmitter {
-            speed: 10.0,
-            speed_variation: 2.0,
-            declination: 0.0,
-            declination_variation: 0.0,
-            planar_angle: 0.0,
-            planar_angle_variation: 0.0,
-            initial_radius: 2.0,
-            initial_radius_variation: 0.0,
-            life_span,
-            life_span_variation: 0.0,
-            birth_rate: 4.0,
-            volume: PrecipitationVolume::Box {
-                transform: PrecipitationTransform::IDENTITY,
-                width: 4.0,
-                height: 4.0,
-                depth: 2.0,
-            },
+            parameters: parameters(life_span),
+            emission: EmitterEmission::new(4.0),
+            volume: emitter_volume(),
         },
-        rotation_speed: 0.0,
+        dynamics: SystemDynamics {
+            rotation_speed: 0.0,
+            world_space: false,
+        },
         gravity: Acceleration::new(0.0, 0.0, -10.0),
         grow_fade: None,
         placement: PrecipitationTransform::IDENTITY,
-        world_space: false,
         template: PrecipitationTemplate::Quad,
     }
 }
@@ -49,13 +64,8 @@ fn simulation_with(system: &PrecipitationSystem) -> (StandardSimulation, Precipi
     (simulation, geometry)
 }
 
-#[test]
-fn spawns_box_particles_in_the_retail_draw_order() {
-    let system = system(1.0);
-    let (simulation, _geometry) = simulation_with(&system);
-    let particle = &simulation.particles[0];
-
-    assert!((particle.life - 1.0).abs() < 1e-5);
+fn assert_first_spawned_particle(particle: &Particle) {
+    assert!((particle.properties.life - 1.0).abs() < 1e-5);
     assert!(
         (particle.velocity.z - 10.425_764).abs() < 1e-4,
         "{:?}",
@@ -76,29 +86,39 @@ fn spawns_box_particles_in_the_retail_draw_order() {
         "{:?}",
         particle.position
     );
-    assert!((particle.radius_scale - 1.0).abs() < 1e-5);
+    assert!((particle.properties.radius_scale - 1.0).abs() < 1e-5);
+}
 
-    let second = &simulation.particles[1];
+fn assert_second_spawned_particle(particle: &Particle) {
     assert!(
-        (second.velocity.z - 10.447_188).abs() < 1e-4,
+        (particle.velocity.z - 10.447_188).abs() < 1e-4,
         "{:?}",
-        second.velocity
+        particle.velocity
     );
     assert!(
-        (second.position.x - 0.388_622_7).abs() < 1e-4,
+        (particle.position.x - 0.388_622_7).abs() < 1e-4,
         "{:?}",
-        second.position
+        particle.position
     );
     assert!(
-        (second.position.y + 1.592_638_9).abs() < 1e-4,
+        (particle.position.y + 1.592_638_9).abs() < 1e-4,
         "{:?}",
-        second.position
+        particle.position
     );
     assert!(
-        (second.position.z - 0.184_545_43).abs() < 1e-4,
+        (particle.position.z - 0.184_545_43).abs() < 1e-4,
         "{:?}",
-        second.position
+        particle.position
     );
+}
+
+#[test]
+fn spawns_box_particles_in_the_retail_draw_order() {
+    let system = system(1.0);
+    let (simulation, _geometry) = simulation_with(&system);
+
+    assert_first_spawned_particle(&simulation.particles[0]);
+    assert_second_spawned_particle(&simulation.particles[1]);
 }
 
 fn base_simulation(count: usize) -> (StandardSimulation, Mesh) {
@@ -114,9 +134,7 @@ fn particle(position: [f32; 3], velocity: [f32; 3]) -> Particle {
     Particle {
         position: Position::new(position[0], position[1], position[2]),
         velocity: Velocity::new(velocity[0], velocity[1], velocity[2]),
-        age: 0.0,
-        life: 10.0,
-        radius_scale: 1.0,
+        properties: ParticleProperties::new(0.0, 10.0, 1.0),
     }
 }
 
@@ -135,7 +153,13 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
     let raw: Vec<_> = simulation
         .particles
         .iter()
-        .map(|particle| (particle.position, particle.velocity, particle.age))
+        .map(|particle| {
+            (
+                particle.position,
+                particle.velocity,
+                particle.properties.age,
+            )
+        })
         .collect();
 
     let mut history = FrameHistory::default();
@@ -147,7 +171,7 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
     simulation.prewarm(&history);
 
     for (particle, (position, velocity, age)) in simulation.particles.iter().zip(raw) {
-        assert!((particle.age - age).abs() < 1e-6);
+        assert!((particle.properties.age - age).abs() < 1e-6);
         assert!((particle.velocity.z - (velocity.z - 10.0 * age)).abs() < 1e-4);
         assert!((particle.position.x - position.x).abs() < 1e-4);
         assert!((particle.position.y - position.y).abs() < 1e-4);
@@ -194,7 +218,7 @@ fn clamps_large_frame_steps_before_integration() {
 
     simulation.particles[0].position = Position::ZERO;
     simulation.particles[0].velocity = Velocity::ZERO;
-    simulation.particles[0].age = 0.0;
+    simulation.particles[0].properties.age = 0.0;
     simulation.update(0.166, Direction::y_axis(), &mut mesh);
     assert!((simulation.particles[0].position.z - clamped.z).abs() < 1e-5);
 }
@@ -210,7 +234,7 @@ fn sorts_particle_indices_far_to_near_along_view_direction() {
     let Some(Indices::U32(indices)) = mesh.indices() else {
         panic!("indices");
     };
-    let verts = simulation.vertices_per_particle as u32;
+    let verts = simulation.template.vertices_per_particle() as u32;
     assert_eq!(indices[0], verts);
     assert_eq!(indices[6], 0);
 }
@@ -218,7 +242,7 @@ fn sorts_particle_indices_far_to_near_along_view_direction() {
 #[test]
 fn prewarm_uses_recorded_variable_step_history() {
     let (mut simulation, _mesh) = single_particle([0.0, 0.0, 0.0], [0.0; 3]);
-    simulation.particles[0].age = 0.15;
+    simulation.particles[0].properties.age = 0.15;
 
     let mut history = FrameHistory::default();
     history.record(0.1);

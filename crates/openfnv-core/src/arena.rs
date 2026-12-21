@@ -203,19 +203,43 @@ impl<T> Arena<T> {
         self.order.iter().filter_map(|handle| {
             self.get(*handle).map(|value| ArenaEntry {
                 handle: *handle,
-                value,
+                value: ArenaValue { value },
             })
         })
     }
 }
 
+/// One live value borrowed from an arena slot.
+#[derive(Debug)]
+pub struct ArenaValue<'a, T> {
+    /// Borrowed value stored in the slot.
+    value: &'a T,
+}
+
+impl<'a, T> ArenaValue<'a, T> {
+    /// Returns the borrowed value.
+    #[must_use]
+    pub const fn get(self) -> &'a T {
+        self.value
+    }
+}
+
+impl<T> Clone for ArenaValue<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for ArenaValue<'_, T> {}
+
 /// One live arena value borrowed together with the handle that addresses it.
+#[derive(Debug)]
 pub struct ArenaEntry<'a, T> {
     /// Handle identifying the live slot and its generation.
     pub handle: Handle<T>,
 
     /// Borrowed value stored in that slot.
-    pub value: &'a T,
+    pub value: ArenaValue<'a, T>,
 }
 
 #[cfg(test)]

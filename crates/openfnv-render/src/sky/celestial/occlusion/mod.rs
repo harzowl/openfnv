@@ -42,9 +42,37 @@ const FAILED_QUERY_PIXEL_COUNT: u32 = u32::MAX;
 
 /// Share of the GPU readback between the render world and the main world.
 #[derive(Resource, Clone)]
-struct SunOcclusionResultSlot {
+pub(super) struct SunOcclusionResultSlot {
     /// Pixel count written back by the GPU callback.
     slot: Arc<Mutex<Option<u32>>>,
+}
+
+impl SunOcclusionResultSlot {
+    /// Creates an empty result slot awaiting the first readback.
+    fn new() -> Self {
+        Self {
+            slot: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    /// Returns another handle to the same shared result slot.
+    fn shared(&self) -> Self {
+        Self {
+            slot: Arc::clone(&self.slot),
+        }
+    }
+
+    /// Takes the completed pixel count, if the GPU callback published one.
+    fn take(&self) -> Option<u32> {
+        self.slot.lock().ok().and_then(|mut slot| slot.take())
+    }
+
+    /// Publishes a completed pixel count to the main world.
+    fn publish(&self, count: u32) {
+        if let Ok(mut slot) = self.slot.lock() {
+            *slot = Some(count);
+        }
+    }
 }
 
 /// Registers the sun query main-world state and render-world pass.
@@ -54,12 +82,12 @@ impl Plugin for SunOcclusionPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SunOcclusionState>();
 
-        let completed = Arc::clone(&app.world().resource::<SunOcclusionState>().completed);
+        let result = app.world().resource::<SunOcclusionState>().result.shared();
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;
         };
 
-        render_app.insert_resource(SunOcclusionResultSlot { slot: completed });
+        render_app.insert_resource(result);
         render_app.add_systems(RenderStartup, gpu::init_sun_occlusion_gpu);
         render_app.add_systems(
             ExtractSchedule,

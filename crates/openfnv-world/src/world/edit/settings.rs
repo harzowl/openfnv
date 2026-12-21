@@ -4,13 +4,26 @@ use openfnv_data::{GameSetting, GameSettingValue};
 
 use crate::world::World;
 
+/// Canonical editor ID of one updated game setting.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GameSettingEditorId {
+    /// Canonical editor ID stored on the matched setting.
+    pub editor_id: String,
+}
+
+impl std::fmt::Display for GameSettingEditorId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.editor_id.as_str())
+    }
+}
+
 /// Outcome of assigning text to one loaded game setting.
 #[derive(Debug, Clone, PartialEq)]
 pub enum GameSettingChange {
     /// The setting existed and was updated with this typed value.
     Updated {
         /// Canonical editor ID stored on the matched setting.
-        editor_id: String,
+        editor_id: GameSettingEditorId,
 
         /// Typed replacement written into the record.
         value: GameSettingValue,
@@ -26,24 +39,26 @@ pub enum GameSettingChange {
 impl World {
     /// Returns one mutable game setting by editor ID, falling back to ASCII case-insensitive lookup.
     pub fn game_setting_mut(&mut self, editor_id: &str) -> Option<&mut GameSetting> {
-        if self.game_settings.contains_key(editor_id) {
-            return self.game_settings.get_mut(editor_id);
+        if self.global_store.game_settings.contains_key(editor_id) {
+            return self.global_store.game_settings.get_mut(editor_id);
         }
 
         let key = self
+            .global_store
             .game_settings
             .keys()
             .find(|key| key.eq_ignore_ascii_case(editor_id))?
             .clone();
 
-        self.game_settings.get_mut(&key)
+        self.global_store.game_settings.get_mut(&key)
     }
 
     /// Returns one typed game-setting value by editor ID.
     #[must_use]
     pub fn game_setting_value(&self, editor_id: &str) -> Option<GameSettingValue> {
         let setting = self.game_setting(editor_id).or_else(|| {
-            self.game_settings
+            self.global_store
+                .game_settings
                 .iter()
                 .find(|(key, _)| key.eq_ignore_ascii_case(editor_id))
                 .map(|(_, setting)| setting)
@@ -63,7 +78,10 @@ impl World {
         };
 
         match setting.assign_text(text) {
-            Some(value) => GameSettingChange::Updated { editor_id, value },
+            Some(value) => GameSettingChange::Updated {
+                editor_id: GameSettingEditorId { editor_id },
+                value,
+            },
             None => GameSettingChange::Unsupported,
         }
     }

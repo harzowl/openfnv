@@ -42,6 +42,13 @@ struct FuzzyCandidate {
     offset: f32,
 }
 
+/// Line-of-sight ray count budget consumed by one fuzzy search.
+#[derive(Debug, Clone, Copy, Default)]
+struct FuzzyCheckCount {
+    /// Number of line-of-sight rays cast so far.
+    value: u32,
+}
+
 /// State carried while scanning the sphere sweep for a fuzzy pick.
 struct FuzzySearch<'a> {
     /// Session supplying the world and physics queries.
@@ -57,7 +64,7 @@ struct FuzzySearch<'a> {
     best: Option<FuzzyCandidate>,
 
     /// Number of line-of-sight rays cast so far.
-    checks: u32,
+    checks: FuzzyCheckCount,
 }
 
 impl FuzzySearch<'_> {
@@ -73,7 +80,7 @@ impl FuzzySearch<'_> {
             return;
         }
 
-        if self.checks >= MAX_FUZZY_CHECKS {
+        if self.checks.value >= MAX_FUZZY_CHECKS {
             return;
         }
 
@@ -83,7 +90,7 @@ impl FuzzySearch<'_> {
             .is_some_and(|candidate| candidate.reference == reference);
 
         if !same_reference {
-            self.checks += 1;
+            self.checks.value += 1;
 
             if !self.session.fuzzy_point_visible(self.origin, point, owner) {
                 return;
@@ -116,7 +123,8 @@ impl Session {
 
     /// Returns the activation pick reach from the game settings.
     fn activation_pick_length(&self) -> f32 {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_int("iActivatePickLength")
@@ -125,7 +133,8 @@ impl Session {
 
     /// Returns the activation pick sphere radius from the game settings.
     fn activation_pick_radius(&self) -> f32 {
-        self.world
+        self.world_state
+            .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .game_setting_float("fActivatePickSphereRadius")
@@ -214,7 +223,7 @@ impl Session {
             origin,
             direction,
             best: None,
-            checks: 0,
+            checks: FuzzyCheckCount::default(),
         };
 
         for hit in hits {
@@ -297,6 +306,7 @@ impl Session {
     /// Returns the base form kind of a reference, when both exist.
     fn reference_kind(&self, reference: ReferenceHandle) -> Option<RecordKind> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -308,6 +318,7 @@ impl Session {
     /// Returns whether a reference can be activated as a load door.
     fn can_activate(&self, reference: ReferenceHandle) -> bool {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -328,7 +339,7 @@ fn line_offset(origin: Position, direction: Direction, point: Position) -> f32 {
         direction.y * along,
         direction.z * along,
     );
-    let perpendicular = delta.offset_by(nearest.scaled(-1.0));
+    let perpendicular = delta.plus(nearest.scaled(-1.0));
 
     vector_length(perpendicular)
 }

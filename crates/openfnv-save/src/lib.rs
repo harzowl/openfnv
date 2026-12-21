@@ -13,6 +13,7 @@ mod header;
 mod legacy;
 mod naming;
 mod serde_fields;
+mod serde_records;
 mod state;
 
 #[cfg(test)]
@@ -25,9 +26,11 @@ pub use naming::{
     SaveEntry, backup_path, next_save_number, saves_directory, scrubbed_name, sort_saves,
 };
 pub use state::{
-    ChangedGlobal, LoadedSave, Place, SaveCharacterState, SaveDocument, SaveInventoryState,
-    SaveOpeningState, SaveScriptState, SaveState, SavedAppearance, SavedControls, SavedFurniture,
+    AppearancePreset, ChangedGlobal, CharacterProgression, GlobalValue, ItemBaseValue, LoadedSave,
+    Place, SaveCharacterState, SaveDocument, SaveInventoryState, SaveOpeningState, SaveScriptFlags,
+    SaveScriptRecords, SaveScriptState, SaveState, SavedAppearance, SavedControls, SavedFurniture,
     SavedInventory, SavedInventoryStack, SavedItemValue, SavedLocalValue, SavedLocals,
-    SavedLockState, SavedObjective, SavedQuestState, SavedReferenceInventory,
-    SavedReferenceOverride, SavedSex, SavedSpecial, State,
+    SavedLockState, SavedObjective, SavedQuestProgress, SavedQuestState, SavedReferenceCondition,
+    SavedReferenceDoor, SavedReferenceInventory, SavedReferenceOverride, SavedReferencePlacement,
+    SavedSex, SavedSpecial, State,
 };

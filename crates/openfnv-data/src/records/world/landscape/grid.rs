@@ -92,7 +92,7 @@ impl HeightGrid {
         Some(south + (north - south) * ty)
     }
 
-    /// Reconstructs the grid from a `VHGT` payload.
+    /// Reconstructs the grid from a `VHGT` data.
     pub fn decode(data: &[u8]) -> Result<Self> {
         check_size(VHGT, data, VHGT_LENGTH)?;
 
@@ -141,7 +141,7 @@ impl NormalGrid {
         &self.samples
     }
 
-    /// Decodes the signed-byte triples in a `VNML` payload.
+    /// Decodes the signed-byte triples in a `VNML` data.
     pub fn decode(data: &[u8]) -> Result<Self> {
         check_size(VNML, data, VNML_LENGTH)?;
 
@@ -193,7 +193,7 @@ impl ColorGrid {
         &self.samples
     }
 
-    /// Decodes the unsigned-byte triples in a `VCLR` payload.
+    /// Decodes the unsigned-byte triples in a `VCLR` data.
     pub fn decode(data: &[u8]) -> Result<Self> {
         check_size(VCLR, data, VCLR_LENGTH)?;
 

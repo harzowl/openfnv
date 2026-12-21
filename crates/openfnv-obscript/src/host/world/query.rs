@@ -187,6 +187,7 @@ impl WorldQueryHost for HostAdapter<'_> {
 
         let override_value = self
             .shared
+            .reference_state
             .references
             .get(&form)
             .and_then(|state| state.destroyed);
@@ -197,6 +198,7 @@ impl WorldQueryHost for HostAdapter<'_> {
     fn default_open(&self, form: FormId) -> Result<bool, ScriptError> {
         if let Some(open) = self
             .shared
+            .reference_state
             .references
             .get(&form)
             .and_then(|state| state.default_open)
@@ -216,6 +218,7 @@ impl WorldQueryHost for HostAdapter<'_> {
     fn open_state(&self, form: FormId) -> Result<u8, ScriptError> {
         if let Some(state) = self
             .shared
+            .reference_state
             .references
             .get(&form)
             .and_then(|state| state.open_state)

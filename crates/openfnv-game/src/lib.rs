@@ -14,8 +14,8 @@ mod startup;
 mod tests;
 
 pub use character::{
-    Appearance, CharacterSheet, DerivedStats, ExtremeSpecial, Sex, Skill, SkillSheet, Special,
-    StatSettings,
+    Appearance, CharacterSheet, CombatSkillValues, DerivedStats, ExtremeSpecial,
+    GeneralSkillValues, Sex, Skill, SkillSheet, Special, SpecialDeviation, StatSettings,
 };
 pub use error::{Result, SessionError};
 pub use openfnv_obscript::{
@@ -24,10 +24,10 @@ pub use openfnv_obscript::{
 };
 pub use session::{
     AppearanceModal, DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset,
-    Input, LipError, LipSync, LipWeights, MessageModal, MouseMotion, NameModal, OpeningModal,
-    PhonemeChannel, Pose, Session, SpecialModal, TagsModal, TraitsModal, eye_color_label,
-    face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label, special_attribute,
-    special_label,
+    Input, InputControls, LipError, LipSync, LipWeights, MessageModal, MouseMotion, NameModal,
+    OpeningModal, PhonemeChannel, Pose, Session, SpecialModal, TagsModal, TraitsModal,
+    eye_color_label, face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label,
+    special_attribute, special_label,
 };
 pub use session::{TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot};
 pub use startup::StartupWorld;

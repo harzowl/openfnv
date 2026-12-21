@@ -11,6 +11,66 @@ pub(in crate::scene) use super::chunk_static::default_material;
 use super::fade::ModelFade;
 use super::world::SceneMesh;
 
+/// Digest of a cell's terrain layers and shared boundary owner data.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct TerrainDigest {
+    /// Hash digest value.
+    digest: u64,
+}
+
+impl TerrainDigest {
+    /// Builds a terrain digest from its hash value.
+    #[must_use]
+    pub(crate) const fn new(digest: u64) -> Self {
+        Self { digest }
+    }
+
+    /// Returns the digest hash value for tests.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) const fn value(self) -> u64 {
+        self.digest
+    }
+}
+
+/// World cell handle selected for one chunk source.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CellSourceHandle {
+    /// World cell arena handle.
+    handle: CellHandle,
+}
+
+impl CellSourceHandle {
+    /// Wraps a world cell handle.
+    pub(crate) const fn new(handle: CellHandle) -> Self {
+        Self { handle }
+    }
+
+    /// Returns the wrapped world cell handle.
+    pub(crate) const fn handle(self) -> CellHandle {
+        self.handle
+    }
+}
+
+/// World reference handle selected for one chunk source.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ReferenceSourceHandle {
+    /// World reference arena handle.
+    handle: ReferenceHandle,
+}
+
+impl ReferenceSourceHandle {
+    /// Wraps a world reference handle.
+    pub(crate) const fn new(handle: ReferenceHandle) -> Self {
+        Self { handle }
+    }
+
+    /// Returns the wrapped world reference handle.
+    pub(crate) const fn handle(self) -> ReferenceHandle {
+        self.handle
+    }
+}
+
 /// Stable identity of one cached scene chunk.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum ChunkKey {
@@ -20,7 +80,7 @@ pub(crate) enum ChunkKey {
         cell: FormId,
 
         /// Digest of the cell's terrain layers and shared boundary owner data.
-        terrain: u64,
+        terrain: TerrainDigest,
     },
 
     /// One persistent reference outside the loaded cell window.
@@ -39,7 +99,7 @@ pub(crate) enum ChunkSource {
         cell: FormId,
 
         /// World handle of the cell.
-        handle: CellHandle,
+        handle: CellSourceHandle,
     },
 
     /// A persistent reference filtered by position.
@@ -48,15 +108,13 @@ pub(crate) enum ChunkSource {
         key: ChunkKey,
 
         /// World handle of the placed reference.
-        handle: ReferenceHandle,
+        handle: ReferenceSourceHandle,
     },
 }
 
-/// Extracted scene data for one reusable cell or persistent-reference chunk.
-pub(crate) struct SceneChunk {
-    /// Stable key used to reuse the chunk across window changes.
-    pub(crate) key: ChunkKey,
-
+/// Extracted meshes, textures and diagnostics shared by static collection and chunks.
+#[derive(Default)]
+pub(crate) struct ChunkContents {
     /// Terrain first within the chunk, then placed statics.
     pub(crate) meshes: Vec<SceneMesh>,
 
@@ -69,9 +127,6 @@ pub(crate) struct SceneChunk {
     /// Texture sources indexed by [`SceneMesh::texture`].
     pub(crate) textures: Vec<Dds>,
 
-    /// Number of leading terrain meshes in this chunk.
-    pub(crate) terrain: usize,
-
     /// Textured draws that resolved a real image.
     pub(crate) textured: usize,
 
@@ -82,19 +137,96 @@ pub(crate) struct SceneChunk {
     pub(crate) missing_textures: BTreeMap<String, usize>,
 }
 
+impl ChunkContents {
+    /// Appends one mesh with its parallel fade and imposter records.
+    pub(crate) fn push_mesh(
+        &mut self,
+        mesh: SceneMesh,
+        fade: Option<ModelFade>,
+        imposter: Option<FormId>,
+    ) {
+        self.meshes.push(mesh);
+        self.fades.push(fade);
+        self.imposters.push(imposter);
+        debug_assert_eq!(self.meshes.len(), self.fades.len());
+        debug_assert_eq!(self.meshes.len(), self.imposters.len());
+    }
+
+    /// Records one draw that resolved a real texture.
+    pub(crate) fn record_textured(&mut self) {
+        self.textured += 1;
+    }
+
+    /// Records one model skipped after it failed to load.
+    pub(crate) fn record_skipped(&mut self) {
+        self.skipped += 1;
+    }
+
+    /// Records one missing texture path occurrence.
+    pub(crate) fn record_missing_texture(&mut self, path: &str) {
+        *self.missing_textures.entry(path.to_string()).or_default() += 1;
+    }
+
+    /// Merges another contents set, rebasing its mesh texture indices.
+    pub(crate) fn absorb(&mut self, other: Self) {
+        let offset = self.textures.len();
+        let texture_count = other.textures.len();
+
+        self.textures.extend(other.textures);
+        self.textured += other.textured;
+        self.skipped += other.skipped;
+
+        for (path, count) in other.missing_textures {
+            *self.missing_textures.entry(path).or_default() += count;
+        }
+
+        for ((mut mesh, fade), imposter) in other
+            .meshes
+            .into_iter()
+            .zip(other.fades)
+            .zip(other.imposters)
+        {
+            mesh.texture = mesh.texture.map(|index| offset + index);
+            self.push_mesh(mesh, fade, imposter);
+        }
+
+        debug_assert_eq!(self.textures.len(), offset + texture_count);
+    }
+}
+
+/// Number of leading terrain meshes in one scene chunk.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct TerrainSpan {
+    /// Leading terrain mesh count.
+    count: usize,
+}
+
+impl TerrainSpan {
+    /// Records one more leading terrain mesh.
+    pub(crate) fn increment(&mut self) {
+        self.count += 1;
+    }
+}
+
+/// Extracted scene data for one reusable cell or persistent-reference chunk.
+pub(crate) struct SceneChunk {
+    /// Stable key used to reuse the chunk across window changes.
+    pub(crate) key: ChunkKey,
+
+    /// Extracted meshes, textures and diagnostics.
+    pub(crate) contents: ChunkContents,
+
+    /// Number of leading terrain meshes in this chunk.
+    pub(crate) terrain: TerrainSpan,
+}
+
 impl SceneChunk {
     /// Starts an empty chunk with its stable key.
     pub(crate) fn new(key: ChunkKey) -> Self {
         Self {
             key,
-            meshes: Vec::new(),
-            fades: Vec::new(),
-            imposters: Vec::new(),
-            textures: Vec::new(),
-            terrain: 0,
-            textured: 0,
-            skipped: 0,
-            missing_textures: BTreeMap::new(),
+            contents: ChunkContents::default(),
+            terrain: TerrainSpan::default(),
         }
     }
 }
@@ -188,7 +320,10 @@ fn ordered_cell_sources(
             continue;
         };
 
-        sources.push(ChunkSource::Cell { cell: form, handle });
+        sources.push(ChunkSource::Cell {
+            cell: form,
+            handle: CellSourceHandle::new(handle),
+        });
     }
 
     OrderedCellSources { sources, in_cells }
@@ -231,7 +366,7 @@ fn ordered_reference_sources(
 
         sources.push(ChunkSource::Reference {
             key: ChunkKey::Reference { reference: form },
-            handle,
+            handle: ReferenceSourceHandle::new(handle),
         });
     }
 
@@ -239,204 +374,5 @@ fn ordered_reference_sources(
 }
 
 #[cfg(test)]
-mod tests {
-    use openfnv_core::Radians;
-    use openfnv_data::{
-        BaseLayer, Cell as CellData, CellGrid, Landscape, Named, Position, Quadrant, RecordKind,
-        Reference as ReferenceData, Rotation, Transform, Worldspace,
-    };
-    use openfnv_world::World;
-
-    use super::*;
-
-    /// Builds an empty world with one worldspace.
-    fn world_with_space() -> (World, openfnv_world::FormHandle) {
-        let mut world = World::new();
-        let space = world
-            .add_form(FormId::from_raw(0x800), RecordKind::Worldspace, 0)
-            .expect("space");
-        world
-            .set_worldspace(
-                space,
-                Worldspace {
-                    named: Named::default(),
-                    ..Worldspace::default()
-                },
-            )
-            .expect("space data");
-
-        (world, space)
-    }
-
-    /// Adds one exterior cell at a grid coordinate.
-    fn add_cell(world: &mut World, space: openfnv_world::FormHandle, raw: u32, x: i32, y: i32) {
-        let form = world
-            .add_form(FormId::from_raw(raw), RecordKind::Cell, 0)
-            .expect("cell");
-        world
-            .add_cell(
-                form,
-                CellData {
-                    grid: Some(CellGrid { x, y }),
-                    ..CellData::default()
-                },
-                Some(space),
-            )
-            .expect("cell data");
-    }
-
-    /// Builds two adjacent exterior cells in one worldspace.
-    fn cell_world() -> (World, openfnv_world::FormHandle) {
-        let (mut world, space) = world_with_space();
-        add_cell(&mut world, space, 0x900, 0, 0);
-        add_cell(&mut world, space, 0x901, 1, 0);
-
-        (world, space)
-    }
-
-    /// Adds a persistent reference inside the cell window.
-    fn add_persistent_reference(world: &mut World, space: openfnv_world::FormHandle) {
-        let persistent_form = world
-            .add_form(FormId::from_raw(0x902), RecordKind::Cell, 0)
-            .expect("persistent");
-        let persistent = world
-            .add_cell(persistent_form, CellData::default(), Some(space))
-            .expect("persistent cell");
-        let stat = world
-            .add_form(FormId::from_raw(0x801), RecordKind::Static, 0)
-            .expect("stat");
-        let ref_form = world
-            .add_form(FormId::from_raw(0xa00), RecordKind::Reference, 0)
-            .expect("ref");
-        let reference = ReferenceData {
-            base: FormId::from_raw(0x801),
-            transform: Transform::new(
-                Position::from_xy(10.0, 10.0),
-                Rotation::new(Radians::ZERO, Radians::ZERO, Radians::ZERO),
-            ),
-            scale: 1.0,
-            initially_disabled: false,
-            enable_parent: None,
-            teleport: None,
-            editor_id: Some("Ref".to_string()),
-            ..Default::default()
-        };
-        world
-            .place_reference(ref_form, stat, persistent, reference)
-            .expect("persistent reference");
-    }
-
-    #[test]
-    fn cell_chunk_digest_tracks_boundary_owner_layers() {
-        let (mut world, _space) = cell_world();
-        let west = world
-            .cell_by_id(FormId::from_raw(0x900))
-            .expect("west cell");
-        let east = world
-            .cell_by_id(FormId::from_raw(0x901))
-            .expect("east cell");
-        world
-            .set_landscape(east, Landscape::default())
-            .expect("east landscape");
-
-        let key = |world: &World| {
-            ChunkSnapshot::window(world, FormId::from_raw(0x901), 0)
-                .expect("snapshot")
-                .first()
-                .map(|snapshot| snapshot.key)
-        };
-        let without_west = key(&world);
-        world
-            .set_landscape(
-                west,
-                Landscape {
-                    base_layers: vec![BaseLayer {
-                        texture: FormId::from_raw(0x100),
-                        quadrant: Quadrant::BottomRight,
-                    }],
-                    ..Landscape::default()
-                },
-            )
-            .expect("west landscape");
-
-        let with_west = key(&world);
-        world
-            .set_landscape(
-                west,
-                Landscape {
-                    base_layers: vec![BaseLayer {
-                        texture: FormId::from_raw(0x200),
-                        quadrant: Quadrant::BottomRight,
-                    }],
-                    ..Landscape::default()
-                },
-            )
-            .expect("changed west landscape");
-
-        let changed_west = key(&world);
-
-        assert_ne!(without_west, with_west);
-        assert_ne!(with_west, changed_west);
-    }
-
-    #[test]
-    fn window_chunk_sources_keep_cell_and_persistent_order() {
-        let (mut world, space) = cell_world();
-        add_persistent_reference(&mut world, space);
-
-        let sources = ChunkSource::window(&world, FormId::from_raw(0x900), 1).expect("sources");
-        let keys: Vec<ChunkKey> = ChunkSnapshot::window(&world, FormId::from_raw(0x900), 1)
-            .expect("snapshots")
-            .into_iter()
-            .map(|snapshot| snapshot.key)
-            .collect();
-
-        assert_eq!(sources.len(), 3);
-        assert_eq!(keys.len(), 3);
-        assert_eq!(
-            keys[0],
-            ChunkKey::Cell {
-                cell: FormId::from_raw(0x900),
-                terrain: 0,
-            }
-        );
-        assert_eq!(
-            keys[1],
-            ChunkKey::Cell {
-                cell: FormId::from_raw(0x901),
-                terrain: 0,
-            }
-        );
-        assert_eq!(
-            keys[2],
-            ChunkKey::Reference {
-                reference: FormId::from_raw(0xa00)
-            }
-        );
-        assert!(world.cell_in_grid(space, 0, 0).is_some());
-    }
-
-    #[test]
-    fn window_chunk_sources_order_cells_center_out() {
-        let (mut world, space) = world_with_space();
-
-        for (raw, x, y) in [(0x905, 2, 0), (0x904, -1, 1), (0x903, 1, 0), (0x902, 0, 0)] {
-            add_cell(&mut world, space, raw, x, y);
-        }
-
-        let keys: Vec<ChunkKey> = ChunkSnapshot::window(&world, FormId::from_raw(0x902), 2)
-            .expect("snapshots")
-            .into_iter()
-            .map(|snapshot| snapshot.key)
-            .collect();
-        let cells: Vec<u32> = keys
-            .into_iter()
-            .filter_map(|key| match key {
-                ChunkKey::Cell { cell, .. } => Some(cell.raw()),
-                ChunkKey::Reference { .. } => None,
-            })
-            .collect();
-
-        assert_eq!(cells, vec![0x902, 0x903, 0x904, 0x905]);
-    }
-}
+#[path = "tests/chunk.rs"]
+mod tests;

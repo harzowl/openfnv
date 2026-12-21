@@ -20,100 +20,189 @@ impl Default for DebugTab {
     }
 }
 
-/// Diagnostic overlay and debug panel visibility plus one-second frame rate.
-#[derive(Debug)]
-pub struct DebugUi {
+/// Visibility toggles for the diagnostic overlay and debug panel.
+#[derive(Debug, Default)]
+struct DebugPanels {
     /// Whether F3 shows the performance and coordinate overlay.
-    pub overlay_visible: bool,
+    overlay_visible: bool,
 
     /// Whether F4 shows the debug settings panel.
-    pub panel_visible: bool,
-
-    /// Active category tab in the F4 debug panel.
-    pub active_tab: DebugTab,
-
-    /// Frames per second from the last completed one-second poll.
-    fps: f32,
-
-    /// Frames counted in the current poll interval.
-    fps_frames: u32,
-
-    /// Seconds elapsed in the current poll interval.
-    fps_elapsed: f32,
-
-    /// Cheap input key that produced the cached F3 readout.
-    readout_key: Option<u64>,
-
-    /// Cached F3 readout text.
-    readout: CachedText,
+    panel_visible: bool,
 }
 
-impl Default for DebugUi {
-    fn default() -> Self {
-        Self {
-            overlay_visible: false,
-            panel_visible: false,
-            active_tab: DebugTab::default(),
-            fps: 0.0,
-            fps_frames: 0,
-            fps_elapsed: 0.0,
-            readout_key: None,
-            readout: CachedText::default(),
-        }
-    }
-}
-
-impl DebugUi {
+impl DebugPanels {
     /// Toggles the F3 diagnostic overlay.
-    pub fn toggle_overlay(&mut self) {
+    fn toggle_overlay(&mut self) {
         self.overlay_visible = !self.overlay_visible;
     }
 
     /// Toggles the F4 debug panel.
-    pub fn toggle_panel(&mut self) {
+    fn toggle_panel(&mut self) {
         self.panel_visible = !self.panel_visible;
     }
 
+    /// Returns whether the F3 diagnostic overlay is visible.
+    const fn overlay_visible(&self) -> bool {
+        self.overlay_visible
+    }
+
+    /// Returns whether the F4 debug panel is visible.
+    const fn panel_visible(&self) -> bool {
+        self.panel_visible
+    }
+
+    /// Sets whether the F3 diagnostic overlay is visible.
+    fn set_overlay_visible(&mut self, visible: bool) {
+        self.overlay_visible = visible;
+    }
+
+    /// Sets whether the F4 debug panel is visible.
+    fn set_panel_visible(&mut self, visible: bool) {
+        self.panel_visible = visible;
+    }
+}
+
+/// One-second frame rate computed from counted frame deltas.
+#[derive(Debug, Default)]
+struct FpsMeter {
+    /// Frames per second from the last completed one-second poll.
+    fps: f32,
+
+    /// Frames counted in the current poll interval.
+    frames: u32,
+
+    /// Seconds elapsed in the current poll interval.
+    elapsed: f32,
+}
+
+impl FpsMeter {
     /// Returns the current one-second frame rate.
-    #[must_use]
-    pub const fn fps(&self) -> f32 {
+    const fn fps(&self) -> f32 {
         self.fps
     }
 
-    /// Returns whether the cached readout matches the current input key.
-    #[must_use]
-    pub fn readout_matches(&self, key: u64) -> bool {
-        self.readout_key == Some(key) && !self.readout.value().is_empty()
-    }
-
-    /// Stores one formatted readout for its input key.
-    pub fn set_readout(&mut self, key: u64, text: impl Into<String>) {
-        self.readout_key = Some(key);
-
-        let _ = self.readout.set(text);
-    }
-
-    /// Returns the cached readout text.
-    #[must_use]
-    pub fn readout_text(&self) -> &str {
-        self.readout.value()
-    }
-
-    /// Counts frames and refreshes the FPS value once per second.
-    pub fn update_fps(&mut self, delta: Seconds) {
+    /// Counts one frame and refreshes the rate once per elapsed second.
+    fn update(&mut self, delta: Seconds) {
         let delta = delta.value();
 
         if delta <= 0.0 {
             return;
         }
 
-        self.fps_frames = self.fps_frames.saturating_add(1);
-        self.fps_elapsed += delta;
+        self.frames = self.frames.saturating_add(1);
+        self.elapsed += delta;
 
-        if self.fps_elapsed >= 1.0 {
-            self.fps = self.fps_frames as f32 / self.fps_elapsed;
-            self.fps_frames = 0;
-            self.fps_elapsed = 0.0;
+        if self.elapsed >= 1.0 {
+            self.fps = self.frames as f32 / self.elapsed;
+            self.frames = 0;
+            self.elapsed = 0.0;
         }
+    }
+}
+
+/// Input-keyed cached diagnostic readout text.
+#[derive(Debug, Default)]
+struct DebugReadout {
+    /// Cheap input key that produced the cached F3 readout.
+    key: Option<u64>,
+
+    /// Cached F3 readout text.
+    text: CachedText,
+}
+
+impl DebugReadout {
+    /// Returns whether the cached readout matches the current input key.
+    fn matches(&self, key: u64) -> bool {
+        self.key == Some(key) && !self.text.value().is_empty()
+    }
+
+    /// Stores one formatted readout for its input key.
+    fn set(&mut self, key: u64, text: impl Into<String>) {
+        self.key = Some(key);
+
+        let _ = self.text.set(text);
+    }
+
+    /// Returns the cached readout text.
+    fn text(&self) -> &str {
+        self.text.value()
+    }
+}
+
+/// Diagnostic overlay and debug panel visibility plus one-second frame rate.
+#[derive(Debug, Default)]
+pub struct DebugUi {
+    /// Overlay and panel visibility state.
+    panels: DebugPanels,
+
+    /// Active category tab in the F4 debug panel.
+    pub active_tab: DebugTab,
+
+    /// Frame rate counter for the diagnostic overlay.
+    fps: FpsMeter,
+
+    /// Cached F3 readout key and text.
+    readout: DebugReadout,
+}
+
+impl DebugUi {
+    /// Toggles the F3 diagnostic overlay.
+    pub fn toggle_overlay(&mut self) {
+        self.panels.toggle_overlay();
+    }
+
+    /// Toggles the F4 debug panel.
+    pub fn toggle_panel(&mut self) {
+        self.panels.toggle_panel();
+    }
+
+    /// Returns whether the F3 diagnostic overlay is visible.
+    #[must_use]
+    pub const fn overlay_visible(&self) -> bool {
+        self.panels.overlay_visible()
+    }
+
+    /// Returns whether the F4 debug panel is visible.
+    #[must_use]
+    pub const fn panel_visible(&self) -> bool {
+        self.panels.panel_visible()
+    }
+
+    /// Sets whether the F3 diagnostic overlay is visible.
+    pub fn set_overlay_visible(&mut self, visible: bool) {
+        self.panels.set_overlay_visible(visible);
+    }
+
+    /// Sets whether the F4 debug panel is visible.
+    pub fn set_panel_visible(&mut self, visible: bool) {
+        self.panels.set_panel_visible(visible);
+    }
+
+    /// Returns the current one-second frame rate.
+    #[must_use]
+    pub const fn fps(&self) -> f32 {
+        self.fps.fps()
+    }
+
+    /// Returns whether the cached readout matches the current input key.
+    #[must_use]
+    pub fn readout_matches(&self, key: u64) -> bool {
+        self.readout.matches(key)
+    }
+
+    /// Stores one formatted readout for its input key.
+    pub fn set_readout(&mut self, key: u64, text: impl Into<String>) {
+        self.readout.set(key, text);
+    }
+
+    /// Returns the cached readout text.
+    #[must_use]
+    pub fn readout_text(&self) -> &str {
+        self.readout.text()
+    }
+
+    /// Counts frames and refreshes the FPS value once per second.
+    pub fn update_fps(&mut self, delta: Seconds) {
+        self.fps.update(delta);
     }
 }

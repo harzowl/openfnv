@@ -6,7 +6,8 @@ pub(crate) mod support;
 
 use openfnv_core::{FormId, Position};
 
-use super::{ScriptAngles, ScriptError};
+use super::ScriptAngles;
+use crate::error::ScriptError;
 
 /// Combined world host surface implemented by adapters.
 pub trait WorldHost: WorldQueryHost + WorldEditHost {}

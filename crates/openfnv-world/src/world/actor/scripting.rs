@@ -4,14 +4,14 @@ use openfnv_core::FormId;
 use openfnv_data::{Quest, RecordKind, Script};
 
 use crate::error::Result;
-use crate::form::FormHandle;
+use crate::form::{FormHandle, FormLink};
 use crate::world::World;
 
 impl World {
     /// Requires an `SCPT` form.
     pub fn set_script(&mut self, form: FormHandle, value: Script) -> Result<()> {
         self.require_kind(form, RecordKind::Script)?;
-        self.scripts.insert(form, value);
+        self.quest_store.scripts.insert(form, value);
 
         Ok(())
     }
@@ -19,7 +19,7 @@ impl World {
     /// `None` when the form has no script component.
     #[must_use]
     pub fn script_data(&self, form: FormHandle) -> Option<&Script> {
-        self.scripts.get(&form)
+        self.quest_store.scripts.get(&form)
     }
 
     /// Returns a script component by resolved FormID.
@@ -41,7 +41,8 @@ impl World {
             return static_data.script;
         }
 
-        self.actor_base_by_form(form).and_then(|actor| actor.script)
+        self.actor_base_by_form(form)
+            .and_then(|actor| actor.attachments.script)
     }
 
     /// Returns the script attached to a placed reference through its base form.
@@ -58,8 +59,8 @@ impl World {
     pub fn set_quest(&mut self, form: FormHandle, value: Quest) -> Result<()> {
         self.require_kind(form, RecordKind::Quest)?;
 
-        if self.quests.insert(form, value).is_none() {
-            self.quest_order.push(form);
+        if self.quest_store.quests.insert(form, value).is_none() {
+            self.quest_store.quest_order.push(form);
         }
 
         Ok(())
@@ -68,14 +69,14 @@ impl World {
     /// `None` when the form has no quest component.
     #[must_use]
     pub fn quest_data(&self, form: FormHandle) -> Option<&Quest> {
-        self.quests.get(&form)
+        self.quest_store.quests.get(&form)
     }
 
     /// Iterates quest components in form insertion order.
     pub fn quests(&self) -> impl Iterator<Item = QuestRecord<'_>> {
-        self.quest_order.iter().filter_map(|handle| {
+        self.quest_store.quest_order.iter().filter_map(|handle| {
             self.quest_data(*handle).map(|quest| QuestRecord {
-                handle: *handle,
+                link: FormLink::new(*handle),
                 quest,
             })
         })
@@ -83,7 +84,7 @@ impl World {
 
     /// Iterates start-game-enabled quests that resolve to a loaded script.
     pub fn start_game_scripts(&self) -> impl Iterator<Item = StartGameScript<'_>> {
-        self.quest_order.iter().filter_map(|handle| {
+        self.quest_store.quest_order.iter().filter_map(|handle| {
             let quest = self.quest_data(*handle)?;
 
             if !quest.is_start_game_enabled() {
@@ -95,7 +96,7 @@ impl World {
             let script = self.script_data(script_form)?;
 
             Some(StartGameScript {
-                handle: *handle,
+                link: FormLink::new(*handle),
                 quest,
                 script_id,
                 script,
@@ -108,17 +109,30 @@ impl World {
 #[derive(Clone, Copy)]
 pub struct QuestRecord<'a> {
     /// Handle identifying the quest in the form arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Loaded quest data referenced by `handle`.
     pub quest: &'a Quest,
+}
+impl std::ops::Deref for QuestRecord<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for QuestRecord<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }
 
 /// One start-game quest resolved to its attached script component.
 #[derive(Clone, Copy)]
 pub struct StartGameScript<'a> {
     /// Handle identifying the quest in the form arena.
-    pub handle: FormHandle,
+    pub link: FormLink,
 
     /// Loaded quest data whose start-game flag is enabled.
     pub quest: &'a Quest,
@@ -128,4 +142,17 @@ pub struct StartGameScript<'a> {
 
     /// Loaded script component resolved from `script_id`.
     pub script: &'a Script,
+}
+impl std::ops::Deref for StartGameScript<'_> {
+    type Target = FormLink;
+
+    fn deref(&self) -> &Self::Target {
+        &self.link
+    }
+}
+
+impl std::ops::DerefMut for StartGameScript<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.link
+    }
 }

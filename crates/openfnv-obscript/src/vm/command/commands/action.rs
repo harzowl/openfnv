@@ -1,5 +1,6 @@
 //! State-changing reference, quest and weather commands.
 
+use crate::vm::command::arguments::*;
 use openfnv_core::{FormId, Seconds};
 
 use crate::ObscriptCommand;
@@ -104,14 +105,14 @@ struct SetQuestDelay {
 
     /// New delay in seconds.
     #[arg(number)]
-    delay: f64,
+    delay: DelayArg,
 }
 
 impl ExecuteCommand for SetQuestDelay {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
         context
             .host
-            .set_quest_delay(self.quest, Seconds::new(self.delay as f32))?;
+            .set_quest_delay(self.quest, Seconds::new(self.delay.value() as f32))?;
 
         Ok(0.0)
     }
@@ -127,12 +128,14 @@ struct SetWeather {
 
     /// Optional non-zero value overriding competing weather changes.
     #[arg(number, optional, default = 0.0)]
-    flag: f64,
+    flag: FloatFlagArg,
 }
 
 impl ExecuteCommand for SetWeather {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_weather(self.weather, self.flag != 0.0)?;
+        context
+            .host
+            .set_weather(self.weather, self.flag.value() != 0.0)?;
 
         Ok(0.0)
     }
@@ -148,12 +151,14 @@ struct ForceWeather {
 
     /// Optional non-zero value pinning the forced weather override.
     #[arg(integer, optional, default = 0)]
-    flag: i32,
+    flag: FlagArg,
 }
 
 impl ExecuteCommand for ForceWeather {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.force_weather(self.weather, self.flag != 0)?;
+        context
+            .host
+            .force_weather(self.weather, self.flag.value() != 0)?;
 
         Ok(0.0)
     }

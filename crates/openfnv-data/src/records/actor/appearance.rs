@@ -19,7 +19,7 @@ pub struct Hair {
     /// Preview icon path from `ICON`.
     pub icon: Option<String>,
 
-    /// First byte of the `DATA` payload, kept unmodified.
+    /// First byte of the `DATA` data, kept unmodified.
     pub flags: u8,
 }
 
@@ -55,7 +55,7 @@ pub struct Eyes {
     /// Eye texture path from `ICON`.
     pub texture: Option<String>,
 
-    /// First byte of the `DATA` payload, kept unmodified.
+    /// First byte of the `DATA` data, kept unmodified.
     pub flags: u8,
 }
 

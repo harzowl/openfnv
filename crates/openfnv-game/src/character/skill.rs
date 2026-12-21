@@ -144,17 +144,30 @@ impl Skill {
     }
 }
 
-/// Values of all thirteen derived starting skills.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct SkillSheet {
-    /// Barter skill value.
-    pub barter: f32,
-
+/// Combat skill values derived from SPECIAL, tags and level.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct CombatSkillValues {
     /// Energy Weapons skill value.
     pub energy_weapons: f32,
 
     /// Explosives skill value.
     pub explosives: f32,
+
+    /// Melee Weapons skill value.
+    pub melee_weapons: f32,
+
+    /// Guns skill value.
+    pub guns: f32,
+
+    /// Unarmed skill value.
+    pub unarmed: f32,
+}
+
+/// Non-combat skill values derived from SPECIAL, tags and level.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct GeneralSkillValues {
+    /// Barter skill value.
+    pub barter: f32,
 
     /// Lockpick skill value.
     pub lockpick: f32,
@@ -162,17 +175,11 @@ pub struct SkillSheet {
     /// Medicine skill value.
     pub medicine: f32,
 
-    /// Melee Weapons skill value.
-    pub melee_weapons: f32,
-
     /// Repair skill value.
     pub repair: f32,
 
     /// Science skill value.
     pub science: f32,
-
-    /// Guns skill value.
-    pub guns: f32,
 
     /// Sneak skill value.
     pub sneak: f32,
@@ -182,9 +189,16 @@ pub struct SkillSheet {
 
     /// Survival skill value.
     pub survival: f32,
+}
 
-    /// Unarmed skill value.
-    pub unarmed: f32,
+/// Values of all thirteen derived starting skills.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct SkillSheet {
+    /// Combat skill values.
+    pub combat: CombatSkillValues,
+
+    /// Non-combat skill values.
+    pub general: GeneralSkillValues,
 }
 
 impl SkillSheet {
@@ -192,19 +206,19 @@ impl SkillSheet {
     #[must_use]
     pub const fn get(&self, skill: Skill) -> f32 {
         match skill {
-            Skill::Barter => self.barter,
-            Skill::EnergyWeapons => self.energy_weapons,
-            Skill::Explosives => self.explosives,
-            Skill::Lockpick => self.lockpick,
-            Skill::Medicine => self.medicine,
-            Skill::MeleeWeapons => self.melee_weapons,
-            Skill::Repair => self.repair,
-            Skill::Science => self.science,
-            Skill::Guns => self.guns,
-            Skill::Sneak => self.sneak,
-            Skill::Speech => self.speech,
-            Skill::Survival => self.survival,
-            Skill::Unarmed => self.unarmed,
+            Skill::EnergyWeapons => self.combat.energy_weapons,
+            Skill::Explosives => self.combat.explosives,
+            Skill::MeleeWeapons => self.combat.melee_weapons,
+            Skill::Guns => self.combat.guns,
+            Skill::Unarmed => self.combat.unarmed,
+            Skill::Barter => self.general.barter,
+            Skill::Lockpick => self.general.lockpick,
+            Skill::Medicine => self.general.medicine,
+            Skill::Repair => self.general.repair,
+            Skill::Science => self.general.science,
+            Skill::Sneak => self.general.sneak,
+            Skill::Speech => self.general.speech,
+            Skill::Survival => self.general.survival,
         }
     }
 }

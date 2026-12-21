@@ -3,22 +3,8 @@
 use super::super::{flag, prelude::*};
 use super::PlayerControlBits;
 use crate::state::ScriptAction;
+use crate::vm::command::arguments::*;
 use openfnv_core::Seconds;
-
-/// Extracts the seven player-control flag fields from a command struct.
-macro_rules! control_bits {
-    ($fields:expr) => {
-        PlayerControlBits {
-            movement: $fields.movement,
-            pipboy: $fields.pipboy,
-            fighting: $fields.fighting,
-            pov: $fields.pov,
-            looking: $fields.looking,
-            rollover: $fields.rollover,
-            sneaking: $fields.sneaking,
-        }
-    };
-}
 
 /// Enables selected player control categories.
 #[derive(Debug, ObscriptCommand)]
@@ -30,40 +16,14 @@ macro_rules! control_bits {
     audit = "openfnv-obscript/src/vm/command/commands/opening.rs;openfnv-obscript/src/tests/commands.rs"
 )]
 struct EnablePlayerControls {
-    /// Non-zero re-enables movement input.
-    #[arg(integer, optional, default = 0)]
-    movement: i32,
-
-    /// Non-zero re-enables Pip-Boy access.
-    #[arg(integer, optional, default = 0)]
-    pipboy: i32,
-
-    /// Non-zero re-enables fighting controls.
-    #[arg(integer, optional, default = 0)]
-    fighting: i32,
-
-    /// Non-zero re-enables point-of-view switching.
-    #[arg(integer, optional, default = 0)]
-    pov: i32,
-
-    /// Non-zero re-enables camera looking.
-    #[arg(integer, optional, default = 0)]
-    looking: i32,
-
-    /// Non-zero re-enables rollover text.
-    #[arg(integer, optional, default = 0)]
-    rollover: i32,
-
-    /// Non-zero re-enables sneaking.
-    #[arg(integer, optional, default = 0)]
-    sneaking: i32,
+    /// Non-zero control categories to re-enable.
+    #[arg(composite)]
+    bits: PlayerControlBits,
 }
 
 impl ExecuteCommand for EnablePlayerControls {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let bits = control_bits!(self);
-
-        apply_controls(context, bits, false);
+        apply_controls(context, self.bits, false);
 
         Ok(0.0)
     }
@@ -79,38 +39,14 @@ impl ExecuteCommand for EnablePlayerControls {
     audit = "openfnv-obscript/src/vm/command/commands/opening.rs;openfnv-obscript/src/tests/commands.rs"
 )]
 struct DisablePlayerControls {
-    /// Non-zero locks movement input.
-    #[arg(integer, optional, default = 0)]
-    movement: i32,
-
-    /// Non-zero blocks Pip-Boy access.
-    #[arg(integer, optional, default = 0)]
-    pipboy: i32,
-
-    /// Non-zero locks fighting controls.
-    #[arg(integer, optional, default = 0)]
-    fighting: i32,
-
-    /// Non-zero blocks point-of-view switching.
-    #[arg(integer, optional, default = 0)]
-    pov: i32,
-
-    /// Non-zero locks camera looking.
-    #[arg(integer, optional, default = 0)]
-    looking: i32,
-
-    /// Non-zero blocks rollover text.
-    #[arg(integer, optional, default = 0)]
-    rollover: i32,
-
-    /// Non-zero locks sneaking.
-    #[arg(integer, optional, default = 0)]
-    sneaking: i32,
+    /// Non-zero control categories to disable.
+    #[arg(composite)]
+    bits: PlayerControlBits,
 }
 
 impl ExecuteCommand for DisablePlayerControls {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        apply_controls(context, control_bits!(self), true);
+        apply_controls(context, self.bits, true);
 
         Ok(0.0)
     }
@@ -304,12 +240,13 @@ struct ApplyImageSpaceModifier {
 
     /// Optional duration in seconds.
     #[arg(number, optional, default = 0.0)]
-    duration: f64,
+    duration: DurationArg,
 }
 
 impl ExecuteCommand for ApplyImageSpaceModifier {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let duration = (self.duration > 0.0).then_some(Seconds::new(self.duration as f32));
+        let duration =
+            (self.duration.value() > 0.0).then_some(Seconds::new(self.duration.value() as f32));
         context.host.apply_image_space(self.modifier, duration)?;
 
         Ok(0.0)
@@ -333,12 +270,12 @@ struct RemoveImageSpaceModifier {
 
     /// Optional duration in seconds.
     #[arg(number, optional, default = 0.0)]
-    duration: f64,
+    duration: DurationArg,
 }
 
 impl ExecuteCommand for RemoveImageSpaceModifier {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        let _ = self.duration;
+        let _ = self.duration.value();
         context.host.remove_image_space(self.modifier)?;
 
         Ok(0.0)

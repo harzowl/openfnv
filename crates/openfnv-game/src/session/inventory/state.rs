@@ -9,6 +9,7 @@ impl Session {
     /// Returns one reference's current inventory stacks.
     pub fn inventory(&mut self, owner: FormId) -> Vec<InventoryStack> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -20,6 +21,7 @@ impl Session {
     #[must_use]
     pub fn item_value(&self, item: FormId) -> Option<i32> {
         let world = self
+            .world_state
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);

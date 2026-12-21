@@ -55,7 +55,7 @@ pub(crate) struct SkyBillboardMaterial {
     blend: SkyBlendMode,
 
     /// Transparent phase sort bias.
-    depth_bias: f32,
+    bias: SkyDepthBias,
 }
 
 impl SkyBillboardMaterial {
@@ -89,7 +89,7 @@ impl SkyBillboardMaterial {
             },
             base_color_texture: texture,
             blend,
-            depth_bias,
+            bias: SkyDepthBias::new(depth_bias),
         }
     }
 
@@ -121,7 +121,7 @@ fn billboard_alpha(material: &SkyBillboardMaterial) -> AlphaMode {
 
 /// Returns the billboard's transparent sort bias.
 fn billboard_bias(material: &SkyBillboardMaterial) -> f32 {
-    material.depth_bias
+    material.bias.value()
 }
 
 /// Draws both billboard faces with far-plane depth testing.

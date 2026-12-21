@@ -1,14 +1,15 @@
 //! Particle-system extraction into precipitation renderer data.
 
 use crate::precipitation::{
-    PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade, PrecipitationMesh,
-    PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
+    EmitterEmission, PrecipitationBillboard, PrecipitationEmitter, PrecipitationGrowFade,
+    PrecipitationMesh, PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform,
+    PrecipitationVolume, SystemDynamics,
 };
 use crate::prelude::*;
 use crate::scene::shape::MATERIAL_ENTRY_BYTES;
 
 use super::interpolator;
-use super::modifier::{self, ParsedModifierKind, RawEmitter, RawGravity, RawShape};
+use super::modifier::{self, ParsedModifierKind, RawEmitter, RawGravity};
 use super::walk::Graph;
 use super::{SystemCandidate, block_at, read_optional_refs};
 
@@ -25,7 +26,7 @@ impl PrecipitationSystem {
         graph: &Graph,
         candidate: SystemCandidate,
     ) -> Result<Option<Self>> {
-        let block = block_at(nif, candidate.block)?;
+        let block = block_at(nif, candidate.origin.block)?;
         let Some(kind) = nif.block_kind(block) else {
             return Ok(None);
         };
@@ -44,7 +45,7 @@ impl PrecipitationSystem {
             return Ok(None);
         };
         let world = if tail.world_space {
-            PrecipitationTransform::scaled(candidate.world.scale)
+            PrecipitationTransform::scaled(candidate.world.scale.value())
         } else {
             candidate.world
         };
@@ -64,14 +65,16 @@ impl PrecipitationSystem {
             .and_then(|set| set.paths.iter().find(|path| !path.is_empty()).cloned());
 
         Ok(Some(Self {
-            billboard: billboard_for_parent(candidate.parent_billboard),
+            billboard: billboard_for_parent(candidate.origin.parent_billboard),
             texture,
             emitter,
-            rotation_speed: modifiers.rotation_speed,
+            dynamics: SystemDynamics {
+                rotation_speed: modifiers.rotation_speed,
+                world_space: tail.world_space,
+            },
             gravity,
             grow_fade,
             placement: world,
-            world_space: tail.world_space,
             template,
         }))
     }
@@ -85,35 +88,14 @@ fn build_emitter(
     raw: RawEmitter,
     birth_rate: f32,
 ) -> Result<Option<PrecipitationEmitter>> {
-    let RawEmitter {
-        speed,
-        speed_variation,
-        declination,
-        declination_variation,
-        planar_angle,
-        planar_angle_variation,
-        initial_radius,
-        initial_radius_variation,
-        life_span,
-        life_span_variation,
-        shape,
-    } = raw;
-    let Some(volume) = resolve_volume(nif, graph, world, shape)? else {
+    let RawEmitter { parameters, shape } = raw;
+    let Some(volume) = PrecipitationVolume::resolve(nif, graph, world, shape)? else {
         return Ok(None);
     };
 
     Ok(Some(PrecipitationEmitter {
-        speed,
-        speed_variation,
-        declination,
-        declination_variation,
-        planar_angle,
-        planar_angle_variation,
-        initial_radius,
-        initial_radius_variation,
-        life_span,
-        life_span_variation,
-        birth_rate,
+        parameters,
+        emission: EmitterEmission::new(birth_rate),
         volume,
     }))
 }
@@ -177,57 +159,73 @@ struct CollectedModifiers {
     template: Option<PrecipitationMesh>,
 }
 
+/// Records one parsed modifier when it supplies a field not seen yet.
+fn record_modifier(
+    nif: &Nif,
+    parsed: modifier::ParsedModifier,
+    collected: &mut CollectedModifiers,
+    seen_rotation: &mut bool,
+    seen_mesh_update: &mut bool,
+) -> Result<()> {
+    let active = parsed.header.active;
+
+    match parsed.kind {
+        ParsedModifierKind::Emitter { emitter } => collected.emitters.push(NamedEmitter {
+            name: parsed.header.name,
+            emitter,
+        }),
+        ParsedModifierKind::Rotation { speed } if !*seen_rotation => {
+            collected.rotation_speed = speed;
+            *seen_rotation = true;
+        }
+        ParsedModifierKind::Gravity { gravity } if active && collected.gravity.is_none() => {
+            collected.gravity = Some(gravity);
+        }
+        ParsedModifierKind::GrowFade { grow_fade } if active && collected.grow_fade.is_none() => {
+            collected.grow_fade = Some(grow_fade);
+        }
+        ParsedModifierKind::MeshUpdate { mesh_refs } if !*seen_mesh_update => {
+            *seen_mesh_update = true;
+            collected.template = mesh_from_refs(nif, &mesh_refs)?;
+        }
+        ParsedModifierKind::Rotation { .. }
+        | ParsedModifierKind::Gravity { .. }
+        | ParsedModifierKind::GrowFade { .. }
+        | ParsedModifierKind::MeshUpdate { .. }
+        | ParsedModifierKind::Ignored
+        | ParsedModifierKind::Unknown => {}
+    }
+
+    Ok(())
+}
+
 /// Collects the modifiers precipitation geometry uses.
 fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
-    let mut emitters = Vec::new();
-    let mut rotation_speed = 0.0;
+    let mut collected = CollectedModifiers {
+        emitters: Vec::new(),
+        rotation_speed: 0.0,
+        gravity: None,
+        grow_fade: None,
+        template: None,
+    };
     let mut seen_rotation = false;
-    let mut gravity = None;
-    let mut grow_fade = None;
-    let mut template = None;
     let mut seen_mesh_update = false;
 
     for index in refs {
         let Some(parsed) = modifier::ParsedModifier::parse(nif, *index)? else {
             continue;
         };
-        let active = parsed.active;
 
-        match parsed.kind {
-            ParsedModifierKind::Emitter { emitter } => emitters.push(NamedEmitter {
-                name: parsed.name,
-                emitter,
-            }),
-            ParsedModifierKind::Rotation { speed } if !seen_rotation => {
-                rotation_speed = speed;
-                seen_rotation = true;
-            }
-            ParsedModifierKind::Gravity { gravity: raw } if active && gravity.is_none() => {
-                gravity = Some(raw);
-            }
-            ParsedModifierKind::GrowFade { grow_fade: raw } if active && grow_fade.is_none() => {
-                grow_fade = Some(raw);
-            }
-            ParsedModifierKind::MeshUpdate { mesh_refs } if !seen_mesh_update => {
-                seen_mesh_update = true;
-                template = mesh_from_refs(nif, &mesh_refs)?;
-            }
-            ParsedModifierKind::Rotation { .. }
-            | ParsedModifierKind::Gravity { .. }
-            | ParsedModifierKind::GrowFade { .. }
-            | ParsedModifierKind::MeshUpdate { .. }
-            | ParsedModifierKind::Ignored
-            | ParsedModifierKind::Unknown => {}
-        }
+        record_modifier(
+            nif,
+            parsed,
+            &mut collected,
+            &mut seen_rotation,
+            &mut seen_mesh_update,
+        )?;
     }
 
-    Ok(CollectedModifiers {
-        emitters,
-        rotation_speed,
-        gravity,
-        grow_fade,
-        template,
-    })
+    Ok(collected)
 }
 
 /// Resolves a planar zero-decay zero-turbulence gravity modifier into a
@@ -241,7 +239,7 @@ fn resolve_gravity(
         return Acceleration::ZERO;
     };
 
-    if raw.force_type != 0 || raw.decay != 0.0 || raw.turbulence != 0.0 {
+    if !raw.options.is_constant_planar() {
         return Acceleration::ZERO;
     }
 
@@ -253,7 +251,7 @@ fn resolve_gravity(
         return Acceleration::ZERO;
     };
 
-    let rotation = if raw.world_aligned {
+    let rotation = if raw.options.world_aligned {
         object_world.rotation
     } else {
         system_world.inverse().then_child(&object_world).rotation
@@ -270,7 +268,7 @@ fn resolve_gravity(
         return Acceleration::ZERO;
     }
 
-    let scale = raw.strength * GRAVITY_STRENGTH_SCALE / length;
+    let scale = raw.options.strength * GRAVITY_STRENGTH_SCALE / length;
 
     Acceleration::new(
         direction.x * scale,
@@ -340,91 +338,4 @@ fn billboard_for_parent(parent_mode: Option<u16>) -> PrecipitationBillboard {
         Some(0) => PrecipitationBillboard::CameraFacing,
         _ => PrecipitationBillboard::CameraUp,
     }
-}
-
-/// Resolves the emitter volume's transform relative to particle-system space.
-fn resolve_volume(
-    nif: &Nif,
-    graph: &Graph,
-    system_world: PrecipitationTransform,
-    shape: RawShape,
-) -> Result<Option<PrecipitationVolume>> {
-    match shape {
-        RawShape::Box {
-            object,
-            width,
-            height,
-            depth,
-        } => Ok(
-            relative_transform(graph, system_world, object)?.map(|transform| {
-                PrecipitationVolume::Box {
-                    transform,
-                    width,
-                    height,
-                    depth,
-                }
-            }),
-        ),
-        RawShape::Sphere { object, radius } => Ok(relative_transform(graph, system_world, object)?
-            .map(|transform| PrecipitationVolume::Sphere { transform, radius })),
-        RawShape::Cylinder {
-            object,
-            radius,
-            height,
-        } => Ok(
-            relative_transform(graph, system_world, object)?.map(|transform| {
-                PrecipitationVolume::Cylinder {
-                    transform,
-                    radius,
-                    height,
-                }
-            }),
-        ),
-        RawShape::Mesh {
-            mesh_refs,
-            emission_type,
-        } => resolve_mesh_volume(nif, graph, system_world, &mesh_refs, emission_type),
-    }
-}
-
-/// Resolves the first mesh emitter object and its geometry.
-fn resolve_mesh_volume(
-    nif: &Nif,
-    graph: &Graph,
-    system_world: PrecipitationTransform,
-    mesh_refs: &[u32],
-    emission_type: u32,
-) -> Result<Option<PrecipitationVolume>> {
-    let Some(first) = mesh_refs.first() else {
-        return Ok(None);
-    };
-    let Some(transform) = relative_transform(graph, system_world, Some(*first))? else {
-        return Ok(None);
-    };
-    let Some(geometry) = PrecipitationMesh::resolve(nif, *first, false)? else {
-        return Ok(None);
-    };
-
-    Ok(Some(PrecipitationVolume::Mesh {
-        transform,
-        mesh: geometry,
-        emission_type,
-    }))
-}
-
-/// Computes `inverse(system_world) * object_world`.
-fn relative_transform(
-    graph: &Graph,
-    system_world: PrecipitationTransform,
-    object: Option<u32>,
-) -> Result<Option<PrecipitationTransform>> {
-    let object_world = match object {
-        Some(index) => match graph.worlds.get(&index).copied() {
-            Some(world) => world,
-            None => return Ok(None),
-        },
-        None => PrecipitationTransform::IDENTITY,
-    };
-
-    Ok(Some(system_world.inverse().then_child(&object_world)))
 }

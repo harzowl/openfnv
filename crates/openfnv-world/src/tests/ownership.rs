@@ -12,7 +12,10 @@ fn reference(base: FormId, owner: Option<FormId>, faction_rank: i32) -> Referenc
         base,
         transform: Transform::new(Position::ZERO, Rotation::ZERO),
         owner,
-        faction_rank,
+        metadata: openfnv_data::ReferenceMetadata {
+            faction_rank,
+            ..openfnv_data::ReferenceMetadata::default()
+        },
         ..ReferenceData::default()
     }
 }
@@ -43,8 +46,10 @@ fn stores_cell_ownership_and_temporary_public_state() {
     let (mut world, _stat, cell_form, cell) = world_with_cell();
     let data = CellData {
         named: Named::default(),
-        owner: Some(id(0x820)),
-        faction_rank: 3,
+        ownership: openfnv_data::CellOwnership {
+            owner: Some(id(0x820)),
+            faction_rank: 3,
+        },
         ..CellData::default()
     };
     world.upsert_cell(cell_form, data, None).expect("cell data");
@@ -59,7 +64,10 @@ fn stores_cell_ownership_and_temporary_public_state() {
         .upsert_cell(
             cell_form,
             CellData {
-                faction_rank: -1,
+                ownership: openfnv_data::CellOwnership {
+                    faction_rank: -1,
+                    ..openfnv_data::CellOwnership::default()
+                },
                 ..CellData::default()
             },
             None,

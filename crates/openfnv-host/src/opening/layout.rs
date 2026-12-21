@@ -2,6 +2,7 @@
 
 use crate::ui::{absolute_position, column_flex, hidden_display};
 
+use bevy::prelude::Node as UiNode;
 use bevy::prelude::*;
 
 use super::{ACCENT, DIALOGUE_WIDTH, HINT, MENU_WIDTH, MODAL_WIDTH, PANEL, PanelKind, TextKind};
@@ -58,25 +59,32 @@ fn spawn_modal(root: &mut ChildSpawnerCommands<'_>) {
     });
 }
 
-/// Panel entity bundle with its background, hidden visibility and role marker.
+/// Layout, background and hidden visibility shared by opening panels.
 #[derive(Bundle)]
-struct PanelBundle {
+struct PanelVisuals {
     /// Absolute panel layout node with its anchored offsets.
-    node: Node,
+    node: UiNode,
 
     /// Panel background colour drawn behind child text.
     background: BackgroundColor,
 
     /// Initial hidden visibility until the opening state reveals the panel.
     visibility: Visibility,
+}
+
+/// Panel entity bundle with its visuals and role marker.
+#[derive(Bundle)]
+struct PanelBundle {
+    /// Node, background and visibility of the panel.
+    visuals: PanelVisuals,
 
     /// Panel role consumed by the opening visibility system.
     kind: PanelKind,
 }
 
-/// Text entity bundle tagged with the opening text role it displays.
+/// Text payload, font and colour shared by opening text nodes.
 #[derive(Bundle)]
-struct TextNodeBundle {
+struct TextVisuals {
     /// Text payload written by the opening view system.
     text: Text,
 
@@ -85,6 +93,13 @@ struct TextNodeBundle {
 
     /// Foreground colour configured for this text role.
     color: TextColor,
+}
+
+/// Text entity bundle tagged with the opening text role it displays.
+#[derive(Bundle)]
+struct TextNodeBundle {
+    /// Text payload, font and colour of the node.
+    visuals: TextVisuals,
 
     /// Opening text role consumed by the view system.
     kind: TextKind,
@@ -93,20 +108,22 @@ struct TextNodeBundle {
 /// Builds a hidden panel node anchored at an absolute position.
 fn panel_node(left: Val, top: Val, width: f32, kind: PanelKind) -> PanelBundle {
     PanelBundle {
-        node: Node {
-            position_type: absolute_position(),
-            left,
-            top,
-            width: Val::Px(width),
-            margin: UiRect::left(Val::Px(-width / 2.0)),
-            padding: UiRect::all(Val::Px(22.0)),
-            flex_direction: column_flex(),
-            row_gap: Val::Px(12.0),
-            display: hidden_display(),
-            ..Node::default()
+        visuals: PanelVisuals {
+            node: UiNode {
+                position_type: absolute_position(),
+                left,
+                top,
+                width: Val::Px(width),
+                margin: UiRect::left(Val::Px(-width / 2.0)),
+                padding: UiRect::all(Val::Px(22.0)),
+                flex_direction: column_flex(),
+                row_gap: Val::Px(12.0),
+                display: hidden_display(),
+                ..UiNode::default()
+            },
+            background: BackgroundColor(PANEL),
+            visibility: Visibility::Hidden,
         },
-        background: BackgroundColor(PANEL),
-        visibility: Visibility::Hidden,
         kind,
     }
 }
@@ -114,9 +131,11 @@ fn panel_node(left: Val, top: Val, width: f32, kind: PanelKind) -> PanelBundle {
 /// Builds one marked text bundle for the opening overlay.
 fn text_node(content: &str, size: f32, color: Color, kind: TextKind) -> TextNodeBundle {
     TextNodeBundle {
-        text: Text::new(content),
-        font: crate::ui::font(size),
-        color: TextColor(color),
+        visuals: TextVisuals {
+            text: Text::new(content),
+            font: crate::ui::font(size),
+            color: TextColor(color),
+        },
         kind,
     }
 }

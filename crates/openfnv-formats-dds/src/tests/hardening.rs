@@ -35,8 +35,8 @@ fn level_size(width: u32, height: u32, depth: u32, format: u32, bits: u32) -> us
 
 #[test]
 fn rejects_absurd_dimensions_and_depth_with_checked_sizes() {
-    let dxt5 = Dds::from_bytes(texture(u32::MAX, u32::MAX, 1, four_cc(b"DXT5"), 0, 0));
-    assert!(matches!(dxt5, Err(DdsError::Truncated { .. })));
+    let compressed = Dds::from_bytes(texture(u32::MAX, u32::MAX, 1, four_cc(b"DXT5"), 0, 0));
+    assert!(matches!(compressed, Err(DdsError::Truncated { .. })));
 
     let depth = Dds::from_bytes(texture_with_depth(
         u32::MAX,
@@ -90,12 +90,12 @@ fn preserves_cubemap_faces_and_rejects_dx10_array_headers() {
     assert_eq!(dds.levels()[0].size, 8);
     assert_eq!(dds.data().len(), 48);
 
-    let mut dx10 = header(4, 4, 1, 1, four_cc(b"DX10"), 0);
-    dx10.extend_from_slice(&[0u8; 20]);
-    write_u32(&mut dx10, 140, u32::MAX);
+    let mut array_header = header(4, 4, 1, 1, four_cc(b"DX10"), 0);
+    array_header.extend_from_slice(&[0u8; 20]);
+    write_u32(&mut array_header, 140, u32::MAX);
 
     assert!(matches!(
-        Dds::from_bytes(dx10),
+        Dds::from_bytes(array_header),
         Err(DdsError::UnsupportedFormat { .. })
     ));
 }

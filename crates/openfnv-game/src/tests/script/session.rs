@@ -100,13 +100,15 @@ fn weather_script() -> Script {
 
 fn weather(name: &str) -> Weather {
     let mut weather_data = openfnv_data::WeatherData::default();
-
     weather_data.set_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128));
     weather_data.set_flags(0x04);
 
     Weather {
-        editor_id: Some(name.to_string()),
-        weather_data,
+        packed: weather_data,
+        identity: openfnv_data::WeatherIdentity {
+            precipitation_model: None,
+            editor_id: Some(name.to_string()),
+        },
         ..Weather::default()
     }
 }
@@ -129,13 +131,13 @@ fn add_weather_forms(world: &mut World) {
     world.set_weather(wet, weather("Wet")).expect("wet");
 
     let mut clear = weather("Dry");
-    clear.weather_data.set_flags(0);
+    clear.packed.set_flags(0);
     world.set_weather(dry, clear).expect("dry");
 
     let climate_data = Climate {
         weathers: vec![ClimateWeather {
             weather: FormId::from_raw(0x0802),
-            chance: 100,
+            fallback: openfnv_data::ClimateChance { chance: 100 },
             global: None,
         }],
         ..Climate::default()
@@ -160,8 +162,10 @@ fn add_script_global(world: &mut World) {
         .set_global(
             global,
             Global {
-                editor_id: Some("Height".to_string()),
-                value: 5.0,
+                data: openfnv_data::GlobalData {
+                    editor_id: Some("Height".to_string()),
+                    value: 5.0,
+                },
                 ..Global::default()
             },
         )
@@ -195,8 +199,11 @@ fn add_rain_reference(world: &mut World, cell: CellHandle) {
                 editor_id: Some("TestRainRef".to_string()),
                 base: FormId::from_raw(0x0809),
                 transform: Transform::new(Position::new(100.0, 200.0, 300.0), Rotation::ZERO),
-                scale: 1.0,
-                initially_disabled: true,
+                metadata: openfnv_data::ReferenceMetadata {
+                    scale: 1.0,
+                    initially_disabled: true,
+                    ..openfnv_data::ReferenceMetadata::default()
+                },
                 enable_parent: None,
                 teleport: None,
                 ..Default::default()

@@ -1,7 +1,6 @@
 //! quest
 
-use super::super::{flag, prelude::*};
-use crate::state::ScriptAction;
+use super::super::prelude::*;
 
 /// Returns a quest's current stage.
 #[derive(Debug, ObscriptCommand)]
@@ -40,12 +39,12 @@ struct SetStage {
 
     /// Quest stage number to record and queue.
     #[arg(integer)]
-    stage: i32,
+    stage: StageArg,
 }
 
 impl ExecuteCommand for SetStage {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.set_stage(self.quest, self.stage)?;
+        context.host.set_stage(self.quest, self.stage.value())?;
 
         Ok(0.0)
     }
@@ -67,12 +66,15 @@ struct GetStageDone {
 
     /// Stage checked.
     #[arg(integer)]
-    stage: i32,
+    stage: StageArg,
 }
 
 impl ExecuteCommand for GetStageDone {
     fn execute(self, context: &mut CommandContext<'_>) -> Result<f64, ScriptError> {
-        context.host.stage_done(self.quest, self.stage).map(flag)
+        context
+            .host
+            .stage_done(self.quest, self.stage.value())
+            .map(flag)
     }
 }
 

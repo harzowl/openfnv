@@ -1,14 +1,18 @@
 //! Session state stored in an OpenFNV save.
 
+use std::ops::{Deref, DerefMut};
+
 use openfnv_core::FormId;
-use openfnv_data::{ActorValue, ByteRgba, CellGrid, Transform};
+use openfnv_data::{CellGrid, InventoryStackCore, Transform};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::header::Header;
 
+mod character;
 mod script;
 
+pub use character::*;
 pub use script::*;
 
 /// Where the player was when the save was made.
@@ -33,6 +37,14 @@ pub enum Place {
     },
 }
 
+/// Numeric value stored for one changed global.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct GlobalValue {
+    /// Saved numeric value.
+    #[serde(default)]
+    pub value: f32,
+}
+
 /// One changed global value stored in a save.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct ChangedGlobal {
@@ -41,32 +53,43 @@ pub struct ChangedGlobal {
     pub form: FormId,
 
     /// Saved numeric value.
-    pub value: f32,
+    #[serde(flatten)]
+    pub amount: GlobalValue,
+}
+
+impl Deref for ChangedGlobal {
+    type Target = GlobalValue;
+
+    fn deref(&self) -> &Self::Target {
+        &self.amount
+    }
+}
+
+impl DerefMut for ChangedGlobal {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.amount
+    }
 }
 
 /// One saved inventory stack on a holder reference.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SavedInventoryStack {
-    /// Base item form.
-    #[serde(with = "crate::serde_fields::form_id")]
-    pub item: FormId,
+    /// Shared item, state and source links.
+    pub core: InventoryStackCore,
+}
 
-    /// Stack count.
-    pub count: i32,
+impl Deref for SavedInventoryStack {
+    type Target = InventoryStackCore;
 
-    /// Condition fraction.
-    pub condition: f32,
+    fn deref(&self) -> &Self::Target {
+        &self.core
+    }
+}
 
-    /// Whether the stack was equipped.
-    pub equipped: bool,
-
-    /// Optional owner form attached to the stack.
-    #[serde(with = "crate::serde_fields::option_form_id")]
-    pub owner: Option<FormId>,
-
-    /// Optional leveled item list source.
-    #[serde(with = "crate::serde_fields::option_form_id")]
-    pub leveled_item: Option<FormId>,
+impl DerefMut for SavedInventoryStack {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.core
+    }
 }
 
 /// Saved runtime inventory for one holder form.
@@ -81,15 +104,38 @@ pub struct SavedInventory {
     pub stacks: Vec<SavedInventoryStack>,
 }
 
+/// Overridden numeric value of one item base.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemBaseValue {
+    /// Overridden base value.
+    #[serde(default)]
+    pub value: i32,
+}
+
 /// Saved item base value override.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedItemValue {
-    /// Item base form.
+    /// Form of the item whose base value is overridden.
     #[serde(with = "crate::serde_fields::form_id")]
     pub item: FormId,
 
     /// Overridden base value.
-    pub value: i32,
+    #[serde(flatten)]
+    pub amount: ItemBaseValue,
+}
+
+impl Deref for SavedItemValue {
+    type Target = ItemBaseValue;
+
+    fn deref(&self) -> &Self::Target {
+        &self.amount
+    }
+}
+
+impl DerefMut for SavedItemValue {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.amount
+    }
 }
 
 /// Saved inventory-related reference overrides.
@@ -145,151 +191,6 @@ impl SaveInventoryState {
             && self.references.is_empty()
             && self.amount_sold_stolen == 0
             && !self.pc_can_use_power_armor
-    }
-}
-
-/// Saved player sex.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum SavedSex {
-    /// Male player.
-    #[default]
-    Male,
-
-    /// Female player.
-    Female,
-}
-
-/// Saved seven SPECIAL attributes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct SavedSpecial {
-    /// Strength SPECIAL score driving melee damage and carry weight.
-    #[serde(default)]
-    pub strength: u8,
-
-    /// Perception SPECIAL score governing accuracy and exploration skills.
-    #[serde(default)]
-    pub perception: u8,
-
-    /// Endurance SPECIAL score driving health and survival skills.
-    #[serde(default)]
-    pub endurance: u8,
-
-    /// Charisma SPECIAL score governing dialogue and barter skills.
-    #[serde(default)]
-    pub charisma: u8,
-
-    /// Intelligence SPECIAL score governing technical and medical skills.
-    #[serde(default)]
-    pub intelligence: u8,
-
-    /// Agility SPECIAL score driving action points and ranged skills.
-    #[serde(default)]
-    pub agility: u8,
-
-    /// Luck SPECIAL score affecting critical chance and all skills.
-    #[serde(default)]
-    pub luck: u8,
-}
-
-/// Saved committed appearance preset selections.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct SavedAppearance {
-    /// Selected face preset index.
-    #[serde(default)]
-    pub face_preset: u16,
-
-    /// Selected hair style form.
-    #[serde(default, with = "crate::serde_fields::option_form_id")]
-    pub hair_style: Option<FormId>,
-
-    /// Hair colour as packed red, green, blue and alpha bytes.
-    #[serde(default, with = "crate::serde_fields::byte_rgba")]
-    pub hair_color: ByteRgba,
-
-    /// Selected eye colour form.
-    #[serde(default, with = "crate::serde_fields::option_form_id")]
-    pub eye_color: Option<FormId>,
-
-    /// Selected skin tone index.
-    #[serde(default)]
-    pub skin_tone: u8,
-}
-
-/// Saved player identity, character creation and progression state.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SaveCharacterState {
-    /// Player full name.
-    #[serde(default)]
-    pub name: String,
-
-    /// Player sex.
-    #[serde(default)]
-    pub sex: SavedSex,
-
-    /// Player race form.
-    #[serde(default, with = "crate::serde_fields::option_form_id")]
-    pub race: Option<FormId>,
-
-    /// Allocated SPECIAL attributes.
-    #[serde(default)]
-    pub special: SavedSpecial,
-
-    /// Committed tag skills in selection order.
-    #[serde(default, with = "crate::serde_fields::actor_value_list")]
-    pub tags: Vec<ActorValue>,
-
-    /// Selected trait perk forms.
-    #[serde(default, with = "crate::serde_fields::form_id_list")]
-    pub traits: Vec<FormId>,
-
-    /// Whether Hardcore survival mechanics are enabled.
-    #[serde(default)]
-    pub hardcore: bool,
-
-    /// Character level.
-    #[serde(default)]
-    pub level: u32,
-
-    /// Current experience points.
-    #[serde(default)]
-    pub xp: u32,
-
-    /// Committed appearance preset selections.
-    #[serde(default)]
-    pub appearance: SavedAppearance,
-}
-
-impl Default for SaveCharacterState {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            sex: SavedSex::Male,
-            race: None,
-            special: SavedSpecial::default(),
-            tags: Vec::new(),
-            traits: Vec::new(),
-            hardcore: false,
-            level: 0,
-            xp: 0,
-            appearance: SavedAppearance::default(),
-        }
-    }
-}
-
-impl SaveCharacterState {
-    /// Returns whether every field is at its default empty value.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.name.is_empty()
-            && self.sex == SavedSex::Male
-            && self.race.is_none()
-            && self.special == SavedSpecial::default()
-            && self.tags.is_empty()
-            && self.traits.is_empty()
-            && !self.hardcore
-            && self.level == 0
-            && self.xp == 0
-            && self.appearance == SavedAppearance::default()
     }
 }
 

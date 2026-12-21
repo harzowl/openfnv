@@ -2,18 +2,50 @@
 
 use std::sync::Arc;
 
-use super::{CancelToken, JobPhase, JobStatus};
+use super::{CancelToken, JobCounters, JobPhase, JobStatus};
+
+/// One accepted request payload and the generation assigned to it.
+pub(super) struct PendingRequest<K, Re> {
+    /// Caller-defined key echoed in the response.
+    key: Arc<K>,
+
+    /// Generation assigned to the request.
+    generation: u64,
+
+    /// Request payload shared between the queue and retry state.
+    request: Arc<Re>,
+}
+
+impl<K, Re> PendingRequest<K, Re> {
+    /// Pairs a caller key and payload with the generation that accepted them.
+    fn new(key: Arc<K>, generation: u64, request: Arc<Re>) -> Self {
+        Self {
+            key,
+            generation,
+            request,
+        }
+    }
+
+    /// Returns the generation assigned to this request.
+    pub(super) const fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Returns the request payload by reference.
+    pub(super) fn request(&self) -> &Re {
+        &self.request
+    }
+
+    /// Unwraps the caller-defined key for a completed response.
+    pub(super) fn into_key(self) -> Arc<K> {
+        self.key
+    }
+}
 
 /// Request envelope stored in the single pending slot.
 pub(super) struct Pending<Re, K> {
-    /// Caller-defined key echoed in the response.
-    pub(super) key: Arc<K>,
-
-    /// Generation assigned to the request.
-    pub(super) generation: u64,
-
-    /// Request payload shared between the queue and retry state.
-    pub(super) request: Arc<Re>,
+    /// Accepted request payload with its key and generation.
+    pub(super) accepted: PendingRequest<K, Re>,
 
     /// Cancellation flag shared with the worker.
     pub(super) cancel: CancelToken,
@@ -27,14 +59,11 @@ pub(super) struct JobState<K, Re> {
     /// Last key accepted through `submit_if_changed`.
     accepted_key: Option<K>,
 
-    /// Generation of the latest accepted request.
-    generation: u64,
+    /// Generation and retry counters for the latest generation.
+    counters: JobCounters,
 
     /// Request payload kept so a failed job can be retried without cloning it.
     last_request: Option<Arc<Re>>,
-
-    /// Retry attempts already scheduled for the latest generation.
-    retries: u32,
 
     /// Cancellation token for the currently running or queued attempt.
     current_cancel: Option<CancelToken>,
@@ -51,9 +80,8 @@ impl<K, Re> Default for JobState<K, Re> {
         Self {
             key: None,
             accepted_key: None,
-            generation: 0,
+            counters: JobCounters::default(),
             last_request: None,
-            retries: 0,
             current_cancel: None,
             phase: JobPhase::Idle,
             last_error: None,
@@ -84,7 +112,7 @@ impl<K, Re> JobState<K, Re> {
 
     /// Returns the latest accepted generation.
     pub(super) fn generation(&self) -> u64 {
-        self.generation
+        self.counters.generation()
     }
 
     /// Builds the observable lifecycle status, upgrading queued work to running.
@@ -97,8 +125,7 @@ impl<K, Re> JobState<K, Re> {
 
         JobStatus {
             phase,
-            generation: self.generation,
-            retries: self.retries,
+            counters: self.counters,
             last_error: self.last_error.clone(),
         }
     }
@@ -112,17 +139,14 @@ impl<K, Re> JobState<K, Re> {
 impl<K: Clone + PartialEq, Re> JobState<K, Re> {
     /// Accepts one request, superseding the previous attempt's token.
     pub(super) fn accept(&mut self, key: K, request: Re) -> Pending<Re, K> {
-        self.generation = self.generation.wrapping_add(1);
-        self.retries = 0;
+        let generation = self.counters.begin_generation();
         self.last_error = None;
 
         let key = Arc::new(key);
         let request = Arc::new(request);
         let cancel = CancelToken::new();
         let pending = Pending {
-            key: Arc::clone(&key),
-            generation: self.generation,
-            request: Arc::clone(&request),
+            accepted: PendingRequest::new(Arc::clone(&key), generation, Arc::clone(&request)),
             cancel: cancel.clone(),
         };
 
@@ -147,22 +171,19 @@ impl<K: Clone + PartialEq, Re> JobState<K, Re> {
 
     /// Schedules the next retry attempt, or fails once retries are exhausted.
     pub(super) fn retry(&mut self, max_retries: u32) -> Option<Pending<Re, K>> {
-        if self.retries >= max_retries {
+        if !self.counters.try_retry(max_retries) {
             self.phase = JobPhase::Failed;
 
             return None;
         }
 
-        self.retries += 1;
         self.phase = JobPhase::Retrying;
 
         let key = self.key.take()?;
         let request = self.last_request.clone()?;
         let cancel = CancelToken::new();
         let pending = Pending {
-            key,
-            generation: self.generation,
-            request,
+            accepted: PendingRequest::new(key, self.counters.generation(), request),
             cancel: cancel.clone(),
         };
 
@@ -192,20 +213,20 @@ mod tests {
 
         let first = state.accept(1, 10);
 
-        assert_eq!(first.generation, 1);
+        assert_eq!(first.accepted.generation(), 1);
         assert_eq!(state.generation(), 1);
         assert_eq!(state.status(true).phase, JobPhase::Running);
 
         let retry = state.retry(1).expect("retry");
-        let retry_key = *retry.key;
-        let retry_request = *retry.request;
-        let retry_generation = retry.generation;
+        let retry_key = *retry.accepted.key;
+        let retry_request = *retry.accepted.request();
+        let retry_generation = retry.accepted.generation();
         let retry_cancel = retry.cancel.clone();
 
         assert_eq!(retry_key, 1);
         assert_eq!(retry_request, 10);
         assert_eq!(retry_generation, 1);
-        assert_eq!(state.status(false).retries, 1);
+        assert_eq!(state.status(false).retries(), 1);
         assert_eq!(state.status(false).phase, JobPhase::Queued);
 
         state.record_error("transient".to_owned());

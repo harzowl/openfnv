@@ -103,9 +103,17 @@ fn sphere_sweep_lists_every_touched_reference_nearest_first() {
     assert_eq!(hits.len(), 2);
     assert_eq!(hits[0].owner, Some(near_owner));
     assert_eq!(hits[1].owner, Some(far_owner));
-    assert!((hits[0].distance - 114.0).abs() < 0.01, "{:?}", hits[0]);
+    assert!(
+        (hits[0].distance.value() - 114.0).abs() < 0.01,
+        "{:?}",
+        hits[0]
+    );
     assert!((hits[0].point.y - 130.0).abs() < 0.01, "{:?}", hits[0]);
-    assert!((hits[1].distance - 214.0).abs() < 0.01, "{:?}", hits[1]);
+    assert!(
+        (hits[1].distance.value() - 214.0).abs() < 0.01,
+        "{:?}",
+        hits[1]
+    );
 }
 
 #[test]

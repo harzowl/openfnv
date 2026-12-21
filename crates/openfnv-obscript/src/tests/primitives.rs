@@ -3,6 +3,7 @@
 use openfnv_core::GameTime;
 use openfnv_test_support::script::{arguments as params, integer_arg, ref_arg, z_number};
 
+use super::mock::MockHost;
 use super::{call_command, command_fixture};
 use crate::vm::bytecode::FIRST_FUNCTION;
 
@@ -11,6 +12,17 @@ fn assert_close(actual: f64, expected: f64) {
         (actual - expected).abs() < 1e-4,
         "expected {expected}, got {actual}"
     );
+}
+
+fn request_time_multiplier(
+    script: &openfnv_data::Script,
+    locals: &crate::vm::locals::Locals,
+    host: &mut MockHost,
+    parts: &[Vec<u8>],
+) {
+    let args = params(parts);
+    call_command(FIRST_FUNCTION + 0x186, None, &args, script, locals, host)
+        .expect("SetGlobalTimeMultiplier");
 }
 
 #[test]
@@ -85,28 +97,15 @@ fn reads_globals_and_requests_time_multiplier_changes() {
     .expect("missing GetGlobalValue");
     assert_eq!(missing, -1.0);
 
-    let with_audio = params(&[z_number(0.5), integer_arg(1)]);
-    call_command(
-        FIRST_FUNCTION + 0x186,
-        None,
-        &with_audio,
+    request_time_multiplier(
         &script,
         &locals,
         &mut host,
-    )
-    .expect("SetGlobalTimeMultiplier");
+        &[z_number(0.5), integer_arg(1)],
+    );
     assert_eq!(host.time_multiplier, Some((0.5, true)));
 
-    let without_audio = params(&[z_number(2.0)]);
-    call_command(
-        FIRST_FUNCTION + 0x186,
-        None,
-        &without_audio,
-        &script,
-        &locals,
-        &mut host,
-    )
-    .expect("SetGlobalTimeMultiplier default");
+    request_time_multiplier(&script, &locals, &mut host, &[z_number(2.0)]);
     assert_eq!(host.time_multiplier, Some((2.0, false)));
 }
 
