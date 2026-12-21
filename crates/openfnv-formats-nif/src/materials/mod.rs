@@ -106,13 +106,13 @@ pub(crate) struct ShaderHeader {
     pub(crate) environment_scale: f32,
 }
 
-/// Opens a shader block of the expected type and reads its shared header.
+/// Opens a shader block of the expected kind and reads its shared header.
 pub(crate) fn read_shader_block<'a>(
     nif: &'a Nif,
     block: Block,
-    expected: &str,
+    expected: BlockKind,
 ) -> Result<Option<(Cursor<'a>, ShaderHeader)>> {
-    if nif.block_type(block) != Some(expected) {
+    if nif.block_kind(block) != Some(expected) {
         return Ok(None);
     }
 
@@ -145,7 +145,7 @@ impl Nif {
     /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
     pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
         let Some((mut cursor, header)) =
-            read_shader_block(self, block, "BSShaderPPLightingProperty")?
+            read_shader_block(self, block, BlockKind::ShaderLightingProperty)?
         else {
             return Ok(None);
         };
@@ -174,7 +174,7 @@ impl Nif {
 
     /// Parses a `NiMaterialProperty`; returns `None` for another block type.
     pub fn parse_material_property(&self, block: Block) -> Result<Option<MaterialProperty>> {
-        if self.block_type(block) != Some("NiMaterialProperty") {
+        if self.block_kind(block) != Some(BlockKind::MaterialProperty) {
             return Ok(None);
         }
 
@@ -200,7 +200,7 @@ impl Nif {
 
     /// Parses a `BSShaderTextureSet`; returns `None` for another block type.
     pub fn parse_texture_set(&self, block: Block) -> Result<Option<TextureSet>> {
-        if self.block_type(block) != Some("BSShaderTextureSet") {
+        if self.block_kind(block) != Some(BlockKind::ShaderTextureSet) {
             return Ok(None);
         }
 

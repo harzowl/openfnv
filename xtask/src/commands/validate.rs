@@ -181,25 +181,7 @@ fn check_status_metadata(definition: &Definition, failures: &mut Vec<String>) {
 
 /// Returns whether a blocker identifier names a tracked prerequisite subsystem.
 fn known_blocker(value: &str) -> bool {
-    matches!(
-        value,
-        "inventory"
-            | "quests"
-            | "combat"
-            | "ai"
-            | "ui"
-            | "renderer"
-            | "audio"
-            | "physics"
-            | "world"
-            | "settings"
-            | "script"
-            | "attachments"
-            | "ownership"
-            | "crime"
-            | "progression"
-            | "leveled_actors"
-    )
+    openfnv_obscript::CommandBlocker::from_id(value).is_some()
 }
 
 /// Requires descriptions for console and implemented declarations.

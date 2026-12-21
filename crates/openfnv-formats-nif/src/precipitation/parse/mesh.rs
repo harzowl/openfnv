@@ -3,7 +3,7 @@
 use crate::precipitation::PrecipitationMesh;
 use crate::prelude::*;
 
-use super::{block_at, is_node_type};
+use super::block_at;
 
 /// Resolves geometry from a shape block or a node's first child shape.
 ///
@@ -15,15 +15,15 @@ pub(super) fn resolve_mesh(
     tri_shape_data_only: bool,
 ) -> Result<Option<PrecipitationMesh>> {
     let block = block_at(nif, block_index)?;
-    let Some(type_name) = nif.block_type(block) else {
+    let Some(kind) = nif.block_kind(block) else {
         return Ok(None);
     };
 
-    if crate::scene::shape::is_shape(type_name) {
+    if kind.is_shape() {
         return shape_mesh(nif, block, tri_shape_data_only);
     }
 
-    if !is_node_type(type_name) {
+    if !kind.is_node() {
         return Ok(None);
     }
 
@@ -34,11 +34,11 @@ pub(super) fn resolve_mesh(
         return Ok(None);
     };
     let first_block = block_at(nif, first)?;
-    let Some(first_type) = nif.block_type(first_block) else {
+    let Some(first_kind) = nif.block_kind(first_block) else {
         return Ok(None);
     };
 
-    if !crate::scene::shape::is_shape(first_type) {
+    if !first_kind.is_shape() {
         return Ok(None);
     }
 
@@ -51,11 +51,11 @@ fn shape_mesh(
     block: Block,
     tri_shape_data_only: bool,
 ) -> Result<Option<PrecipitationMesh>> {
-    let Some(type_name) = nif.block_type(block) else {
+    let Some(kind) = nif.block_kind(block) else {
         return Ok(None);
     };
 
-    if tri_shape_data_only && type_name != "NiTriShape" {
+    if tri_shape_data_only && kind != BlockKind::TriShape {
         return Ok(None);
     }
 
@@ -67,7 +67,7 @@ fn shape_mesh(
     };
     let data_block = block_at(nif, data_index)?;
 
-    if tri_shape_data_only && nif.block_type(data_block) != Some("NiTriShapeData") {
+    if tri_shape_data_only && nif.block_kind(data_block) != Some(BlockKind::TriShapeData) {
         return Ok(None);
     }
 

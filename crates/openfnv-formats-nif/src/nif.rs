@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::block::BlockKind;
 use crate::cursor::{Cursor, LENGTH_PREFIX_BYTES};
 use crate::error::{NifError, Result};
 
@@ -301,6 +302,16 @@ impl Nif {
         self.block_types
             .get(usize::from(block.type_index()))
             .map(String::as_str)
+    }
+
+    /// Resolves the block's type name to the canonical taxonomy variant.
+    ///
+    /// Returns `None` when the type name is absent from [`BlockKind`]; callers
+    /// that must distinguish unknown types from known-but-ignored blocks use
+    /// this lookup instead of comparing raw names.
+    #[must_use]
+    pub fn block_kind(&self, block: Block) -> Option<BlockKind> {
+        self.block_type(block).and_then(BlockKind::from_name)
     }
 
     /// Borrows the size-table range from the retained file bytes.

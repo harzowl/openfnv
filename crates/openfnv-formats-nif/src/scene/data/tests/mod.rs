@@ -1,4 +1,5 @@
 use super::*;
+use crate::BlockKind;
 
 fn object() -> Object {
     Object {
@@ -40,7 +41,7 @@ fn recognizes_editor_markers() {
 
 #[test]
 fn root_fade_node_ignores_rotation() {
-    let matrix = node_matrix("BSFadeNode", 0, &object());
+    let matrix = node_matrix(BlockKind::FadeNode, 0, &object());
 
     assert_eq!(matrix.first_row, TransformRow::x_row(2.0, 1.0));
     assert_eq!(matrix.second_row, TransformRow::y_row(2.0, 2.0));
@@ -49,7 +50,7 @@ fn root_fade_node_ignores_rotation() {
 
 #[test]
 fn child_fade_node_keeps_rotation() {
-    let matrix = node_matrix("BSFadeNode", 1, &object());
+    let matrix = node_matrix(BlockKind::FadeNode, 1, &object());
 
     assert_eq!(matrix.first_row, TransformRow::y_row(2.0, 1.0));
     assert_eq!(matrix.second_row, TransformRow::x_row(-2.0, 2.0));

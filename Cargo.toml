@@ -17,6 +17,7 @@ members = [
   "crates/openfnv-formats-audio",
   "crates/openfnv-formats-dds",
   "crates/openfnv-formats-nif",
+  "crates/openfnv-formats-nif-derive",
   "crates/openfnv-loader",
   "crates/openfnv-models",
   "crates/openfnv-obscript",

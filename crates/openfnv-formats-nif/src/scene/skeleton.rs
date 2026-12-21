@@ -43,10 +43,10 @@ impl Nif {
         depth: usize,
         nodes: &mut Vec<SceneNode>,
     ) -> Result<()> {
-        let Some((_block, type_name, node)) = self.checked_node(index, depth)? else {
+        let Some((_block, kind, node)) = self.checked_node(index, depth)? else {
             return Ok(());
         };
-        let local = node_matrix(type_name, depth, &node.object);
+        let local = node_matrix(kind, depth, &node.object);
         let world = parent_world.multiply(&local);
         let current = nodes.len();
 

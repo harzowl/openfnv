@@ -119,7 +119,7 @@ impl Nif {
     /// Parses a `BSShaderNoLightingProperty`; returns `None` for another block type.
     pub fn parse_no_lighting_property(&self, block: Block) -> Result<Option<NoLightingProperty>> {
         let Some((mut cursor, header)) =
-            read_shader_block(self, block, "BSShaderNoLightingProperty")?
+            read_shader_block(self, block, BlockKind::ShaderNoLightingProperty)?
         else {
             return Ok(None);
         };
@@ -141,7 +141,7 @@ impl Nif {
 
     /// Parses a `NiSourceTexture`; returns `None` for another block type.
     pub fn parse_source_texture(&self, block: Block) -> Result<Option<SourceTexture>> {
-        if self.block_type(block) != Some("NiSourceTexture") {
+        if self.block_kind(block) != Some(BlockKind::SourceTexture) {
             return Ok(None);
         }
 
@@ -171,7 +171,7 @@ impl Nif {
 
     /// Parses a `NiTexturingProperty`; returns `None` for another block type.
     pub fn parse_texturing_property(&self, block: Block) -> Result<Option<TexturingProperty>> {
-        if self.block_type(block) != Some("NiTexturingProperty") {
+        if self.block_kind(block) != Some(BlockKind::TexturingProperty) {
             return Ok(None);
         }
 

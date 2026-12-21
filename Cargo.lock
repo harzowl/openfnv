@@ -4171,8 +4171,18 @@ version = "0.1.0"
 dependencies = [
  "openfnv-core",
  "openfnv-formats-bsa",
+ "openfnv-formats-nif-derive",
  "openfnv-test-support",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "openfnv-formats-nif-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -6768,6 +6778,8 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "openfnv-formats-nif",
+ "openfnv-obscript",
  "openfnv-settings",
  "proc-macro2",
  "repo-kit-checks",

@@ -52,12 +52,17 @@ fn check() -> std::process::ExitCode {
 
 /// Runs the shared `repo-kit` Rust checks with OpenFNV roots and spellings.
 fn shared_failures() -> Vec<String> {
-    let generated_spellings = openfnv_settings::Settings::SECTIONS
+    let mut generated_spellings: Vec<String> = openfnv_settings::Settings::SECTIONS
         .iter()
         .flat_map(|section| section.fields)
         .flat_map(|field| field.values)
         .map(|value| value.name.to_string())
         .collect();
+    generated_spellings.extend(
+        openfnv_formats_nif::BlockKind::NAMES
+            .iter()
+            .map(|name| (*name).to_string()),
+    );
 
     let config = Config {
         roots: roots(),

@@ -26,7 +26,7 @@ pub(super) fn parse_system(
     candidate: SystemCandidate,
 ) -> Result<Option<PrecipitationSystem>> {
     let block = block_at(nif, candidate.block)?;
-    let Some(type_name) = nif.block_type(block) else {
+    let Some(kind) = nif.block_kind(block) else {
         return Ok(None);
     };
     let (object, mut cursor) = nif.read_object_prefix(block)?;
@@ -49,7 +49,7 @@ pub(super) fn parse_system(
     else {
         return Ok(None);
     };
-    let Some(template) = resolve_template(type_name, modifiers.template) else {
+    let Some(template) = resolve_template(kind, modifiers.template) else {
         return Ok(None);
     };
     let gravity = resolve_gravity(graph, world, modifiers.gravity);
@@ -188,7 +188,8 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
             | ParsedModifierKind::Gravity { .. }
             | ParsedModifierKind::GrowFade { .. }
             | ParsedModifierKind::MeshUpdate { .. }
-            | ParsedModifierKind::Other => {}
+            | ParsedModifierKind::Ignored
+            | ParsedModifierKind::Unknown => {}
         }
     }
 
@@ -287,12 +288,12 @@ fn emitter_for_controller(
         .map(|(_, emitter)| emitter)
 }
 
-/// Selects the template geometry for one system type.
+/// Selects the template geometry for one system kind.
 fn resolve_template(
-    type_name: &str,
+    kind: BlockKind,
     template: Option<PrecipitationMesh>,
 ) -> Option<PrecipitationTemplate> {
-    if type_name != "NiMeshParticleSystem" {
+    if kind != BlockKind::MeshParticleSystem {
         return Some(PrecipitationTemplate::Quad);
     }
 

@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
+openfnv-formats-nif-derive = { version = "0.1.0", path = "../openfnv-formats-nif-derive" }
 thiserror.workspace = true
 
 [dev-dependencies]

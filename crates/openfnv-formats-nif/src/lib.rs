@@ -2,11 +2,13 @@
 
 //! Reader for the Gamebryo NIF container used by Fallout: New Vegas.
 //!
-//! The first slice parses the header, block type names, per-block index,
-//! string table, groups, block extents and footer roots. Typed block bodies
-//! and the scene graph come later.
+//! The reader parses the header, block type names, per-block index, string
+//! table, groups, block extents and footer roots, then decodes typed block
+//! bodies and the scene graph. Serialized block type names are owned by
+//! [`BlockKind`] and resolved through [`Nif::block_kind`].
 
 mod additional;
+mod block;
 mod collision;
 mod cursor;
 mod error;
@@ -22,6 +24,7 @@ mod scene;
 mod tests;
 
 pub use additional::{AdditionalChannel, AdditionalGeometry};
+pub use block::BlockKind;
 pub use collision::{BodyOffset, CollisionBody, CollisionObject, CollisionShape, RigidBody};
 pub use error::{NifError, Result};
 pub use materials::properties::{Alpha, Property, Shade, Specular, Stencil, ZBuffer};

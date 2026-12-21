@@ -1,5 +1,6 @@
 //! Shared NIF test builders and helpers.
 
+mod block;
 mod geometry;
 mod hardening;
 mod materials;

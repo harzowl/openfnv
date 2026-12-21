@@ -43,16 +43,6 @@ pub(crate) fn parse_model(nif: &Nif) -> Result<PrecipitationModel> {
     Ok(PrecipitationModel { systems })
 }
 
-/// Returns whether a block type is a supported particle system.
-pub(super) fn is_particle_system(type_name: &str) -> bool {
-    matches!(type_name, "NiParticleSystem" | "NiMeshParticleSystem")
-}
-
-/// Returns whether a block type may be a NIF model root node.
-pub(super) fn is_node_type(type_name: &str) -> bool {
-    crate::scene::is_node(type_name)
-}
-
 /// Selects root particle systems and the first particle system under a root
 /// child node, preserving model order and avoiding duplicate blocks.
 fn select_candidates(nif: &Nif, graph: &walk::Graph) -> Result<Vec<SystemCandidate>> {
@@ -61,16 +51,16 @@ fn select_candidates(nif: &Nif, graph: &walk::Graph) -> Result<Vec<SystemCandida
 
     for root in nif.roots() {
         let root = *root as u32;
-        let Some(type_name) = nif.block_type(block_at(nif, root)?) else {
+        let Some(kind) = nif.block_kind(block_at(nif, root)?) else {
             continue;
         };
 
-        if is_particle_system(type_name) {
+        if kind.is_particle_system() {
             push_candidate(graph, root, &mut seen, &mut candidates)?;
             continue;
         }
 
-        if !is_node_type(type_name) {
+        if !kind.is_node() {
             continue;
         }
 
@@ -94,17 +84,17 @@ fn select_root_child(
     seen: &mut HashSet<u32>,
     candidates: &mut Vec<SystemCandidate>,
 ) -> Result<()> {
-    let Some(type_name) = nif.block_type(block_at(nif, child)?) else {
+    let Some(kind) = nif.block_kind(block_at(nif, child)?) else {
         return Ok(());
     };
 
-    if is_particle_system(type_name) {
+    if kind.is_particle_system() {
         push_candidate(graph, child, seen, candidates)?;
 
         return Ok(());
     }
 
-    if !is_node_type(type_name) {
+    if !kind.is_node() {
         return Ok(());
     }
 
@@ -116,8 +106,8 @@ fn select_root_child(
     };
 
     if nif
-        .block_type(block_at(nif, first)?)
-        .is_some_and(is_particle_system)
+        .block_kind(block_at(nif, first)?)
+        .is_some_and(BlockKind::is_particle_system)
     {
         push_candidate(graph, first, seen, candidates)?;
     }
@@ -162,17 +152,23 @@ pub(super) fn block_at(nif: &Nif, index: u32) -> Result<Block> {
         .ok_or(NifError::InvalidReference { index })
 }
 
-/// Opens a block body with its type name, when the type table resolves it.
+/// Opens a block body with its known kind, when the type table resolves it.
+///
+/// The kind is `None` for a type name outside the canonical taxonomy so
+/// callers can distinguish unknown blocks from known kinds they ignore.
 pub(super) fn cursor_for_block<'a>(
     nif: &'a Nif,
     index: u32,
-) -> Result<Option<(Cursor<'a>, &'a str)>> {
+) -> Result<Option<(Cursor<'a>, Option<BlockKind>)>> {
     let block = block_at(nif, index)?;
     let Some(type_name) = nif.block_type(block) else {
         return Ok(None);
     };
 
-    Ok(Some((Cursor::start(nif.block_body(block)), type_name)))
+    Ok(Some((
+        Cursor::start(nif.block_body(block)),
+        BlockKind::from_name(type_name),
+    )))
 }
 
 /// Resolves a nullable string-table index.

@@ -129,7 +129,7 @@ pub(super) fn first_emitter_controller(
             return Ok(None);
         }
 
-        let Some((mut cursor, type_name)) = cursor_for_block(nif, block_index)? else {
+        let Some((mut cursor, kind)) = cursor_for_block(nif, block_index)? else {
             return Ok(None);
         };
         next = optional_ref(&mut cursor, nif)?;
@@ -141,7 +141,7 @@ pub(super) fn first_emitter_controller(
         let _stop = cursor.f32()?;
         let _target = cursor.u32()?;
 
-        if type_name == "NiPSysEmitterCtlr" {
+        if kind == Some(BlockKind::EmitterController) {
             return emitter_controller_fields(nif, &mut cursor).map(Some);
         }
     }
@@ -169,7 +169,7 @@ fn emitter_controller_fields(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<Emitt
 fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     let block = block_at(nif, index)?;
 
-    if nif.block_type(block) != Some("NiFloatInterpolator") {
+    if nif.block_kind(block) != Some(BlockKind::FloatInterpolator) {
         return Ok(FloatInterpolator {
             value: 0.0,
             kind: None,
@@ -189,7 +189,7 @@ fn float_interpolator(nif: &Nif, index: u32) -> Result<FloatInterpolator> {
     };
     let data_block = block_at(nif, data_index)?;
 
-    if nif.block_type(data_block) != Some("NiFloatData") {
+    if nif.block_kind(data_block) != Some(BlockKind::FloatData) {
         return Ok(FloatInterpolator {
             value,
             kind: None,

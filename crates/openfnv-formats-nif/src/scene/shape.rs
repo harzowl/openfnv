@@ -48,7 +48,7 @@ impl Nif {
     /// Parses a block as a geometry shape; returns `None` for every other block
     /// type.
     pub fn parse_shape(&self, block: Block) -> Result<Option<Shape>> {
-        if !self.block_type(block).is_some_and(is_shape) {
+        if !self.block_kind(block).is_some_and(BlockKind::is_shape) {
             return Ok(None);
         }
 
@@ -97,7 +97,7 @@ impl Nif {
     /// Returns an empty list for other blocks or a table that does not add up.
     #[must_use]
     pub fn segments(&self, block: Block) -> Vec<Segment> {
-        if self.block_type(block) != Some("BSSegmentedTriShape") {
+        if self.block_kind(block) != Some(BlockKind::SegmentedTriShape) {
             return Vec::new();
         }
 
@@ -164,12 +164,4 @@ impl Nif {
 
         Vec::new()
     }
-}
-
-/// Returns whether a block type name is a geometry shape.
-pub(crate) fn is_shape(type_name: &str) -> bool {
-    matches!(
-        type_name,
-        "NiTriShape" | "NiTriStrips" | "BSSegmentedTriShape"
-    )
 }
