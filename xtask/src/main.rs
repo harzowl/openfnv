@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use repo_kit_checks::Config;
+use repo_kit_checks::xtask::{Project, run};
 
 mod api;
 mod boundaries;
@@ -14,67 +15,46 @@ mod config_doc;
 
 /// Entry point for the xtask binary.
 fn main() -> std::process::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    run(OpenfnvProject)
+}
 
-    match args.first().map(String::as_str) {
-        None | Some("check") => check(),
-        Some("config-doc") => config_doc::run(args.get(1).map(String::as_str)),
-        Some(command) => {
-            eprintln!("unknown command '{command}'");
+/// OpenFNV-specific configuration, checks and generated-reference commands.
+struct OpenfnvProject;
 
-            std::process::ExitCode::FAILURE
+impl Project for OpenfnvProject {
+    fn configure(&self, config: &mut Config) {
+        let mut generated_spellings: Vec<String> = openfnv_settings::Settings::SECTIONS
+            .iter()
+            .flat_map(|section| section.fields)
+            .flat_map(|field| field.values)
+            .map(|value| value.name.to_string())
+            .collect();
+        generated_spellings.extend(
+            openfnv_formats_nif::BlockKind::NAMES
+                .iter()
+                .map(|name| (*name).to_string()),
+        );
+
+        config.generated_spellings = generated_spellings;
+    }
+
+    fn check(&self, root: &Path) -> Vec<String> {
+        let mut failures = local_api_failures();
+        failures.extend(commands::check(root, &roots()));
+
+        if let Err(error) = config_doc::check() {
+            failures.push(error);
+        }
+
+        failures
+    }
+
+    fn command(&mut self, name: &str, args: &[String]) -> Option<Result<(), String>> {
+        match name {
+            "config-doc" => Some(config_doc::run(args.first().map(String::as_str))),
+            _ => None,
         }
     }
-}
-
-/// Runs the shared checks, OpenFNV API rules and generated-documentation check.
-fn check() -> std::process::ExitCode {
-    let mut failures = shared_failures();
-    failures.extend(local_api_failures());
-    failures.extend(commands::check(Path::new("."), &roots()));
-
-    if let Err(error) = config_doc::check() {
-        failures.push(error);
-    }
-
-    if failures.is_empty() {
-        println!("xtask check: ok");
-
-        return std::process::ExitCode::SUCCESS;
-    }
-
-    for failure in &failures {
-        eprintln!("{failure}");
-    }
-
-    std::process::ExitCode::FAILURE
-}
-
-/// Runs the shared `repo-kit` Rust checks with OpenFNV roots and spellings.
-fn shared_failures() -> Vec<String> {
-    let mut generated_spellings: Vec<String> = openfnv_settings::Settings::SECTIONS
-        .iter()
-        .flat_map(|section| section.fields)
-        .flat_map(|field| field.values)
-        .map(|value| value.name.to_string())
-        .collect();
-    generated_spellings.extend(
-        openfnv_formats_nif::BlockKind::NAMES
-            .iter()
-            .map(|name| (*name).to_string()),
-    );
-
-    let config = Config {
-        roots: roots(),
-        generated_spellings,
-        scalability_exempt_prefixes: vec![
-            PathBuf::from("crates/openfnv-test-support"),
-            PathBuf::from("xtask"),
-        ],
-        ..Config::default()
-    };
-
-    repo_kit_checks::check(&config)
 }
 
 /// Returns the OpenFNV source roots scanned by xtask.

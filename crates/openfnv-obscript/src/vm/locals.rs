@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use openfnv_data::Script;
 
+use crate::runtime::LocalSnapshot;
+
 /// Values for one running script instance.
 ///
 /// The value map is shared with the published remote-locals snapshot and is
@@ -47,14 +49,17 @@ impl Locals {
         }
     }
 
-    /// Returns sorted variable values for snapshot persistence.
-    pub fn snapshot_values(&self) -> Vec<(u32, f64)> {
-        let mut values: Vec<(u32, f64)> = self
+    /// Returns sorted variable snapshots for persistence.
+    pub fn snapshot_values(&self) -> Vec<LocalSnapshot> {
+        let mut values: Vec<LocalSnapshot> = self
             .values
             .iter()
-            .map(|(id, value)| (*id, *value))
+            .map(|(id, value)| LocalSnapshot {
+                id: *id,
+                value: *value,
+            })
             .collect();
-        values.sort_by_key(|(id, _)| *id);
+        values.sort_by_key(|entry| entry.id);
 
         values
     }

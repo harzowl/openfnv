@@ -9,7 +9,7 @@ use super::*;
 use crate::{GameAssets, SessionHost};
 
 use crate::terrain_lod::objects::{
-    ObjectBlockCache, ObjectBlockKey, ObjectBlockRequest, prepared_object_block,
+    CellCoordinate, ObjectBlockCache, ObjectBlockKey, ObjectBlockRequest, prepared_object_block,
     select_object_blocks,
 };
 use crate::terrain_lod::settings::object_block_model_path;
@@ -338,7 +338,7 @@ fn extracts_the_retail_goodsprings_water_tower_from_its_object_block() {
     let tower = block
         .segments
         .iter()
-        .find(|segment| segment.cell == Some((-16, 3)))
+        .find(|segment| segment.cell == Some(CellCoordinate::new(-16, 3)))
         .expect("tower segment");
     let Some(VertexAttributeValues::Float32x3(positions)) =
         tower.mesh.attribute(bevy::mesh::Mesh::ATTRIBUTE_POSITION)
@@ -384,7 +384,7 @@ pub(super) fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
 
                 let tower = segments
                     .iter()
-                    .find(|(cell, _)| *cell == Some((-16, 3)))
+                    .find(|segment| segment.cell == Some(CellCoordinate::new(-16, 3)))
                     .copied()
                     .expect("tower segment");
 
@@ -392,7 +392,7 @@ pub(super) fn wait_for_tower_block(app: &mut App, key: ObjectBlockKey) {
                 assert!(stream.block_material(key).is_some());
                 assert!(stream.segment_count() >= 16);
 
-                tower.1
+                tower.visible
             })
         },
         "object block stream",

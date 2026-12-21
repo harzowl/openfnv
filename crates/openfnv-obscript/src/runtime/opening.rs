@@ -10,6 +10,16 @@ use crate::ScriptCoreHost;
 use crate::state::SharedState;
 use crate::vm;
 
+/// One scripted reference in the current cell paired with its attached script.
+#[derive(Clone)]
+pub(super) struct ReferenceScript {
+    /// Placed reference form whose GameMode block runs each frame.
+    pub(super) reference: FormId,
+
+    /// Attached script form whose GameMode block executes for the reference.
+    pub(super) script: FormId,
+}
+
 impl ScriptRuntime {
     /// Runs GameMode blocks of scripted references in the current cell.
     pub(super) fn update_reference_scripts(
@@ -33,7 +43,10 @@ impl ScriptRuntime {
                     };
 
                     if world.script_by_form(script_id).is_some() {
-                        self.reference_scripts.push((reference, script_id));
+                        self.reference_scripts.push(ReferenceScript {
+                            reference,
+                            script: script_id,
+                        });
                     }
                 }
             }
@@ -41,7 +54,10 @@ impl ScriptRuntime {
 
         let scripts = self.reference_scripts.clone();
 
-        for (reference, script_id) in scripts {
+        for entry in scripts {
+            let reference = entry.reference;
+            let script_id = entry.script;
+
             if self.failed_reference_scripts.contains(&reference) {
                 continue;
             }
@@ -188,13 +204,7 @@ pub(super) fn runtime_host<'a>(
     seconds_passed: f64,
     processor_count: u32,
 ) -> HostAdapter<'a> {
-    HostAdapter {
-        world,
-        view,
-        shared,
-        seconds_passed,
-        processor_count,
-    }
+    HostAdapter::timed(world, view, shared, seconds_passed, processor_count)
 }
 
 /// Removes reference script locals for one run, creating fresh locals if absent.

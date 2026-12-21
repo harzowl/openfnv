@@ -7,21 +7,21 @@ use openfnv_data::{Script, ScriptReference};
 use openfnv_world::World;
 
 use super::super::host::{HostAdapter, perform_move};
-use super::super::state::SharedState;
+use super::super::state::{RemoteVariableKey, SharedState};
 use super::super::vm;
 use super::{DEFAULT_QUEST_SCRIPT_DELAY, Locals, QuestScript, ScriptView};
 use crate::host::PLAYER_REFERENCE;
 
 /// Applies one map of remote writes to a local store.
-fn apply_remote_values(locals: &mut Locals, values: &BTreeMap<(u8, u16), f64>) {
-    for (&(kind, id), &value) in values {
-        let stored = if kind == b'f' {
+fn apply_remote_values(locals: &mut Locals, values: &BTreeMap<RemoteVariableKey, f64>) {
+    for (&key, &value) in values {
+        let stored = if key.kind == b'f' {
             value
         } else {
             f64::from(crate::vm::double_to_int(value))
         };
 
-        locals.set(u32::from(id), stored);
+        locals.set(u32::from(key.id), stored);
     }
 }
 

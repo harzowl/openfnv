@@ -104,9 +104,13 @@ impl GroupLabel {
     /// Reads a label using the layout required by its group kind.
     pub(crate) fn parse(kind: GroupKind, raw: u32) -> Self {
         match kind {
-            GroupKind::TopLevel => Self::Signature {
-                signature: Signature::new(raw.to_le_bytes()),
-            },
+            GroupKind::TopLevel => {
+                let bytes = raw.to_le_bytes();
+
+                Self::Signature {
+                    signature: Signature::new(bytes[0], bytes[1], bytes[2], bytes[3]),
+                }
+            }
             GroupKind::WorldChildren
             | GroupKind::CellChildren
             | GroupKind::TopicChildren

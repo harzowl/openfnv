@@ -134,7 +134,9 @@ pub(crate) fn build_geometry_with_random(
     }
 
     let emitter_velocity = initial_velocity(&system.emitter, random);
-    let (velocity, transform) = volume_velocity(&system.emitter.volume, emitter_velocity);
+    let movement = volume_velocity(&system.emitter.volume, emitter_velocity);
+    let velocity = movement.velocity;
+    let transform = movement.transform;
     let mut bounds = volume_bounds(&system.emitter.volume, &transform);
     bounds.extend_z(
         velocity.z,
@@ -228,12 +230,12 @@ fn initial_velocity(emitter: &PrecipitationEmitter, random: &mut Random) -> Velo
     let speed = emitter.speed + emitter.speed_variation * (random.unit() - 0.5);
     let declination = emitter.declination + emitter.declination_variation * random.symmetric();
     let planar = emitter.planar_angle + emitter.planar_angle_variation * random.symmetric();
-    let (sin_planar, cos_planar) = sample::table_sin_cos(planar);
-    let (sin_declination, cos_declination) = sample::table_sin_cos(declination);
+    let planar_angle = sample::table_sin_cos(planar);
+    let declination_angle = sample::table_sin_cos(declination);
 
     Velocity::new(
-        sin_declination * cos_planar * speed,
-        sin_declination * sin_planar * speed,
-        cos_declination * speed,
+        declination_angle.sin * planar_angle.cos * speed,
+        declination_angle.sin * planar_angle.sin * speed,
+        declination_angle.cos * speed,
     )
 }

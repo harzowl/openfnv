@@ -1,19 +1,25 @@
 //! Terrain collision from a landscape height grid.
 
+use openfnv_core::Position;
 use openfnv_data::{CellGrid, HeightGrid};
 use rapier3d::prelude::*;
 
 use crate::world::{BodyHandle, PhysicsWorld, to_rapier_point};
 
+/// One exterior cell's terrain mesh and the body centre it is built around.
+struct TerrainCollider {
+    /// Cell centre in game coordinates, stored as the body translation.
+    center: Position,
+
+    /// Triangle mesh collider compiled from the landscape height grid.
+    shape: ColliderBuilder,
+}
+
 /// Builds a fixed triangle mesh for one exterior cell, centred on its bounds.
 ///
 /// `grid_x` and `grid_y` are the cell's exterior grid coordinates. Heights are
 /// the reconstructed `VHGT` grid in world units.
-fn terrain_collider(
-    grid_x: i32,
-    grid_y: i32,
-    heights: &HeightGrid,
-) -> Option<([f32; 3], ColliderBuilder)> {
+fn terrain_collider(grid_x: i32, grid_y: i32, heights: &HeightGrid) -> Option<TerrainCollider> {
     let cell_size = CellGrid::world_size().value();
     let side = HeightGrid::side();
     let spacing = HeightGrid::sample_spacing().value();
@@ -32,14 +38,14 @@ fn terrain_collider(
             let z = heights.height(column, row).unwrap_or(0.0);
             heights_min = heights_min.min(z);
             heights_max = heights_max.max(z);
-            vertices.push([x, y, z]);
+            vertices.push(Position::new(x, y, z));
         }
     }
 
-    let center = [cell_x, cell_y, (heights_min + heights_max) * 0.5];
+    let center = Position::new(cell_x, cell_y, (heights_min + heights_max) * 0.5);
     let points: Vec<Vec3> = vertices
         .iter()
-        .map(|point| to_rapier_point([point[0], point[1], point[2] - center[2]]))
+        .map(|point| to_rapier_point(Position::new(point.x, point.y, point.z - center.z)))
         .collect();
 
     let mut indices = Vec::with_capacity(quads as usize * quads as usize * 6);
@@ -55,7 +61,10 @@ fn terrain_collider(
         }
     }
 
-    Some((center, ColliderBuilder::trimesh(points, indices).ok()?))
+    Some(TerrainCollider {
+        center,
+        shape: ColliderBuilder::trimesh(points, indices).ok()?,
+    })
 }
 
 impl PhysicsWorld {
@@ -69,7 +78,7 @@ impl PhysicsWorld {
         grid_y: i32,
         heights: &HeightGrid,
     ) -> Option<BodyHandle> {
-        let (center, shape) = terrain_collider(grid_x, grid_y, heights)?;
+        let TerrainCollider { center, shape } = terrain_collider(grid_x, grid_y, heights)?;
 
         Some(self.add_fixed_shape_at(center, shape, None))
     }

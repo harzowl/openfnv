@@ -2,6 +2,7 @@
 
 use crate::ui::{absolute_position, column_flex};
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 
 use crate::debug::OVERLAY_BACKGROUND;
@@ -54,13 +55,24 @@ pub(crate) fn setup(mut commands: Commands) {
     ));
 }
 
+/// Active toast entity paired with its remaining lifetime.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct ActiveToastQuery {
+    /// Entity despawned when the toast lifetime expires.
+    entity: Entity,
+
+    /// Remaining display time decremented each frame.
+    lifetime: &'static mut ToastLifetime,
+}
+
 /// Spawns queued toasts and removes expired ones.
 pub(crate) fn update(
     mut commands: Commands,
     time: Res<Time>,
     mut toasts: ResMut<Toasts>,
     root: Query<Entity, With<ToastRoot>>,
-    mut active: Query<(Entity, &mut ToastLifetime)>,
+    mut active: Query<ActiveToastQuery>,
 ) {
     let Ok(root) = root.single() else {
         return;
@@ -85,11 +97,11 @@ pub(crate) fn update(
             });
     }
 
-    for (entity, mut lifetime) in &mut active {
-        lifetime.remaining -= delta;
+    for mut toast in &mut active {
+        toast.lifetime.remaining -= delta;
 
-        if lifetime.remaining <= 0.0 {
-            commands.entity(entity).despawn();
+        if toast.lifetime.remaining <= 0.0 {
+            commands.entity(toast.entity).despawn();
         }
     }
 }

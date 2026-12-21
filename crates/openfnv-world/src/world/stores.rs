@@ -6,6 +6,7 @@ use std::ops::{Deref, DerefMut};
 use openfnv_core::{Arena, FormId};
 use openfnv_data::{Cell as CellData, CellGrid, RecordKind, Reference as ReferenceData};
 
+use super::GridKey;
 use crate::{
     cell::{Cell, CellHandle},
     error::{Result, WorldError},
@@ -64,6 +65,15 @@ impl DerefMut for FormStore {
     }
 }
 
+/// Cell worldspace and exterior grid coordinates decoded for indexing.
+struct CellIndexParts {
+    /// Worldspace owning the cell, or `None` for an interior cell.
+    worldspace: Option<FormHandle>,
+
+    /// Exterior grid coordinate, or `None` for an interior cell.
+    grid: Option<CellGrid>,
+}
+
 /// Cell arena with form lookup, grid buckets and worldspace windows.
 #[derive(Default)]
 pub(super) struct CellStore {
@@ -74,7 +84,7 @@ pub(super) struct CellStore {
     by_cell_form: HashMap<FormHandle, CellHandle>,
 
     /// Exterior grid coordinate to cells inserted there in load order.
-    pub(super) grid_cells: HashMap<(Option<FormHandle>, i32, i32), Vec<CellHandle>>,
+    pub(super) grid_cells: HashMap<GridKey, Vec<CellHandle>>,
 
     /// Cells grouped by worldspace in insertion order for window queries.
     pub(super) worldspace_cells: HashMap<Option<FormHandle>, Vec<CellHandle>>,
@@ -138,18 +148,21 @@ impl CellStore {
 
     /// Adds a cell to the grid and worldspace window indexes when indexed.
     pub(super) fn index_cell(&mut self, cell: CellHandle) {
-        let Some((space, grid)) = self.cell_index_parts(cell) else {
+        let Some(parts) = self.cell_index_parts(cell) else {
             return;
         };
 
-        if let Some(grid) = grid {
+        if let Some(grid) = parts.grid {
             self.grid_cells
-                .entry((space, grid.x, grid.y))
+                .entry(GridKey::new(parts.worldspace, grid.x, grid.y))
                 .or_default()
                 .push(cell);
         }
 
-        self.worldspace_cells.entry(space).or_default().push(cell);
+        self.worldspace_cells
+            .entry(parts.worldspace)
+            .or_default()
+            .push(cell);
     }
 
     /// Removes a cell from the grid and worldspace window indexes.
@@ -157,10 +170,10 @@ impl CellStore {
         let Some(parts) = self.cell_index_parts(cell) else {
             return;
         };
-        let (space, grid) = parts;
+        let space = parts.worldspace;
 
-        if let Some(grid) = grid {
-            let key = (space, grid.x, grid.y);
+        if let Some(grid) = parts.grid {
+            let key = GridKey::new(space, grid.x, grid.y);
 
             if let Some(cells) = self.grid_cells.get_mut(&key) {
                 cells.retain(|entry| *entry != cell);
@@ -180,10 +193,13 @@ impl CellStore {
     }
 
     /// Returns a cell's worldspace key and grid coordinate from the arena.
-    fn cell_index_parts(&self, cell: CellHandle) -> Option<(Option<FormHandle>, Option<CellGrid>)> {
+    fn cell_index_parts(&self, cell: CellHandle) -> Option<CellIndexParts> {
         let value = self.cells.get(cell)?;
 
-        Some((value.worldspace(), value.grid()))
+        Some(CellIndexParts {
+            worldspace: value.worldspace(),
+            grid: value.grid(),
+        })
     }
 }
 
@@ -211,7 +227,7 @@ pub(super) struct ReferenceStore {
     by_reference_form: HashMap<FormHandle, ReferenceHandle>,
 
     /// References bucketed by worldspace and grid cell of their position.
-    pub(super) reference_buckets: HashMap<(Option<FormHandle>, i32, i32), Vec<ReferenceHandle>>,
+    pub(super) reference_buckets: HashMap<GridKey, Vec<ReferenceHandle>>,
 }
 
 impl ReferenceStore {
@@ -359,17 +375,13 @@ impl ReferenceStore {
         };
         let point = value.data().transform.position;
         let grid = CellGrid::containing(point);
-        let key = (worldspace, grid.x, grid.y);
+        let key = GridKey::new(worldspace, grid.x, grid.y);
 
         self.remove_reference_from_bucket(reference, key);
     }
 
     /// Removes one handle from a bucket, dropping the empty bucket.
-    fn remove_reference_from_bucket(
-        &mut self,
-        reference: ReferenceHandle,
-        key: (Option<FormHandle>, i32, i32),
-    ) {
+    fn remove_reference_from_bucket(&mut self, reference: ReferenceHandle, key: GridKey) {
         let mut empty = false;
 
         if let Some(bucket) = self.reference_buckets.get_mut(&key) {
@@ -387,14 +399,14 @@ impl ReferenceStore {
         &self,
         cells: &CellStore,
         reference: ReferenceHandle,
-    ) -> Option<(Option<FormHandle>, i32, i32)> {
+    ) -> Option<GridKey> {
         let value = self.references.get(reference)?;
         let cell = cells.get(value.cell())?;
         let worldspace = cell.worldspace();
         let point = value.data().transform.position;
         let grid = CellGrid::containing(point);
 
-        Some((worldspace, grid.x, grid.y))
+        Some(GridKey::new(worldspace, grid.x, grid.y))
     }
 }
 

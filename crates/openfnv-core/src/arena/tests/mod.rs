@@ -25,7 +25,7 @@ fn inserts_and_reads_in_order() {
 fn iterates_in_insertion_order() {
     let (arena, first, second, third) = three();
 
-    let order: Vec<_> = arena.iter().map(|(handle, _)| handle).collect();
+    let order: Vec<_> = arena.iter().map(|entry| entry.handle).collect();
 
     assert_eq!(order, [first, second, third]);
 }
@@ -38,11 +38,11 @@ fn remove_invalidates_the_handle_and_keeps_order() {
     assert_eq!(arena.get(second), None);
     assert_eq!(arena.len(), 2);
     assert_eq!(
-        arena.iter().map(|(_, value)| *value).collect::<Vec<_>>(),
+        arena.iter().map(|entry| *entry.value).collect::<Vec<_>>(),
         [1, 3]
     );
     assert_eq!(
-        arena.iter().map(|(handle, _)| handle).collect::<Vec<_>>(),
+        arena.iter().map(|entry| entry.handle).collect::<Vec<_>>(),
         [first, third]
     );
 }

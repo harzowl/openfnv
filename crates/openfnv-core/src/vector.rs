@@ -143,6 +143,12 @@ impl Direction {
         Self { y, x, z }
     }
 
+    /// Fallback up direction used when a zero vector has no orientation.
+    #[must_use]
+    pub const fn up() -> Self {
+        Self::new(0.0, 1.0, 0.0)
+    }
+
     /// Returns this direction scaled by a factor.
     #[must_use]
     pub fn scaled(self, factor: f32) -> Self {
@@ -159,7 +165,7 @@ impl Direction {
         let length = (self.x * self.x + self.y * self.y + self.z * self.z).sqrt();
 
         if length <= f32::EPSILON {
-            Self::new(0.0, 1.0, 0.0)
+            Self::up()
         } else {
             self.scaled(1.0 / length)
         }

@@ -134,10 +134,7 @@ fn suggestion_highlight_node() -> Node {
 }
 
 /// Expands the floating top border symmetrically around its idle center line.
-pub(super) fn update_top_border(
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
-    resize_hovered: bool,
-) {
+pub(super) fn update_top_border(nodes: &mut Query<ConsoleNodeQuery>, resize_hovered: bool) {
     let thick = if resize_hovered {
         RESIZE_BORDER_HOVER
     } else {
@@ -146,17 +143,17 @@ pub(super) fn update_top_border(
     let height = Val::Px(thick);
     let top = Val::Px(-(thick - RESIZE_BORDER_NORMAL) * 0.5);
 
-    for (mut node, kind) in nodes.iter_mut() {
-        if !matches!(*kind, ConsoleNodeKind::TopBorder) {
+    for mut item in nodes.iter_mut() {
+        if !matches!(*item.kind, ConsoleNodeKind::TopBorder) {
             continue;
         }
 
-        if node.height != height {
-            node.height = height;
+        if item.node.height != height {
+            item.node.height = height;
         }
 
-        if node.top != top {
-            node.top = top;
+        if item.node.top != top {
+            item.node.top = top;
         }
     }
 }
@@ -178,7 +175,7 @@ fn top_bar_node(top: f32, height: f32) -> Node {
         right: Val::Px(0.0),
         top: Val::Px(top),
         height: Val::Px(height),
-        ..Node::default()
+        ..absolute_node(Val::Px(0.0), Val::Px(0.0))
     }
 }
 

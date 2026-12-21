@@ -10,8 +10,9 @@ mod scrollbar;
 mod suggestions;
 mod update;
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
-use bevy::text::{FontSize, LineHeight, TextLayout};
+use bevy::text::{FontSize, LineHeight, TextLayout, TextSpan};
 use bevy::ui::RelativeCursorPosition;
 
 use crate::menu::HUD_ACCENT;
@@ -230,6 +231,42 @@ pub(crate) enum ConsoleNodeKind {
     },
 }
 
+/// Mutable console node paired with the role that selects its geometry updates.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(super) struct ConsoleNodeQuery {
+    /// Layout node whose position, size or display state is updated.
+    pub(super) node: &'static mut Node,
+
+    /// Console role determining which geometry updates apply.
+    pub(super) kind: &'static ConsoleNodeKind,
+}
+
+/// Mutable console text paired with the role that selects its content.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(super) struct ConsoleTextQuery {
+    /// Text payload displayed by the console entity.
+    pub(super) text: &'static mut Text,
+
+    /// Text role matched against the requested content update.
+    pub(super) kind: &'static ConsoleTextKind,
+}
+
+/// Mutable input text span paired with its colour and pool slot marker.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(super) struct ConsoleInputSpanQuery {
+    /// Text span content displayed by this pooled input layer.
+    pub(super) span: &'static mut TextSpan,
+
+    /// Syntax-highlight colour applied to the span.
+    pub(super) color: &'static mut TextColor,
+
+    /// Pool slot marker recording the span index and outline layer.
+    pub(super) marker: &'static ConsoleInputSpan,
+}
+
 /// Measured monospace metrics shared by pointer mapping and rendering.
 #[derive(Resource, Debug, Clone, Copy)]
 pub(crate) struct ConsoleMetrics {
@@ -321,12 +358,7 @@ fn console_text(content: &str, size: f32, color: Color, kind: ConsoleTextKind) -
 
 /// Builds an absolutely positioned node at the given logical coordinates.
 fn absolute_node(left: Val, top: Val) -> Node {
-    Node {
-        position_type: absolute_position(),
-        left,
-        top,
-        ..Node::default()
-    }
+    crate::ui::absolute_node(left, top)
 }
 
 /// Builds a hidden zero-size selection highlight node.

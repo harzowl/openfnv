@@ -1,7 +1,7 @@
 //! Placed reference placement data and links.
 
 use openfnv_core::FormId;
-use openfnv_formats_esm::{RecordFlags, Signature};
+use openfnv_formats_esm::RecordFlags;
 
 use crate::bytes::{f32_value, i32_value, text, transform, u32_value};
 use crate::error::{DataError, Result};
@@ -127,7 +127,7 @@ impl Reference {
     /// Decodes a placed-reference subrecord stream and its record-header flags.
     pub fn decode<'a>(
         flags: RecordFlags,
-        fields: impl IntoIterator<Item = (Signature, &'a [u8])>,
+        fields: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         let mut editor_id = None;
         let mut base = None;
@@ -142,21 +142,11 @@ impl Reference {
         let mut owner = None;
         let mut faction_rank = 0;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => editor_id = Some(text(signature, data)?),
                 NAME => base = Some(FormId::from_raw(u32_value(signature, data)?)),
-                DATA => {
-                    let values = transform(signature, data)?;
-                    pose = Some(Transform::new(
-                        Position::new(values[0], values[1], values[2]),
-                        Rotation::new(
-                            Radians::new(values[3]),
-                            Radians::new(values[4]),
-                            Radians::new(values[5]),
-                        ),
-                    ));
-                }
+                DATA => pose = Some(transform(signature, data)?),
                 XSCL => scale = f32_value(signature, data)?,
                 XSRF => special_render_flags = u32_value(signature, data)?,
                 XESP => {

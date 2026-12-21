@@ -1,7 +1,5 @@
 //! Voice type records (`VTYP`).
 
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::text;
 use crate::error::Result;
 use crate::signature::{DNAM, EDID};
@@ -21,10 +19,10 @@ pub struct VoiceType {
 
 impl VoiceType {
     /// Decodes a `VTYP` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut voice = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => voice.editor_id = Some(text(signature, data)?),
                 DNAM => {

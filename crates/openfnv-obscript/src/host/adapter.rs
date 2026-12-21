@@ -5,7 +5,9 @@ use openfnv_data::{GameSettingValue, Position, Transform};
 use openfnv_world::World;
 
 use super::super::error::ScriptError;
-use super::super::state::{QueuedMove, SharedState, TimeMultiplierAction, WeatherAction};
+use super::super::state::{
+    QueuedMove, RemoteVariableKey, SharedState, TimeMultiplierAction, WeatherAction,
+};
 use super::adapter_helpers::{effective_scale, moved_transform, perform_move, update_transform};
 use super::{PLAYER_REFERENCE, ScriptAngles, ScriptCoreHost, ScriptView};
 
@@ -13,6 +15,15 @@ pub(super) use super::adapter_helpers::effective_transform;
 
 /// Degrees per radian used by `GetAngle` and `SetAngle`.
 pub(super) const DEGREES_PER_RADIAN: f64 = 180.0 / std::f64::consts::PI;
+
+/// Resolved placed reference paired with the world handle that locates it.
+pub(crate) struct PlacedReference<'a> {
+    /// Reference record data for the requested form.
+    pub(crate) reference: &'a openfnv_world::Reference,
+
+    /// World handle locating the reference within its cell.
+    pub(crate) handle: openfnv_world::ReferenceHandle,
+}
 
 /// Host implementation over one session view, mutable world and shared script state.
 pub(crate) struct HostAdapter<'a> {
@@ -49,15 +60,33 @@ impl<'a> HostAdapter<'a> {
         }
     }
 
-    /// Resolves a placed reference form to its world handle.
-    pub(crate) fn reference_of(
-        &self,
-        form: FormId,
-    ) -> Option<(&openfnv_world::Reference, openfnv_world::ReferenceHandle)> {
+    /// Builds an adapter reporting explicit elapsed seconds for a scheduled run.
+    pub(crate) fn timed(
+        world: &'a mut World,
+        view: &'a ScriptView,
+        shared: &'a mut SharedState,
+        seconds_passed: f64,
+        processor_count: u32,
+    ) -> Self {
+        Self {
+            world,
+            view,
+            shared,
+            seconds_passed,
+            processor_count,
+        }
+    }
+}
+
+impl HostAdapter<'_> {
+    /// Resolves a placed reference form to its record and world handle.
+    pub(crate) fn reference_of(&self, form: FormId) -> Option<PlacedReference<'_>> {
         let base = self.world.form(form)?;
         let handle = self.world.reference_by_form(base)?;
 
-        self.world.reference(handle).map(|value| (value, handle))
+        self.world
+            .reference(handle)
+            .map(|reference| PlacedReference { reference, handle })
     }
 
     /// Returns an error when a non-player form is not a placed reference.
@@ -77,7 +106,7 @@ impl<'a> HostAdapter<'a> {
             );
         }
 
-        let (reference, _) = self.reference_of(form)?;
+        let placed = self.reference_of(form)?;
 
         if let Some(transform) = self
             .shared
@@ -88,7 +117,7 @@ impl<'a> HostAdapter<'a> {
             return Some(transform);
         }
 
-        Some(reference.data().transform)
+        Some(placed.reference.data().transform)
     }
 
     /// Returns the base enabled state before pending action lists apply.
@@ -97,7 +126,7 @@ impl<'a> HostAdapter<'a> {
             return Ok(true);
         }
 
-        let (_, handle) = self
+        let placed = self
             .reference_of(form)
             .ok_or(ScriptError::MissingReference)?;
 
@@ -106,7 +135,7 @@ impl<'a> HostAdapter<'a> {
             .references
             .get(&form)
             .and_then(|state| state.enabled)
-            .unwrap_or_else(|| self.world.reference_enabled(handle)))
+            .unwrap_or_else(|| self.world.reference_enabled(placed.handle)))
     }
 }
 
@@ -190,7 +219,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
             .remote_writes
             .entry(form)
             .or_default()
-            .insert((kind, id), value);
+            .insert(RemoteVariableKey { kind, id }, value);
 
         Ok(())
     }
@@ -332,7 +361,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
 
         let parent = self
             .reference_of(form)
-            .and_then(|(reference, _)| reference.data().enable_parent);
+            .and_then(|placed| placed.reference.data().enable_parent);
 
         if parent.is_some() {
             return Ok(());
@@ -431,12 +460,12 @@ impl ScriptCoreHost for HostAdapter<'_> {
             return Ok(self.view.interior);
         }
 
-        let (reference, _) = self
+        let placed = self
             .reference_of(form)
             .ok_or(ScriptError::MissingReference)?;
         let cell = self
             .world
-            .cell(reference.cell())
+            .cell(placed.reference.cell())
             .ok_or(ScriptError::MissingReference)?;
 
         Ok(cell.worldspace().is_none())

@@ -2,7 +2,7 @@
 
 use tempfile::TempDir;
 
-use openfnv_test_support::write_files;
+use openfnv_test_support::{FileSpec, write_files};
 
 use super::synthetic::header;
 use crate::plugin::Plugin;
@@ -15,12 +15,12 @@ use super::*;
 fn open_set(files: &[(&str, Vec<u8>)]) -> (TempDir, PluginSet) {
     let borrowed = files
         .iter()
-        .map(|(name, bytes)| (*name, bytes.as_slice()))
+        .map(|(name, bytes)| FileSpec::new(name, bytes.as_slice()))
         .collect::<Vec<_>>();
-    let (dir, paths) = openfnv_test_support::write_files(&borrowed);
-    let set = PluginSet::open(&paths).expect("open plugin set");
+    let temp = openfnv_test_support::write_files(&borrowed);
+    let set = PluginSet::open(&temp.paths).expect("open plugin set");
 
-    (dir, set)
+    (temp.directory, set)
 }
 
 #[test]
@@ -102,9 +102,12 @@ fn plugin_set_links_master_names_case_insensitively() {
 
 #[test]
 fn plugin_set_rejects_a_missing_master() {
-    let (_dir, paths) = write_files(&[("Addon.esp", &header(with_masters(&["Missing.esm"])))]);
+    let temp = write_files(&[FileSpec::new(
+        "Addon.esp",
+        &header(with_masters(&["Missing.esm"])),
+    )]);
 
-    assert!(PluginSet::open(&paths).is_err());
+    assert!(PluginSet::open(&temp.paths).is_err());
 }
 
 #[test]
@@ -200,11 +203,11 @@ fn plugin_library_opens_bodies_only_when_requested() {
         ..with_masters(&["FalloutNV.esm"])
     });
     let borrowed = [
-        ("FalloutNV.esm", base.as_slice()),
-        ("Addon.esp", addon.as_slice()),
+        FileSpec::new("FalloutNV.esm", base.as_slice()),
+        FileSpec::new("Addon.esp", addon.as_slice()),
     ];
-    let (_dir, paths) = openfnv_test_support::write_files(&borrowed);
-    let library = PluginLibrary::open(&paths).expect("library");
+    let temp = openfnv_test_support::write_files(&borrowed);
+    let library = PluginLibrary::open(&temp.paths).expect("library");
 
     assert_eq!(library.len(), 2);
     assert!(!library.is_empty());

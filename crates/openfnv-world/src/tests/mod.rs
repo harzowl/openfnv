@@ -377,12 +377,15 @@ fn attaches_a_cell_to_a_worldspace() {
 }
 
 fn landscape_value() -> Landscape {
-    let mut payload = Vec::new();
-    payload.extend_from_slice(&100.0f32.to_le_bytes());
-    payload.extend_from_slice(&[0u8; 1089]);
-    payload.extend_from_slice(&[0, 0, 0]);
+    let mut payload = vec![0u8; 1096];
+    payload[..4].copy_from_slice(&100.0f32.to_le_bytes());
 
-    Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape")
+    let field = openfnv_data::RecordField {
+        signature: Signature::new(b'V', b'H', b'G', b'T'),
+        data: &payload,
+    };
+
+    Landscape::decode([field]).expect("landscape")
 }
 
 #[test]

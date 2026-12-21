@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::Session;
-use super::opening_ui::{OpeningModal, appearance_options};
+use super::opening_ui::{FormOption, OpeningModal, appearance_options};
 use crate::character::{Appearance, CharacterSheet, Sex};
 
 impl Session {
@@ -50,11 +50,11 @@ impl Session {
 
     /// Loads hair and eye options for one race and repairs invalid selections.
     fn refresh_appearance_options(&mut self, race: FormId) {
-        let (hair_styles, eye_colors) = self.with_world(|world| appearance_options(world, race));
+        let choices = self.with_world(|world| appearance_options(world, race));
 
         if let Some(OpeningModal::Appearance { modal }) = self.opening_ui.modal.as_mut() {
-            modal.hair_styles = hair_styles;
-            modal.eye_colors = eye_colors;
+            modal.hair_styles = choices.hair_styles;
+            modal.eye_colors = choices.eye_colors;
             ensure_appearance_selection(modal);
         }
     }
@@ -66,9 +66,9 @@ impl Session {
     /// wake-up sequence.
     pub fn start_opening(&mut self) -> bool {
         let quest = self.with_world(|world| {
-            world.quests().find_map(|(handle, data)| {
-                (data.editor_id.as_deref() == Some("VCG00"))
-                    .then(|| world.form_data(handle).map(|form| form.id()))
+            world.quests().find_map(|entry| {
+                (entry.quest.editor_id.as_deref() == Some("VCG00"))
+                    .then(|| world.form_data(entry.handle).map(|form| form.id()))
                     .flatten()
             })
         });
@@ -201,10 +201,10 @@ impl Session {
                     let current = modal
                         .races
                         .iter()
-                        .position(|(form, _)| *form == modal.race)
+                        .position(|option| option.form == modal.race)
                         .unwrap_or(0) as i32;
                     let next = (current + delta).rem_euclid(modal.races.len() as i32) as usize;
-                    modal.race = modal.races[next].0;
+                    modal.race = modal.races[next].form;
                     changed_race = Some(modal.race);
                 }
             }
@@ -260,17 +260,17 @@ fn adjust_color(channel: &mut u8, delta: i32) {
 }
 
 /// Cycles one optional appearance form within its race option list.
-fn cycle_option(options: &[(FormId, String)], selected: &mut Option<FormId>, delta: i32) {
+fn cycle_option(options: &[FormOption], selected: &mut Option<FormId>, delta: i32) {
     if options.is_empty() {
         return;
     }
 
     let current = options
         .iter()
-        .position(|(form, _)| Some(*form) == *selected)
+        .position(|option| Some(option.form) == *selected)
         .unwrap_or(0) as i32;
     let next = (current + delta).rem_euclid(options.len() as i32) as usize;
-    *selected = Some(options[next].0);
+    *selected = Some(options[next].form);
 }
 
 /// Selects the first available hair style and eye colour when none is valid.
@@ -278,18 +278,18 @@ fn ensure_appearance_selection(modal: &mut super::opening_ui::AppearanceModal) {
     let valid_hair = modal
         .draft
         .hair_style
-        .is_some_and(|form| modal.hair_styles.iter().any(|(option, _)| *option == form));
+        .is_some_and(|form| modal.hair_styles.iter().any(|option| option.form == form));
 
     if !valid_hair {
-        modal.draft.hair_style = modal.hair_styles.first().map(|(form, _)| *form);
+        modal.draft.hair_style = modal.hair_styles.first().map(|option| option.form);
     }
 
     let valid_eyes = modal
         .draft
         .eye_color
-        .is_some_and(|form| modal.eye_colors.iter().any(|(option, _)| *option == form));
+        .is_some_and(|form| modal.eye_colors.iter().any(|option| option.form == form));
 
     if !valid_eyes {
-        modal.draft.eye_color = modal.eye_colors.first().map(|(form, _)| *form);
+        modal.draft.eye_color = modal.eye_colors.first().map(|option| option.form);
     }
 }

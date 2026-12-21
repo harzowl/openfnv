@@ -1,11 +1,9 @@
 //! Message box (`MESG`) records.
 
-use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::text;
 use crate::error::Result;
 use crate::signature::{DESC, DNAM, EDID, FULL, INAM, ITXT, TNAM};
+use openfnv_core::FormId;
 
 /// One message box (`MESG`).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -34,12 +32,16 @@ pub struct Message {
 
 impl Message {
     /// Decodes a `MESG` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut message = Self::default();
         let mut full = None;
         let mut body = None;
 
-        for (tag, data) in fields {
+        for crate::RecordField {
+            signature: tag,
+            data,
+        } in fields
+        {
             match tag {
                 EDID => message.editor_id = Some(text(tag, data)?),
                 FULL => full = Some(text(tag, data)?),

@@ -9,7 +9,6 @@ repository.workspace = true
 [dependencies]
 repo-kit-checks = { version = "0.1.0", path = "../docs/repo-kit/helpers/rust/xtask-checks" }
 openfnv-formats-nif = { version = "0.1.0", path = "../crates/openfnv-formats-nif" }
-openfnv-obscript = { version = "0.1.0", path = "../crates/openfnv-obscript" }
 openfnv-settings = { version = "0.1.0", path = "../crates/openfnv-settings" }
 proc-macro2.workspace = true
 syn.workspace = true

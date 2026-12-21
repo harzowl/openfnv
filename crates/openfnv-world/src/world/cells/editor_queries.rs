@@ -11,17 +11,17 @@ impl World {
     /// Finds an interior cell by case-insensitive editor ID or display name.
     #[must_use]
     pub fn interior_cell_by_editor_id(&self, name: &str) -> Option<CellHandle> {
-        self.cells().find_map(|(handle, cell)| {
-            if cell.worldspace().is_some() {
+        self.cells().find_map(|entry| {
+            if entry.cell.worldspace().is_some() {
                 return None;
             }
 
             cell_matches_name(
-                cell.data().named.editor_id.as_deref(),
-                cell.data().named.name.as_deref(),
+                entry.cell.data().named.editor_id.as_deref(),
+                entry.cell.data().named.name.as_deref(),
                 name,
             )
-            .then_some(handle)
+            .then_some(entry.handle)
         })
     }
 
@@ -29,14 +29,14 @@ impl World {
     #[must_use]
     pub fn first_worldspace(&self) -> Option<FormHandle> {
         self.forms()
-            .find_map(|(handle, form)| (form.kind() == RecordKind::Worldspace).then_some(handle))
+            .find_map(|entry| (entry.form.kind() == RecordKind::Worldspace).then_some(entry.handle))
     }
 
     /// Returns the first loaded cell in a worldspace in insertion order.
     #[must_use]
     pub fn first_worldspace_cell(&self, worldspace: FormHandle) -> Option<CellHandle> {
         self.cells()
-            .find_map(|(handle, cell)| (cell.worldspace() == Some(worldspace)).then_some(handle))
+            .find_map(|entry| (entry.cell.worldspace() == Some(worldspace)).then_some(entry.handle))
     }
 
     /// Returns a worldspace form ID by case-insensitive editor ID or name.
@@ -86,8 +86,8 @@ impl World {
     #[must_use]
     pub fn persistent_reference_count(&self) -> usize {
         self.references()
-            .filter(|(_, reference)| {
-                self.form_data(reference.form())
+            .filter(|entry| {
+                self.form_data(entry.reference.form())
                     .is_some_and(|form| form.flags() & 0x400 != 0)
             })
             .count()
@@ -96,7 +96,8 @@ impl World {
     /// Finds a placed reference by case-insensitive editor ID.
     #[must_use]
     pub fn reference_by_editor_id(&self, name: &str) -> Option<FormId> {
-        self.references().find_map(|(_, reference)| {
+        self.references().find_map(|entry| {
+            let reference = entry.reference;
             let matches = reference
                 .data()
                 .editor_id
@@ -204,12 +205,12 @@ impl World {
             return Some(form.id());
         }
 
-        self.forms().find_map(|(handle, form)| {
-            if !self.form_query_matches(handle, form.kind(), query) {
+        self.forms().find_map(|entry| {
+            if !self.form_query_matches(entry.handle, entry.form.kind(), query) {
                 return None;
             }
 
-            self.form_data(handle).map(|form| form.id())
+            self.form_data(entry.handle).map(|form| form.id())
         })
     }
 

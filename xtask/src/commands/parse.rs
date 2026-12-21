@@ -158,6 +158,18 @@ struct RawCommandAttribute {
     has_parameters: bool,
 }
 
+/// Lifecycle classification and non-runnable markers for one declaration.
+struct ResolvedStatus {
+    /// Classification string: `implemented`, `blocked`, `unused` or `parser`.
+    status: &'static str,
+
+    /// Prerequisite subsystem identifier for a blocked declaration.
+    blocker: Option<String>,
+
+    /// Whether the declaration is non-runnable and has no handler.
+    unimplemented: bool,
+}
+
 impl RawCommandAttribute {
     /// Validates scope-specific fields and builds the parsed attribute.
     fn finish(self) -> Result<CommandAttribute, String> {
@@ -168,7 +180,7 @@ impl RawCommandAttribute {
             .to_string();
         let scope = self.scope.unwrap_or("script");
         let opcode = resolve_opcode(&self, scope)?;
-        let (status, blocker, unimplemented) = self.resolve_status(scope)?;
+        let resolved = self.resolve_status(scope)?;
 
         Ok(CommandAttribute {
             name,
@@ -177,21 +189,18 @@ impl RawCommandAttribute {
             alias: self.alias,
             description: self.description,
             documentation: self.documentation,
-            status,
-            blocker,
+            status: resolved.status,
+            blocker: resolved.blocker,
             audit: self.audit,
             owner: self.owner,
-            unimplemented,
+            unimplemented: resolved.unimplemented,
             parameters: self.parameters,
             has_parameters: self.has_parameters,
         })
     }
 
     /// Resolves the non-runnable status and blocker marker.
-    fn resolve_status(
-        &self,
-        scope: &'static str,
-    ) -> Result<(&'static str, Option<String>, bool), String> {
+    fn resolve_status(&self, scope: &'static str) -> Result<ResolvedStatus, String> {
         if scope == "parser" {
             if !self.unimplemented {
                 return Err("parser keyword must be unimplemented".to_string());
@@ -201,7 +210,11 @@ impl RawCommandAttribute {
                 return Err("parser keyword cannot be blocked or unused".to_string());
             }
 
-            return Ok(("parser", None, true));
+            return Ok(ResolvedStatus {
+                status: "parser",
+                blocker: None,
+                unimplemented: true,
+            });
         }
 
         if !self.unimplemented {
@@ -209,12 +222,24 @@ impl RawCommandAttribute {
                 return Err("blocked and unused commands must be unimplemented".to_string());
             }
 
-            return Ok(("implemented", None, false));
+            return Ok(ResolvedStatus {
+                status: "implemented",
+                blocker: None,
+                unimplemented: false,
+            });
         }
 
         match (&self.blocker, self.unused) {
-            (Some(blocker), false) => Ok(("blocked", Some(blocker.clone()), true)),
-            (None, true) => Ok(("unused", None, true)),
+            (Some(blocker), false) => Ok(ResolvedStatus {
+                status: "blocked",
+                blocker: Some(blocker.clone()),
+                unimplemented: true,
+            }),
+            (None, true) => Ok(ResolvedStatus {
+                status: "unused",
+                blocker: None,
+                unimplemented: true,
+            }),
             (Some(_), true) => Err("command cannot be both blocked and unused".to_string()),
             (None, false) => Err("unimplemented command needs blocked = ... or unused".to_string()),
         }

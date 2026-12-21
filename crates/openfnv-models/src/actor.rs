@@ -91,14 +91,22 @@ pub fn skin_mesh_vertices(
     let mut normals = Vec::with_capacity(mesh.geometry.positions.len());
 
     for (index, position) in mesh.geometry.positions.iter().enumerate() {
-        let (skinned_position, skinned_normal) =
-            skin_vertex(mesh, skin, index, *position, posed_nodes);
+        let skinned = skin_vertex(mesh, skin, index, *position, posed_nodes);
 
-        positions.push(skinned_position);
-        normals.push(skinned_normal);
+        positions.push(skinned.position);
+        normals.push(skinned.normal);
     }
 
     SkinnedVertices { positions, normals }
+}
+
+/// Skinned position and normal computed for one vertex.
+struct SkinnedVertex {
+    /// Model-space position after skinning.
+    position: Position,
+
+    /// Model-space unit normal after skinning.
+    normal: Direction,
 }
 
 /// One bone's weighted contribution to a skinned vertex.
@@ -120,7 +128,7 @@ fn skin_vertex(
     index: usize,
     position: Position,
     posed_nodes: &HashMap<String, TransformMatrix>,
-) -> (Position, Direction) {
+) -> SkinnedVertex {
     let weights = skin.weights.get(index).map(Vec::as_slice).unwrap_or(&[]);
     let mut position_sum = Position::ZERO;
     let mut normal_sum = Direction::from_xy(0.0, 0.0);
@@ -144,30 +152,31 @@ fn skin_vertex(
     if total > 0.0 {
         let inverse = 1.0 / total;
 
-        return (
-            Position::new(
+        return SkinnedVertex {
+            position: Position::new(
                 position_sum.x * inverse,
                 position_sum.y * inverse,
                 position_sum.z * inverse,
             ),
-            Direction::new(
+            normal: Direction::new(
                 normal_sum.x * inverse,
                 normal_sum.y * inverse,
                 normal_sum.z * inverse,
             )
             .normalized(),
-        );
+        };
     }
 
-    (
-        mesh.world.transform_point(position),
-        mesh.geometry
+    SkinnedVertex {
+        position: mesh.world.transform_point(position),
+        normal: mesh
+            .geometry
             .normals
             .get(index)
             .map_or(Direction::y_axis(), |value| {
                 mesh.world.transform_direction(*value).normalized()
             }),
-    )
+    }
 }
 
 /// Computes one bone weight's contribution to a vertex.

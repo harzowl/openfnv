@@ -71,29 +71,64 @@ pub fn assert_close_vec(actual: Position, expected: Position, tolerance: f32) {
     assert_close(actual.z, expected.z, tolerance);
 }
 
+/// One temporary file together with the directory that owns its lifetime.
+pub struct TempFile {
+    /// Temporary directory removed when this value drops.
+    pub directory: TempDir,
+
+    /// Path of the written file inside `directory`.
+    pub path: PathBuf,
+}
+
+/// One named byte payload written into a temporary directory.
+pub struct FileSpec<'a> {
+    /// File name joined to the temporary directory root.
+    pub name: &'a str,
+
+    /// File bytes written to the temporary path.
+    pub bytes: &'a [u8],
+}
+
+impl<'a> FileSpec<'a> {
+    /// Pairs one file name with the bytes to write under it.
+    #[must_use]
+    pub const fn new(name: &'a str, bytes: &'a [u8]) -> Self {
+        Self { name, bytes }
+    }
+}
+
+/// Several temporary files sharing one owning temporary directory.
+pub struct TempFiles {
+    /// Temporary directory removed when this value drops.
+    pub directory: TempDir,
+
+    /// Written paths in the same order as the input file specs.
+    pub paths: Vec<PathBuf>,
+}
+
 /// Writes `bytes` to a fresh temporary directory and returns both.
 #[must_use]
-pub fn write_temp(name: &str, bytes: &[u8]) -> (TempDir, PathBuf) {
-    let dir = tempdir().expect("temp dir");
-    let path = dir.path().join(name);
+pub fn write_temp(name: &str, bytes: &[u8]) -> TempFile {
+    let directory = tempdir().expect("temp dir");
+    let path = directory.path().join(name);
     fs::write(&path, bytes).expect("write temporary file");
 
-    (dir, path)
+    TempFile { directory, path }
 }
 
 /// Writes several named files into one fresh temporary directory.
 ///
 /// The returned paths follow the input order.
 #[must_use]
-pub fn write_files(files: &[(&str, &[u8])]) -> (TempDir, Vec<PathBuf>) {
-    let dir = tempdir().expect("temp dir");
+pub fn write_files(files: &[FileSpec<'_>]) -> TempFiles {
+    let directory = tempdir().expect("temp dir");
     let mut paths = Vec::with_capacity(files.len());
 
-    for (name, bytes) in files {
-        let path = dir.path().join(name);
-        fs::write(&path, bytes).expect("write temporary file");
+    for file in files {
+        let path = directory.path().join(file.name);
+        fs::write(&path, file.bytes).expect("write temporary file");
         paths.push(path);
     }
 
-    (dir, paths)
+    TempFiles { directory, paths }
 }

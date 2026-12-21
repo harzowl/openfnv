@@ -1,6 +1,9 @@
 //! Conversion between runtime inventory snapshots and saved inventory state.
 
-use openfnv_obscript::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
+use openfnv_obscript::{
+    InventoryHolderSnapshot, InventorySnapshot, InventoryStack, ItemValueSnapshot,
+    ReferenceInventoryEntry, ReferenceInventorySnapshot,
+};
 use openfnv_save::{
     SaveInventoryState, SavedInventory, SavedInventoryStack, SavedItemValue,
     SavedReferenceInventory,
@@ -12,24 +15,20 @@ pub(crate) fn save_inventory(snapshot: &InventorySnapshot) -> SaveInventoryState
         inventories: snapshot
             .inventories
             .iter()
-            .map(|(holder, stacks)| SavedInventory {
-                holder: *holder,
-                stacks: stacks.iter().map(save_stack).collect(),
+            .map(|entry| SavedInventory {
+                holder: entry.holder,
+                stacks: entry.stacks.iter().map(save_stack).collect(),
             })
             .collect(),
         item_values: snapshot
             .item_values
             .iter()
-            .map(|(item, value)| SavedItemValue {
-                item: *item,
-                value: *value,
+            .map(|entry| SavedItemValue {
+                item: entry.item,
+                value: entry.value,
             })
             .collect(),
-        references: snapshot
-            .references
-            .iter()
-            .map(|(form, state)| save_reference(*form, state))
-            .collect(),
+        references: snapshot.references.iter().map(save_reference).collect(),
         amount_sold_stolen: snapshot.amount_sold_stolen,
         pc_can_use_power_armor: snapshot.pc_can_use_power_armor,
     }
@@ -48,15 +47,12 @@ fn save_stack(stack: &InventoryStack) -> SavedInventoryStack {
 }
 
 /// Converts one runtime reference override into saved fields.
-fn save_reference(
-    form: openfnv_core::FormId,
-    state: &ReferenceInventorySnapshot,
-) -> SavedReferenceInventory {
+fn save_reference(entry: &ReferenceInventoryEntry) -> SavedReferenceInventory {
     SavedReferenceInventory {
-        form,
-        barter_gold: state.barter_gold,
-        merchant_container: state.merchant_container,
-        minimal_use: state.minimal_use,
+        form: entry.form,
+        barter_gold: entry.overrides.barter_gold,
+        merchant_container: entry.overrides.merchant_container,
+        minimal_use: entry.overrides.minimal_use,
     }
 }
 
@@ -66,30 +62,29 @@ pub(crate) fn restore_inventory(saved: &SaveInventoryState) -> InventorySnapshot
         inventories: saved
             .inventories
             .iter()
-            .map(|inventory| {
-                (
-                    inventory.holder,
-                    inventory.stacks.iter().map(restore_stack).collect(),
-                )
+            .map(|inventory| InventoryHolderSnapshot {
+                holder: inventory.holder,
+                stacks: inventory.stacks.iter().map(restore_stack).collect(),
             })
             .collect(),
         item_values: saved
             .item_values
             .iter()
-            .map(|item| (item.item, item.value))
+            .map(|item| ItemValueSnapshot {
+                item: item.item,
+                value: item.value,
+            })
             .collect(),
         references: saved
             .references
             .iter()
-            .map(|reference| {
-                (
-                    reference.form,
-                    ReferenceInventorySnapshot {
-                        barter_gold: reference.barter_gold,
-                        merchant_container: reference.merchant_container,
-                        minimal_use: reference.minimal_use,
-                    },
-                )
+            .map(|reference| ReferenceInventoryEntry {
+                form: reference.form,
+                overrides: ReferenceInventorySnapshot {
+                    barter_gold: reference.barter_gold,
+                    merchant_container: reference.merchant_container,
+                    minimal_use: reference.minimal_use,
+                },
             })
             .collect(),
         amount_sold_stolen: saved.amount_sold_stolen,

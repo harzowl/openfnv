@@ -1,5 +1,6 @@
 //! Retail `BSFadeNode` draw distances and visibility fades for scene models.
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 use openfnv_core::Position;
 use openfnv_data::CellGrid;
@@ -343,17 +344,27 @@ pub(crate) fn advance_fade(
     }
 }
 
+/// Components read and updated by scene fade processing.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct SceneFadeComponents {
+    /// Per-entity fade state and applied alpha tracking.
+    fade: &'static mut SceneFade,
+
+    /// Entity visibility mirroring the current fade alpha.
+    visibility: &'static mut Visibility,
+
+    /// World material whose alpha follows the fade.
+    material: &'static MeshMaterial3d<WorldMaterial>,
+}
+
 /// Updates scene model visibility and fade alpha from the camera pose.
 pub(crate) fn update_scene_fades(
     host: Option<Res<SessionHost>>,
     settings: Option<Res<RenderSettings>>,
     time: Res<Time>,
     mut materials: ResMut<Assets<WorldMaterial>>,
-    mut fades: Query<(
-        &mut SceneFade,
-        &mut Visibility,
-        &MeshMaterial3d<WorldMaterial>,
-    )>,
+    mut fades: Query<SceneFadeComponents>,
 ) {
     let (Some(host), Some(settings)) = (host, settings) else {
         return;
@@ -366,22 +377,22 @@ pub(crate) fn update_scene_fades(
     let lod = settings.lod();
     let delta = time.delta_secs();
 
-    for (mut fade, mut visibility, material) in &mut fades {
-        advance_fade(&mut fade, camera, grid_size, lod, delta);
+    for mut item in &mut fades {
+        advance_fade(&mut item.fade, camera, grid_size, lod, delta);
 
-        if (fade.current - fade.applied_alpha).abs() > f32::EPSILON {
-            if let Some(mut asset) = materials.get_mut(material.0.id()) {
-                asset.set_fade_alpha(fade.current);
+        if (item.fade.current - item.fade.applied_alpha).abs() > f32::EPSILON {
+            if let Some(mut asset) = materials.get_mut(item.material.0.id()) {
+                asset.set_fade_alpha(item.fade.current);
             }
 
-            fade.applied_alpha = fade.current;
+            item.fade.applied_alpha = item.fade.current;
         }
 
-        let visible = fade.current > 0.0;
+        let visible = item.fade.current > 0.0;
 
-        if visible != fade.visible {
-            *visibility = fade_visibility(visible);
-            fade.visible = visible;
+        if visible != item.fade.visible {
+            *item.visibility = fade_visibility(visible);
+            item.fade.visible = visible;
         }
     }
 }

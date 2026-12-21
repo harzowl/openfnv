@@ -6,6 +6,7 @@ pub(crate) mod material;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use bevy::ecs::query::QueryFilter;
 use bevy::{ecs::system::SystemParam, mesh::Mesh, pbr::MeshMaterial3d, prelude::*};
 use openfnv_assets::AssetSource;
 use openfnv_core::Rgba;
@@ -234,12 +235,22 @@ fn spawn_atmosphere(
     result
 }
 
+/// Selects the sky dome visibility while excluding individual cloud layers.
+#[derive(QueryFilter)]
+pub(crate) struct SkyDomeWithoutCloudLayer {
+    /// Requires the entity to carry [`SkyDome`].
+    with_sky_dome: With<SkyDome>,
+
+    /// Excludes entities carrying [`CloudLayerMarker`].
+    without_cloud_layer: Without<CloudLayerMarker>,
+}
+
 /// Scrolls cloud UVs and rebuilds the dome and cloud materials on palette change.
 pub(crate) fn update_sky_dome(
     inputs: SkyDomeInputs,
     mut assets: SkyAssets,
     mut dome: ResMut<SkyDomeState>,
-    mut root: Query<&mut Visibility, (With<SkyDome>, Without<CloudLayerMarker>)>,
+    mut root: Query<&mut Visibility, SkyDomeWithoutCloudLayer>,
     mut cloud_visibility: Query<&mut Visibility, With<CloudLayerMarker>>,
 ) {
     if inputs.host.is_none() {

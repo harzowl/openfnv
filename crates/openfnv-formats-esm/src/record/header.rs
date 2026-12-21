@@ -83,8 +83,17 @@ impl Master {
     }
 }
 
+/// Decoded plugin header and the file offset where the group tree starts.
+pub(crate) struct ParsedHeader {
+    /// Fields collected from the `TES4` record and its subrecords.
+    pub(crate) header: PluginHeader,
+
+    /// Offset immediately after the `TES4` data where the first group begins.
+    pub(crate) body_start: usize,
+}
+
 /// Parses the first `TES4` record and returns the header and the index start.
-pub(crate) fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
+pub(crate) fn parse_header(bytes: &[u8]) -> Result<ParsedHeader> {
     let signature = signature(bytes, 0)?;
 
     if signature != Signature::TES4 {
@@ -119,8 +128,8 @@ pub(crate) fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
         });
     }
 
-    Ok((
-        PluginHeader {
+    Ok(ParsedHeader {
+        header: PluginHeader {
             flags,
             version: fields.version,
             record_count: fields.record_count,
@@ -132,8 +141,8 @@ pub(crate) fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
             description: fields.description,
             masters: fields.masters,
         },
-        header_end,
-    ))
+        body_start: header_end,
+    })
 }
 
 /// The subrecord fields collected from the `TES4` record.
@@ -174,7 +183,7 @@ impl HeaderFields {
             }
             Signature::MAST => {
                 self.masters.push(Master {
-                    name: cstring(subrecord.data(), 0)?.0,
+                    name: cstring(subrecord.data(), 0)?,
                     size: 0,
                 });
             }
@@ -188,10 +197,10 @@ impl HeaderFields {
                 master.size = u64_le(subrecord.data(), 0)?;
             }
             Signature::CNAM => {
-                self.author = Some(cstring(subrecord.data(), 0)?.0);
+                self.author = Some(cstring(subrecord.data(), 0)?);
             }
             Signature::SNAM => {
-                self.description = Some(cstring(subrecord.data(), 0)?.0);
+                self.description = Some(cstring(subrecord.data(), 0)?);
             }
             _ => {}
         }

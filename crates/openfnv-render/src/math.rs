@@ -3,6 +3,14 @@
 use bevy::math::Vec4;
 use openfnv_core::Direction;
 
+/// Builds a four-component shader uniform vector from named components.
+///
+/// Renderer uniforms store geometry roles, colours and packed flags in Vec4
+/// lanes; this named constructor keeps their component order explicit.
+pub(crate) const fn shader_vec4(x: f32, y: f32, z: f32, w: f32) -> Vec4 {
+    Vec4::new(x, y, z, w)
+}
+
 /// Returns a three-component vector packed into a shader uniform with zero W.
 pub(crate) fn vec4_xyz(x: f32, y: f32, z: f32) -> Vec4 {
     Vec4::from_array([x, y, z, 0.0])

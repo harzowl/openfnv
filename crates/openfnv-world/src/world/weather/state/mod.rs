@@ -345,15 +345,15 @@ impl WeatherState {
             .filter(|form| world.weather_data(*form).is_some());
         self.region_weathers.clear();
 
-        for (handle, region) in world.regions() {
-            if region.weathers.is_empty() {
+        for entry in world.regions() {
+            if entry.region.weathers.is_empty() {
                 continue;
             }
 
             let roll = self.next_random();
 
-            if let Some(selected) = world.weighted_weather(&region.weathers, roll) {
-                self.region_weathers.insert(handle, selected);
+            if let Some(selected) = world.weighted_weather(&entry.region.weathers, roll) {
+                self.region_weathers.insert(entry.handle, selected);
             }
         }
     }

@@ -1,12 +1,13 @@
 //! Console suggestion popup layout, candidate window and row rendering.
 
+use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 
 use super::super::completion::CompletionPopup;
 use super::{
-    CONSOLE_FONT_SIZE, CONSOLE_LINE_HEIGHT, ConsoleInputSpan, ConsoleNodeKind,
-    ConsoleSuggestionText, ConsoleTextKind, POPUP_PADDING_X, SUGGESTION_DISABLED_COLOR,
-    SUGGESTION_FONT_SIZE, set_display,
+    CONSOLE_FONT_SIZE, CONSOLE_LINE_HEIGHT, ConsoleInputSpan, ConsoleNodeKind, ConsoleNodeQuery,
+    ConsoleSuggestionText, ConsoleTextKind, ConsoleTextQuery, POPUP_PADDING_X,
+    SUGGESTION_DISABLED_COLOR, SUGGESTION_FONT_SIZE, set_display,
 };
 use crate::console::ConsoleState;
 
@@ -143,11 +144,21 @@ pub(super) struct PopupGeometry {
     pub(super) description_left: f32,
 }
 
+/// Filter selecting suggestion-popup text colours outside input spans.
+#[derive(QueryFilter)]
+pub(super) struct SuggestionColorFilter {
+    /// Restricts updates to suggestion popup text nodes.
+    suggestion: With<ConsoleSuggestionText>,
+
+    /// Excludes pooled input syntax-highlight spans.
+    no_input_span: Without<ConsoleInputSpan>,
+}
+
 /// Renders hint text, muted state and popup geometry for the current input.
 pub(super) fn render(
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
-    texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
-    colors: &mut Query<&mut TextColor, (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>)>,
+    nodes: &mut Query<ConsoleNodeQuery>,
+    texts: &mut Query<ConsoleTextQuery>,
+    colors: &mut Query<&mut TextColor, SuggestionColorFilter>,
     console: &ConsoleState,
     cell_width: f32,
     gutter_width: f32,
@@ -166,25 +177,25 @@ pub(super) fn render(
         }
     }
 
-    for (mut text, kind) in texts.iter_mut() {
-        match *kind {
-            ConsoleTextKind::SuggestionList => update_text(&mut text, &popup.text),
+    for mut item in texts.iter_mut() {
+        match *item.kind {
+            ConsoleTextKind::SuggestionList => update_text(&mut item.text, &popup.text),
             ConsoleTextKind::SuggestionDescription => {
-                update_text(&mut text, &popup.description_text);
+                update_text(&mut item.text, &popup.description_text);
             }
             _ => {}
         }
     }
 
-    for (mut node, kind) in nodes.iter_mut() {
+    for mut item in nodes.iter_mut() {
         if matches!(
-            *kind,
+            *item.kind,
             ConsoleNodeKind::SuggestionPopup
                 | ConsoleNodeKind::SuggestionList
                 | ConsoleNodeKind::SuggestionHighlight
                 | ConsoleNodeKind::SuggestionDescription
         ) {
-            update_node(&mut node, *kind, &popup, geometry);
+            update_node(&mut item.node, *item.kind, &popup, geometry);
         }
     }
 }

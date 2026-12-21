@@ -16,18 +16,19 @@ impl World {
     /// Finds a cell by case-insensitive editor ID or display name.
     #[must_use]
     pub fn cell_by_editor_id(&self, name: &str) -> Option<CellHandle> {
-        self.cells().find_map(|(handle, cell)| {
-            let named = &cell.data().named;
+        self.cells().find_map(|entry| {
+            let named = &entry.cell.data().named;
 
-            name_matches(named.editor_id.as_deref(), named.name.as_deref(), name).then_some(handle)
+            name_matches(named.editor_id.as_deref(), named.name.as_deref(), name)
+                .then_some(entry.handle)
         })
     }
 
     /// Finds a worldspace by case-insensitive editor ID or display name.
     #[must_use]
     pub fn worldspace_by_editor_id(&self, name: &str) -> Option<FormHandle> {
-        self.forms().find_map(|(handle, form)| {
-            let worldspace = self.record_worldspace(handle, form, name)?;
+        self.forms().find_map(|entry| {
+            let worldspace = self.record_worldspace(entry.handle, entry.form, name)?;
 
             Some(worldspace)
         })

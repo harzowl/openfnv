@@ -8,6 +8,7 @@ pub(crate) mod sun;
 
 use std::collections::HashMap;
 
+use bevy::ecs::query::{QueryData, QueryFilter};
 use bevy::mesh::{Indices, Mesh};
 use bevy::pbr::MeshMaterial3d;
 use bevy::prelude::*;
@@ -183,9 +184,18 @@ fn tint(look: &SkyLook, alpha: f32) -> Color {
     retail_color_alpha(look.sun_look.color, alpha)
 }
 
+/// Selects the player camera transform while excluding sun billboards.
+#[derive(QueryFilter)]
+pub(crate) struct PlayerCameraWithoutSunBillboard {
+    /// Requires the entity to carry [`PlayerCamera`].
+    with_player_camera: With<PlayerCamera>,
+
+    /// Excludes entities carrying [`SunBillboard`].
+    without_sun_billboard: Without<SunBillboard>,
+}
+
 /// Query of the active camera transform.
-type SunCameraQuery<'w, 's> =
-    Query<'w, 's, &'static Transform, (With<PlayerCamera>, Without<SunBillboard>)>;
+type SunCameraQuery<'w, 's> = Query<'w, 's, &'static Transform, PlayerCameraWithoutSunBillboard>;
 
 /// Advances the glare scale each frame from occlusion and updates both billboards.
 pub(crate) fn update_sun_billboards(
@@ -252,7 +262,7 @@ fn place_sun_billboards(
     rotation: Quat,
     billboards: &mut BillboardQuery,
 ) {
-    let raw = Vec3::from_array(to_bevy(look.sun_look.billboard));
+    let raw = to_bevy(look.sun_look.billboard);
     let distance = raw.length();
 
     if look.interior || distance <= f32::EPSILON {
@@ -288,13 +298,29 @@ fn place_sun_billboards(
     );
 }
 
+/// Transform and visibility components of one sun billboard entity.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct BillboardComponents {
+    /// World transform placing and scaling the billboard quad.
+    transform: &'static mut Transform,
+
+    /// Visibility toggled from sun occlusion and texture state.
+    visibility: &'static mut Visibility,
+}
+
+/// Selects sun billboard entities while excluding the player camera.
+#[derive(QueryFilter)]
+pub(crate) struct BillboardFilter {
+    /// Requires the entity to carry [`SunBillboard`].
+    with_sun_billboard: With<SunBillboard>,
+
+    /// Excludes the [`PlayerCamera`] entity.
+    without_player_camera: Without<PlayerCamera>,
+}
+
 /// Query of the two sun billboard entities.
-pub(crate) type BillboardQuery<'w, 's> = Query<
-    'w,
-    's,
-    (&'static mut Transform, &'static mut Visibility),
-    (With<SunBillboard>, Without<PlayerCamera>),
->;
+pub(crate) type BillboardQuery<'w, 's> = Query<'w, 's, BillboardComponents, BillboardFilter>;
 
 /// Writes one billboard transform and visibility.
 fn place_billboard(
@@ -305,17 +331,17 @@ fn place_billboard(
     scale: f32,
     visible: bool,
 ) {
-    let Ok((mut transform, mut visibility)) = billboards.get_mut(entity) else {
+    let Ok(mut billboard) = billboards.get_mut(entity) else {
         return;
     };
-    transform.translation = center;
-    transform.rotation = rotation;
+    billboard.transform.translation = center;
+    billboard.transform.rotation = rotation;
 
     if scale > 0.0 {
-        transform.scale = Vec3::splat(scale);
+        billboard.transform.scale = Vec3::splat(scale);
     }
 
-    *visibility = if visible {
+    *billboard.visibility = if visible {
         Visibility::Visible
     } else {
         Visibility::Hidden
@@ -324,8 +350,8 @@ fn place_billboard(
 
 /// Hides one billboard entity.
 fn hide_billboard(billboards: &mut BillboardQuery, entity: Entity) {
-    if let Ok((_, mut visibility)) = billboards.get_mut(entity) {
-        *visibility = Visibility::Hidden;
+    if let Ok(mut billboard) = billboards.get_mut(entity) {
+        *billboard.visibility = Visibility::Hidden;
     }
 }
 

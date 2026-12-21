@@ -118,14 +118,16 @@ impl TexturingProperty {
 impl Nif {
     /// Parses a `BSShaderNoLightingProperty`; returns `None` for another block type.
     pub fn parse_no_lighting_property(&self, block: Block) -> Result<Option<NoLightingProperty>> {
-        let Some((mut cursor, header)) =
+        let Some(shader_block) =
             read_shader_block(self, block, BlockKind::ShaderNoLightingProperty)?
         else {
             return Ok(None);
         };
+        let mut cursor = shader_block.cursor;
+        let header = shader_block.header;
         let clamp_mode = cursor.u32()?;
-        let (raw, offset) = cursor.string_u32()?;
-        let texture = decode_text(raw, offset)?;
+        let encoded = cursor.string_u32()?;
+        let texture = decode_text(encoded.bytes, encoded.prefix_offset)?;
         let texture = (!texture.is_empty()).then_some(texture);
 
         Ok(Some(NoLightingProperty {

@@ -168,24 +168,90 @@ impl ContactPlanes {
             self.normals[second],
             self.normals[third],
         ];
-        let mut rows = [[0.0f32; 4]; 3];
+        let row = |normal: Vector| PlaneRow {
+            first: normal.dot(normals[0]),
+            second: normal.dot(normals[1]),
+            third: normal.dot(normals[2]),
+            rhs: -remaining.dot(normal),
+        };
+        let system = PlaneSystem {
+            first_row: row(normals[0]),
+            second_row: row(normals[1]),
+            third_row: row(normals[2]),
+        };
+        let scales = solve_three(system)?;
 
-        for row in 0..3 {
-            for column in 0..3 {
-                rows[row][column] = normals[row].dot(normals[column]);
-            }
-
-            rows[row][3] = -remaining.dot(normals[row]);
-        }
-
-        let scales = solve_three(rows)?;
-
-        Some(remaining + normals[0] * scales[0] + normals[1] * scales[1] + normals[2] * scales[2])
+        Some(
+            remaining
+                + normals[0] * scales.first
+                + normals[1] * scales.second
+                + normals[2] * scales.third,
+        )
     }
 }
 
+/// One equation of the three-plane projection system.
+struct PlaneRow {
+    /// Coefficient of the first contact plane's normal scale.
+    first: f32,
+
+    /// Coefficient of the second contact plane's normal scale.
+    second: f32,
+
+    /// Coefficient of the third contact plane's normal scale.
+    third: f32,
+
+    /// Negative dot product of the remaining movement with the row's normal.
+    rhs: f32,
+}
+
+/// The three normal equations solved to project onto three contact planes.
+struct PlaneSystem {
+    /// Equation generated from the first contact plane normal.
+    first_row: PlaneRow,
+
+    /// Equation generated from the second contact plane normal.
+    second_row: PlaneRow,
+
+    /// Equation generated from the third contact plane normal.
+    third_row: PlaneRow,
+}
+
+/// Scales applied to the three plane normals to form the projected point.
+struct PlaneScales {
+    /// Scale applied to the first contact plane normal.
+    first: f32,
+
+    /// Scale applied to the second contact plane normal.
+    second: f32,
+
+    /// Scale applied to the third contact plane normal.
+    third: f32,
+}
+
 /// Solves the three-by-three system used to project onto three planes.
-fn solve_three(mut rows: [[f32; 4]; 3]) -> Option<[f32; 3]> {
+fn solve_three(system: PlaneSystem) -> Option<PlaneScales> {
+    let mut rows = [
+        [
+            system.first_row.first,
+            system.first_row.second,
+            system.first_row.third,
+            system.first_row.rhs,
+        ],
+        [
+            system.second_row.first,
+            system.second_row.second,
+            system.second_row.third,
+            system.second_row.rhs,
+        ],
+        [
+            system.third_row.first,
+            system.third_row.second,
+            system.third_row.third,
+            system.third_row.rhs,
+        ],
+    ];
+
     for column in 0..3 {
         let pivot =
             (column..3).max_by(|a, b| rows[*a][column].abs().total_cmp(&rows[*b][column].abs()))?;
@@ -215,7 +281,11 @@ fn solve_three(mut rows: [[f32; 4]; 3]) -> Option<[f32; 3]> {
         }
     }
 
-    Some([rows[0][3], rows[1][3], rows[2][3]])
+    Some(PlaneScales {
+        first: rows[0][3],
+        second: rows[1][3],
+        third: rows[2][3],
+    })
 }
 
 impl PhysicsWorld {
@@ -301,8 +371,8 @@ fn add_trimesh_contacts(
         }
 
         let triangle = trimesh.triangle(triangle_id);
-        let (on_segment, on_triangle) = closest_segment_triangle(start, end, &triangle);
-        let offset = on_segment - on_triangle;
+        let closest = closest_segment_triangle(start, end, &triangle);
+        let offset = closest.on_segment - closest.on_triangle;
         let distance = offset.length();
 
         if distance > limit {

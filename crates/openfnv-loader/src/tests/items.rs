@@ -128,8 +128,8 @@ fn item_plugin() -> Vec<u8> {
 }
 
 fn load_plugin(name: &str, bytes: &[u8]) -> World {
-    let (_directory, path) = openfnv_test_support::write_temp(name, bytes);
-    let set = PluginSet::open([path]).expect("plugin set");
+    let temp = openfnv_test_support::write_temp(name, bytes);
+    let set = PluginSet::open([temp.path]).expect("plugin set");
     let mut world = World::new();
 
     Loader::load_set(&set, &mut world).expect("load");

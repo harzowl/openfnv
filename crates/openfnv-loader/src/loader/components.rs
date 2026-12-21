@@ -19,7 +19,7 @@ pub(crate) fn decode_script(
     let mut script = Script::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for reference in &mut script.references {
@@ -41,7 +41,7 @@ pub(crate) fn decode_quest(
     let mut quest = Quest::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     quest.script = quest
         .script
@@ -116,7 +116,7 @@ pub(crate) fn decode_reference(
         info.flags,
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     ) {
         Ok(data) => data,
         Err(DataError::MissingBase | DataError::MissingTransform) => return Ok(None),
@@ -143,7 +143,7 @@ pub(crate) fn decode_landscape(subrecords: &[Subrecord]) -> Option<Landscape> {
     Landscape::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )
     .ok()
 }
@@ -175,7 +175,7 @@ pub(crate) fn decode_dialogue_topic(
     let mut topic = openfnv_data::DialogueTopic::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for quest in &mut topic.quests {
@@ -200,7 +200,7 @@ pub(crate) fn decode_dialogue_info(
         topic,
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for quest in &mut response.quests {
@@ -275,7 +275,7 @@ pub(crate) fn decode_message(
     let mut message = openfnv_data::Message::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     if let Some(icon) = message.icon.as_mut() {

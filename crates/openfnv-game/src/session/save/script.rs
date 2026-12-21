@@ -1,8 +1,8 @@
 //! Conversion between runtime script/opening state and saved state.
 
 use openfnv_obscript::{
-    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
-    ScriptSnapshot,
+    FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
+    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
 };
 use openfnv_save::{
     ChangedGlobal, SaveOpeningState, SaveScriptState, SavedControls, SavedFurniture,
@@ -12,17 +12,26 @@ use openfnv_save::{
 
 use super::super::Session;
 
+/// Script runtime and opening presentation state captured for one save.
+pub(crate) struct SavedScript {
+    /// Quest, script, control and timing snapshot written to `SaveState::script`.
+    pub(crate) script: SaveScriptState,
+
+    /// Opening dialogue triggers written to `SaveState::opening`.
+    pub(crate) opening: SaveOpeningState,
+}
+
 /// Captures script and opening state for the save document.
-pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningState) {
+pub(crate) fn save_script(session: &Session) -> SavedScript {
     let snapshot = session.script.snapshot();
 
     let script = SaveScriptState {
         globals: snapshot
             .globals
             .iter()
-            .map(|(form, value)| ChangedGlobal {
-                form: *form,
-                value: *value,
+            .map(|entry| ChangedGlobal {
+                form: entry.form,
+                value: entry.value,
             })
             .collect(),
         quests: snapshot.quests.iter().map(save_quest).collect(),
@@ -32,9 +41,9 @@ pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningSta
         furniture: snapshot
             .furniture
             .iter()
-            .map(|(actor, furniture)| SavedFurniture {
-                actor: *actor,
-                furniture: *furniture,
+            .map(|entry| SavedFurniture {
+                actor: entry.actor,
+                furniture: entry.furniture,
             })
             .collect(),
         controls: SavedControls {
@@ -60,7 +69,7 @@ pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningSta
         triggers: session.opening_triggers.iter().copied().collect(),
     };
 
-    (script, opening)
+    SavedScript { script, opening }
 }
 
 /// Restores script and opening runtime state from saved fields.
@@ -70,41 +79,14 @@ pub(crate) fn restore_script(
     opening: &SaveOpeningState,
 ) {
     let view = session.script_view();
+    let snapshot = restore_snapshot(saved);
 
     if let Some(view) = view {
         let world = session
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let snapshot = ScriptSnapshot {
-            globals: saved
-                .globals
-                .iter()
-                .map(|global| (global.form, global.value))
-                .collect(),
-            quests: saved.quests.iter().map(restore_quest).collect(),
-            quest_locals: saved.quest_locals.iter().map(restore_locals).collect(),
-            reference_locals: saved.reference_locals.iter().map(restore_locals).collect(),
-            references: saved.references.iter().map(restore_reference).collect(),
-            furniture: saved
-                .furniture
-                .iter()
-                .map(|entry| (entry.actor, entry.furniture))
-                .collect(),
-            controls: openfnv_obscript::DisabledControls {
-                movement: saved.controls.movement,
-                pipboy: saved.controls.pipboy,
-                fighting: saved.controls.fighting,
-                pov: saved.controls.pov,
-                looking: saved.controls.looking,
-                rollover: saved.controls.rollover,
-                sneaking: saved.controls.sneaking,
-            },
-            auto_display_objectives: saved.auto_display_objectives,
-            image_spaces: saved.image_spaces.clone(),
-            player_scale: saved.player_scale,
-            talking: saved.talking,
-        };
+
         session.script.restore_snapshot(&world, &view, &snapshot);
     }
 
@@ -121,6 +103,53 @@ pub(crate) fn restore_script(
     session.dialogue.follow_up.clear();
     session.dialogue.next_topics.clear();
     session.opening_ui = Default::default();
+}
+
+/// Rebuilds the runtime script snapshot from saved script fields.
+fn restore_snapshot(saved: &SaveScriptState) -> ScriptSnapshot {
+    ScriptSnapshot {
+        globals: restore_globals(&saved.globals),
+        quests: saved.quests.iter().map(restore_quest).collect(),
+        quest_locals: saved.quest_locals.iter().map(restore_locals).collect(),
+        reference_locals: saved.reference_locals.iter().map(restore_locals).collect(),
+        references: saved.references.iter().map(restore_reference).collect(),
+        furniture: restore_furniture(&saved.furniture),
+        controls: openfnv_obscript::DisabledControls {
+            movement: saved.controls.movement,
+            pipboy: saved.controls.pipboy,
+            fighting: saved.controls.fighting,
+            pov: saved.controls.pov,
+            looking: saved.controls.looking,
+            rollover: saved.controls.rollover,
+            sneaking: saved.controls.sneaking,
+        },
+        auto_display_objectives: saved.auto_display_objectives,
+        image_spaces: saved.image_spaces.clone(),
+        player_scale: saved.player_scale,
+        talking: saved.talking,
+    }
+}
+
+/// Rebuilds runtime global override snapshots from saved global entries.
+fn restore_globals(globals: &[ChangedGlobal]) -> Vec<GlobalSnapshot> {
+    globals
+        .iter()
+        .map(|global| GlobalSnapshot {
+            form: global.form,
+            value: global.value,
+        })
+        .collect()
+}
+
+/// Rebuilds runtime furniture snapshots from saved furniture entries.
+fn restore_furniture(furniture: &[SavedFurniture]) -> Vec<FurnitureSnapshot> {
+    furniture
+        .iter()
+        .map(|entry| FurnitureSnapshot {
+            actor: entry.actor,
+            furniture: entry.furniture,
+        })
+        .collect()
 }
 
 /// Converts one runtime quest snapshot into saved quest fields.
@@ -204,13 +233,11 @@ fn save_reference(reference: &ReferenceSnapshot) -> SavedReferenceOverride {
         destroyed: reference.destroyed,
         open_state: reference.open_state,
         default_open: reference.default_open,
-        lock: reference
-            .lock
-            .map(|(level, locked, broken_stage)| SavedLockState {
-                level,
-                locked,
-                broken_stage,
-            }),
+        lock: reference.lock.map(|lock| SavedLockState {
+            level: lock.level,
+            locked: lock.locked,
+            broken_stage: lock.broken_stage,
+        }),
         health: reference.health,
     }
 }
@@ -225,9 +252,11 @@ fn restore_reference(reference: &SavedReferenceOverride) -> ReferenceSnapshot {
         destroyed: reference.destroyed,
         open_state: reference.open_state,
         default_open: reference.default_open,
-        lock: reference
-            .lock
-            .map(|lock| (lock.level, lock.locked, lock.broken_stage)),
+        lock: reference.lock.map(|lock| ReferenceLockSnapshot {
+            level: lock.level,
+            locked: lock.locked,
+            broken_stage: lock.broken_stage,
+        }),
         health: reference.health,
         barter_gold: None,
         merchant_container: None,

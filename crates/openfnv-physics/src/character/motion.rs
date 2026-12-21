@@ -4,7 +4,7 @@ use openfnv_core::{PlanarDirection, Position, Seconds};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-use crate::character::{Character, CharacterState};
+use crate::character::{Character, CharacterState, ColliderCastHit};
 use crate::world::{PhysicsWorld, from_rapier_point};
 
 /// Maximum number of slide iterations in one fixed step.
@@ -35,6 +35,24 @@ struct StepUp {
 
     /// Movement left after consuming the horizontal step advance.
     remaining: Vector,
+}
+
+/// The capsule position and remaining movement after a blocking hit.
+struct HitAdvance {
+    /// Capsule centre after moving up to the blocking surface.
+    position: Vector,
+
+    /// Translation left after consuming the allowed part of the sweep.
+    remaining: Vector,
+}
+
+/// The result of a sweep or ground-snap phase.
+struct CharacterStepOutcome {
+    /// Capsule centre after the phase, in Rapier coordinates.
+    position: Vector,
+
+    /// Whether the phase detected or retained ground support.
+    grounded: bool,
 }
 
 /// Applies gravity while airborne and starts a jump from grounded state.
@@ -68,7 +86,11 @@ fn desired_translation(
         (0.0, 0.0)
     };
 
-    crate::world::to_rapier_point([wish_x * dt, wish_y * dt, character.vertical_velocity * dt])
+    crate::world::to_rapier_point(Position::new(
+        wish_x * dt,
+        wish_y * dt,
+        character.vertical_velocity * dt,
+    ))
 }
 
 /// Applies one blocking hit to the position and remaining movement.
@@ -79,7 +101,7 @@ fn advance_to_hit(
     distance: f32,
     hit: &BlockingHit,
     contact_skin: f32,
-) -> (Vector, Vector) {
+) -> HitAdvance {
     let mut allowed = if hit.approach > MOVE_EPSILON {
         let gap = (hit.toi * hit.approach).min(contact_skin);
         let correction = contact_skin - gap;
@@ -100,7 +122,10 @@ fn advance_to_hit(
     position += direction * allowed;
     remaining -= direction * allowed;
 
-    (position, remaining)
+    HitAdvance {
+        position,
+        remaining,
+    }
 }
 
 /// Returns the horizontal distance the step probe looks ahead.
@@ -124,7 +149,7 @@ impl PhysicsWorld {
         position: Vector,
         direction: Vector,
         distance: f32,
-    ) -> Option<(ColliderHandle, ShapeCastHit)> {
+    ) -> Option<ColliderCastHit> {
         self.cast_shape_ignoring(
             character,
             ignored,
@@ -151,14 +176,13 @@ impl PhysicsWorld {
         let mut ignored = Vec::new();
 
         for _ in 0..MAX_SKIPPED_CONTACTS {
-            let (handle, hit) =
-                self.cast_character(character, &ignored, position, direction, distance)?;
-            let normal = hit.normal1;
+            let cast = self.cast_character(character, &ignored, position, direction, distance)?;
+            let normal = cast.hit.normal1;
             let approach = -direction.dot(normal);
-            let toi = hit.time_of_impact.max(0.0);
+            let toi = cast.hit.time_of_impact.max(0.0);
 
             if toi <= MOVE_EPSILON && approach <= MOVE_EPSILON {
-                ignored.push(handle);
+                ignored.push(cast.handle);
                 continue;
             }
 
@@ -201,13 +225,15 @@ impl PhysicsWorld {
         }
 
         let probe = raised + direction * clearance;
-        let (_, down) = self.cast_character(
-            character,
-            &[],
-            probe,
-            -up,
-            step_height + character.config.contact_skin,
-        )?;
+        let down = self
+            .cast_character(
+                character,
+                &[],
+                probe,
+                -up,
+                step_height + character.config.contact_skin,
+            )?
+            .hit;
 
         if down.normal1.y < character.config.slope_cosine {
             return None;
@@ -263,7 +289,7 @@ impl PhysicsWorld {
         mut position: Vector,
         mut remaining: Vector,
         was_grounded: bool,
-    ) -> (Vector, bool) {
+    ) -> CharacterStepOutcome {
         let mut planes = self.nearby_contact_planes(character, position);
         let mut grounded = false;
 
@@ -296,7 +322,7 @@ impl PhysicsWorld {
                 grounded = true;
             }
 
-            (position, remaining) = advance_to_hit(
+            let advance = advance_to_hit(
                 position,
                 remaining,
                 direction,
@@ -304,11 +330,14 @@ impl PhysicsWorld {
                 &hit,
                 character.config.contact_skin,
             );
+
+            position = advance.position;
+            remaining = advance.remaining;
             planes.add_contact(hit.normal, character.config.slope_cosine);
             remaining = planes.project(remaining);
         }
 
-        (position, grounded)
+        CharacterStepOutcome { position, grounded }
     }
 
     /// Keeps a grounded character on the floor while snapping over small drops.
@@ -318,31 +347,34 @@ impl PhysicsWorld {
         mut position: Vector,
         was_grounded: bool,
         grounded: bool,
-    ) -> (Vector, bool) {
+    ) -> CharacterStepOutcome {
         let enabled = (was_grounded || grounded) && character.vertical_velocity <= 0.0;
 
         if !enabled {
-            return (position, grounded);
+            return CharacterStepOutcome { position, grounded };
         }
 
-        let Some((_, hit)) = self.cast_character(
+        let Some(cast) = self.cast_character(
             character,
             &[],
             position,
             -Vector::Y,
             character.config.ground_snap_distance + character.config.contact_skin,
         ) else {
-            return (position, grounded);
+            return CharacterStepOutcome { position, grounded };
         };
 
-        if hit.normal1.y < character.config.slope_cosine {
-            return (position, grounded);
+        if cast.hit.normal1.y < character.config.slope_cosine {
+            return CharacterStepOutcome { position, grounded };
         }
 
-        let snap = (hit.time_of_impact - character.config.contact_skin).max(0.0);
+        let snap = (cast.hit.time_of_impact - character.config.contact_skin).max(0.0);
         position -= Vector::Y * snap;
 
-        (position, true)
+        CharacterStepOutcome {
+            position,
+            grounded: true,
+        }
     }
 
     /// Moves a character and returns its new state.
@@ -371,23 +403,23 @@ impl PhysicsWorld {
                 vertical_velocity: character.vertical_velocity,
             };
         };
-        let (position, grounded) = self.sweep_character(character, position, desired, was_grounded);
-        let (position, grounded) = self.snap_character(character, position, was_grounded, grounded);
+        let swept = self.sweep_character(character, position, desired, was_grounded);
+        let snapped = self.snap_character(character, swept.position, was_grounded, swept.grounded);
 
         if let Some(body) = self.bodies.get_mut(character.body) {
-            body.set_next_kinematic_translation(position);
+            body.set_next_kinematic_translation(snapped.position);
         }
 
-        character.grounded = grounded;
+        character.grounded = snapped.grounded;
 
         if character.grounded && character.vertical_velocity < 0.0 {
             character.vertical_velocity = 0.0;
         }
 
-        let position = from_rapier_point(position);
+        let position = from_rapier_point(snapped.position);
 
         CharacterState {
-            position: Position::new(position[0], position[1], position[2]),
+            position,
             grounded: character.grounded,
             vertical_velocity: character.vertical_velocity,
         }

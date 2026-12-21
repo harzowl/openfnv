@@ -15,6 +15,15 @@ pub(super) const SPAWN_RING_RADIUS: f32 = 100.0;
 /// Angle step between consecutive references on the spawn ring.
 pub(super) const SPAWN_RING_STEP: f32 = std::f32::consts::FRAC_PI_4;
 
+/// Effective placement and cell receiving references spawned by a command.
+pub(super) struct OwnerPlacement {
+    /// Effective transform of the spawn owner after script overrides.
+    pub(super) transform: Transform,
+
+    /// Cell that owns and receives the spawned references.
+    pub(super) cell: CellHandle,
+}
+
 /// Record defaults needed by script state queries.
 pub(super) struct RecordDefaults {
     /// Whether the reference record is open by default.
@@ -29,7 +38,7 @@ impl HostAdapter<'_> {
     pub(super) fn owner_placement(
         &self,
         owner: FormId,
-    ) -> Result<Option<(Transform, CellHandle)>, ScriptError> {
+    ) -> Result<Option<OwnerPlacement>, ScriptError> {
         let transform =
             super::super::adapter::effective_transform(self.world, self.view, self.shared, owner);
         let cell = if owner == PLAYER_REFERENCE {
@@ -47,7 +56,9 @@ impl HostAdapter<'_> {
                 .map(|reference| reference.cell())
         };
 
-        Ok(transform.zip(cell))
+        Ok(transform
+            .zip(cell)
+            .map(|(transform, cell)| OwnerPlacement { transform, cell }))
     }
 
     /// Returns a reference's lock override or record lock state.

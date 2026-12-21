@@ -101,6 +101,16 @@ pub(crate) struct ChunkStream {
     retiring: Vec<SpawnedChunk>,
 }
 
+/// Desired and entering chunk counts for one started scene window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct WindowCounts {
+    /// Number of distinct chunks in the desired window.
+    pub(crate) desired: usize,
+
+    /// Number of desired chunks not already visible in the current window.
+    pub(crate) entering: usize,
+}
+
 impl ChunkStream {
     /// Replaces any spawning window with a newly prepared window.
     ///
@@ -109,7 +119,7 @@ impl ChunkStream {
         &mut self,
         commands: &mut Commands,
         chunks: Vec<Arc<PreparedChunk>>,
-    ) -> (usize, usize) {
+    ) -> WindowCounts {
         if let Some(spawning) = self.spawning.take() {
             abandon_spawning(commands, spawning, &mut self.retiring);
         }
@@ -131,7 +141,7 @@ impl ChunkStream {
             spawned: Vec::new(),
         });
 
-        (desired, entering)
+        WindowCounts { desired, entering }
     }
 
     /// Applies a few prepared meshes and textures for entering chunks.
@@ -362,12 +372,12 @@ fn poll_scene(
             }
         };
 
-        let (chunks, entering) = stream.chunks.start_window(&mut commands, window.chunks);
+        let counts = stream.chunks.start_window(&mut commands, window.chunks);
         tracing::debug!(
             cell = response.cell.raw(),
             radius = response.radius,
-            chunks,
-            entering,
+            chunks = counts.desired,
+            entering = counts.entering,
             "scene streaming started"
         );
     }

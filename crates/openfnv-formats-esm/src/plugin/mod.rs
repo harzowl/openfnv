@@ -164,9 +164,9 @@ impl Plugin {
                 source,
             })?;
 
-        let (header, _) = parse_header(&header_bytes)?;
+        let parsed = parse_header(&header_bytes)?;
 
-        Ok(header)
+        Ok(parsed.header)
     }
 
     /// Opens a plugin from a filename and its bytes.
@@ -175,15 +175,15 @@ impl Plugin {
     /// source of records. The reader owns the bytes and builds its index once.
     pub fn from_bytes(name: impl Into<String>, bytes: Vec<u8>) -> Result<Self> {
         let bytes: Arc<[u8]> = Arc::from(bytes);
-        let (header, header_end) = parse_header(&bytes)?;
+        let parsed = parse_header(&bytes)?;
         let mut index = Index::default();
 
-        index_range(&bytes, header_end, bytes.len(), None, 0, &mut index)?;
+        index_range(&bytes, parsed.body_start, bytes.len(), None, 0, &mut index)?;
 
         Ok(Self {
             name: name.into(),
             bytes,
-            header,
+            header: parsed.header,
             groups: index.groups,
             records: index.records,
             by_form_id: index.by_form_id,
@@ -236,10 +236,15 @@ impl Plugin {
     /// compressed record shares one decompressed buffer across its subrecords.
     pub fn subrecords(&self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
         if !info.flags.is_compressed() {
-            let (start, end) = record_range(info)?;
+            let range = record_range(info)?;
             let _ = self.stored_data(info)?;
 
-            return parse_subrecords_shared(Arc::clone(&self.bytes), start, end, info.data_offset);
+            return parse_subrecords_shared(
+                Arc::clone(&self.bytes),
+                range.start,
+                range.end,
+                info.data_offset,
+            );
         }
 
         let bytes: Arc<[u8]> = Arc::from(self.record_data(info)?.into_owned());
@@ -264,17 +269,28 @@ impl Plugin {
 
     /// Returns the stored data slice for an indexed record.
     fn stored_data(&self, info: &RecordInfo) -> Result<&[u8]> {
-        let (start, end) = record_range(info)?;
+        let range = record_range(info)?;
 
-        self.bytes.get(start..end).ok_or(EsmError::RecordOverrun {
-            offset: info.offset,
-            size: info.data_size,
-        })
+        self.bytes
+            .get(range.start..range.end)
+            .ok_or(EsmError::RecordOverrun {
+                offset: info.offset,
+                size: info.data_size,
+            })
     }
 }
 
+/// Checked stored byte range for one indexed record.
+pub(crate) struct RecordRange {
+    /// Absolute file offset of the record's stored data payload.
+    pub(crate) start: usize,
+
+    /// Exclusive absolute file offset after the stored data payload.
+    pub(crate) end: usize,
+}
+
 /// Returns a record's checked stored byte range.
-pub(crate) fn record_range(info: &RecordInfo) -> Result<(usize, usize)> {
+pub(crate) fn record_range(info: &RecordInfo) -> Result<RecordRange> {
     let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
         offset: info.offset,
         size: info.data_size,
@@ -287,7 +303,10 @@ pub(crate) fn record_range(info: &RecordInfo) -> Result<(usize, usize)> {
             size: info.data_size,
         })?;
 
-    Ok((info.data_offset, end))
+    Ok(RecordRange {
+        start: info.data_offset,
+        end,
+    })
 }
 
 /// Splits shared record bytes into subrecord views without copying payloads.

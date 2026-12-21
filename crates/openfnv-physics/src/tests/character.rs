@@ -217,10 +217,10 @@ fn contact_planes_include_both_faces_of_one_trimesh() {
     let character = world.add_character(center, CharacterConfig::default());
     world.step(Seconds::new(1.0 / 60.0));
 
-    let position = crate::world::to_rapier_point([center.x, center.y, center.z]);
+    let position = crate::world::to_rapier_point(center);
     let planes = world.nearby_contact_planes(&character, position);
     let desired = normalize(Direction::from_xy(0.972, 0.234));
-    let move_vector = crate::world::to_rapier_point([desired.x, desired.y, desired.z]);
+    let move_vector = crate::world::to_rapier_direction(desired).expect("direction");
     let projected = planes.project(move_vector);
 
     assert!(

@@ -184,392 +184,392 @@ impl RecordKind {
 }
 
 /// Signature used to match `STAT` records.
-const STAT: Signature = Signature::new(*b"STAT");
+const STAT: Signature = record_signature(b'S', b'T', b'A', b'T');
 
 /// The static-collection record signature.
-const SCOL: Signature = Signature::new(*b"SCOL");
+const SCOL: Signature = record_signature(b'S', b'C', b'O', b'L');
 
 /// The movable-static record signature.
-const MSTT: Signature = Signature::new(*b"MSTT");
+const MSTT: Signature = record_signature(b'M', b'S', b'T', b'T');
 
 /// The activator record signature.
-const ACTI: Signature = Signature::new(*b"ACTI");
+const ACTI: Signature = record_signature(b'A', b'C', b'T', b'I');
 
 /// The water type record signature.
-const WATR: Signature = Signature::new(*b"WATR");
+const WATR: Signature = record_signature(b'W', b'A', b'T', b'R');
 
 /// The script record signature.
-const SCPT: Signature = Signature::new(*b"SCPT");
+const SCPT: Signature = record_signature(b'S', b'C', b'P', b'T');
 
 /// The quest record signature.
-const QUST: Signature = Signature::new(*b"QUST");
+const QUST: Signature = record_signature(b'Q', b'U', b'S', b'T');
 
 /// Signature used to match `DOOR` records.
-const DOOR: Signature = Signature::new(*b"DOOR");
+const DOOR: Signature = record_signature(b'D', b'O', b'O', b'R');
 
 /// Signature used to match `WRLD` records.
-const WRLD: Signature = Signature::new(*b"WRLD");
+const WRLD: Signature = record_signature(b'W', b'R', b'L', b'D');
 
 /// The weather record signature.
-const WTHR: Signature = Signature::new(*b"WTHR");
+const WTHR: Signature = record_signature(b'W', b'T', b'H', b'R');
 
 /// The climate record signature.
-const CLMT: Signature = Signature::new(*b"CLMT");
+const CLMT: Signature = record_signature(b'C', b'L', b'M', b'T');
 
 /// The region record signature.
-const REGN: Signature = Signature::new(*b"REGN");
+const REGN: Signature = record_signature(b'R', b'E', b'G', b'N');
 
 /// The game-global record signature.
-const GLOB: Signature = Signature::new(*b"GLOB");
+const GLOB: Signature = record_signature(b'G', b'L', b'O', b'B');
 
 /// The form-list record signature.
-const FLST: Signature = Signature::new(*b"FLST");
+const FLST: Signature = record_signature(b'F', b'L', b'S', b'T');
 
 /// The leveled-item record signature.
-const LVLI: Signature = Signature::new(*b"LVLI");
+const LVLI: Signature = record_signature(b'L', b'V', b'L', b'I');
 
 /// The armor-addon record signature.
-const ARMA: Signature = Signature::new(*b"ARMA");
+const ARMA: Signature = record_signature(b'A', b'R', b'M', b'A');
 
 /// The faction record signature.
-const FACT: Signature = Signature::new(*b"FACT");
+const FACT: Signature = record_signature(b'F', b'A', b'C', b'T');
 
 /// The race record signature.
-const RACE: Signature = Signature::new(*b"RACE");
+const RACE: Signature = record_signature(b'R', b'A', b'C', b'E');
 
 /// The hair-style record signature.
-const HAIR: Signature = Signature::new(*b"HAIR");
+const HAIR: Signature = record_signature(b'H', b'A', b'I', b'R');
 
 /// The eye-colour record signature.
-const EYES: Signature = Signature::new(*b"EYES");
+const EYES: Signature = record_signature(b'E', b'Y', b'E', b'S');
 
 /// The class record signature.
-const CLAS: Signature = Signature::new(*b"CLAS");
+const CLAS: Signature = record_signature(b'C', b'L', b'A', b'S');
 
 /// The perk record signature.
-const PERK: Signature = Signature::new(*b"PERK");
+const PERK: Signature = record_signature(b'P', b'E', b'R', b'K');
 
 /// The voice-type record signature.
-const VTYP: Signature = Signature::new(*b"VTYP");
+const VTYP: Signature = record_signature(b'V', b'T', b'Y', b'P');
 
 /// The non-player-character base record signature.
-pub(crate) const NPC_: Signature = Signature::new(*b"NPC_");
+pub(crate) const NPC_: Signature = record_signature(b'N', b'P', b'C', b'_');
 
 /// The creature base record signature.
-pub(crate) const CREA: Signature = Signature::new(*b"CREA");
+pub(crate) const CREA: Signature = record_signature(b'C', b'R', b'E', b'A');
 
 /// Armor item record signature.
-pub(crate) const ARMO: Signature = Signature::new(*b"ARMO");
+pub(crate) const ARMO: Signature = record_signature(b'A', b'R', b'M', b'O');
 
 /// Book item record signature.
-pub(crate) const BOOK: Signature = Signature::new(*b"BOOK");
+pub(crate) const BOOK: Signature = record_signature(b'B', b'O', b'O', b'K');
 
 /// Container item record signature.
-pub(crate) const CONT: Signature = Signature::new(*b"CONT");
+pub(crate) const CONT: Signature = record_signature(b'C', b'O', b'N', b'T');
 
 /// Ingredient item record signature.
-pub(crate) const INGR: Signature = Signature::new(*b"INGR");
+pub(crate) const INGR: Signature = record_signature(b'I', b'N', b'G', b'R');
 
 /// Miscellaneous item record signature.
-pub(crate) const MISC: Signature = Signature::new(*b"MISC");
+pub(crate) const MISC: Signature = record_signature(b'M', b'I', b'S', b'C');
 
 /// Weapon item record signature.
-pub(crate) const WEAP: Signature = Signature::new(*b"WEAP");
+pub(crate) const WEAP: Signature = record_signature(b'W', b'E', b'A', b'P');
 
 /// Ammunition item record signature.
-pub(crate) const AMMO: Signature = Signature::new(*b"AMMO");
+pub(crate) const AMMO: Signature = record_signature(b'A', b'M', b'M', b'O');
 
 /// Key item record signature.
-pub(crate) const KEYM: Signature = Signature::new(*b"KEYM");
+pub(crate) const KEYM: Signature = record_signature(b'K', b'E', b'Y', b'M');
 
 /// Ingestible item record signature.
-pub(crate) const ALCH: Signature = Signature::new(*b"ALCH");
+pub(crate) const ALCH: Signature = record_signature(b'A', b'L', b'C', b'H');
 
 /// Note item record signature.
-pub(crate) const NOTE: Signature = Signature::new(*b"NOTE");
+pub(crate) const NOTE: Signature = record_signature(b'N', b'O', b'T', b'E');
 
 /// Weapon mod item record signature.
-pub(crate) const IMOD: Signature = Signature::new(*b"IMOD");
+pub(crate) const IMOD: Signature = record_signature(b'I', b'M', b'O', b'D');
 
 /// Caravan money item record signature.
-pub(crate) const CMNY: Signature = Signature::new(*b"CMNY");
+pub(crate) const CMNY: Signature = record_signature(b'C', b'M', b'N', b'Y');
 
 /// Caravan card item record signature.
-pub(crate) const CCRD: Signature = Signature::new(*b"CCRD");
+pub(crate) const CCRD: Signature = record_signature(b'C', b'C', b'R', b'D');
 
 /// Light item record signature.
-pub(crate) const LIGH: Signature = Signature::new(*b"LIGH");
+pub(crate) const LIGH: Signature = record_signature(b'L', b'I', b'G', b'H');
 
 /// Casino chip item record signature.
-pub(crate) const CHIP: Signature = Signature::new(*b"CHIP");
+pub(crate) const CHIP: Signature = record_signature(b'C', b'H', b'I', b'P');
 
 /// The game-setting record signature.
-const GMST: Signature = Signature::new(*b"GMST");
+const GMST: Signature = record_signature(b'G', b'M', b'S', b'T');
 
 /// The image-space modifier record signature.
-const IMAD: Signature = Signature::new(*b"IMAD");
+const IMAD: Signature = record_signature(b'I', b'M', b'A', b'D');
 
 /// The image-space record signature.
-const IMGS: Signature = Signature::new(*b"IMGS");
+const IMGS: Signature = record_signature(b'I', b'M', b'G', b'S');
 
 /// Signature used to match `CELL` records.
-const CELL: Signature = Signature::new(*b"CELL");
+const CELL: Signature = record_signature(b'C', b'E', b'L', b'L');
 
 /// Signature used to match `LAND` records.
-const LAND: Signature = Signature::new(*b"LAND");
+const LAND: Signature = record_signature(b'L', b'A', b'N', b'D');
 
 /// Signature used to match `LTEX` records.
-const LTEX: Signature = Signature::new(*b"LTEX");
+const LTEX: Signature = record_signature(b'L', b'T', b'E', b'X');
 
 /// Signature used to match `TXST` records.
-const TXST: Signature = Signature::new(*b"TXST");
+const TXST: Signature = record_signature(b'T', b'X', b'S', b'T');
 
 /// Signature used to match `REFR` records.
-const REFR: Signature = Signature::new(*b"REFR");
+const REFR: Signature = record_signature(b'R', b'E', b'F', b'R');
 
 /// Signature used to match placed-actor `ACHR` records.
-const ACHR: Signature = Signature::new(*b"ACHR");
+const ACHR: Signature = record_signature(b'A', b'C', b'H', b'R');
 
 /// Signature used to match placed-creature `ACRE` records.
-const ACRE: Signature = Signature::new(*b"ACRE");
+const ACRE: Signature = record_signature(b'A', b'C', b'R', b'E');
 
 /// The editor-ID subrecord.
-pub(crate) const EDID: Signature = Signature::new(*b"EDID");
+pub(crate) const EDID: Signature = record_signature(b'E', b'D', b'I', b'D');
 
 /// The display-name subrecord.
-pub(crate) const FULL: Signature = Signature::new(*b"FULL");
+pub(crate) const FULL: Signature = record_signature(b'F', b'U', b'L', b'L');
 
 /// The record-specific data subrecord.
-pub(crate) const DATA: Signature = Signature::new(*b"DATA");
+pub(crate) const DATA: Signature = record_signature(b'D', b'A', b'T', b'A');
 
 /// The region or worldspace parent-worldspace subrecord.
-pub(crate) const WNAM: Signature = Signature::new(*b"WNAM");
+pub(crate) const WNAM: Signature = record_signature(b'W', b'N', b'A', b'M');
 
 /// A region polygon header carrying the edge falloff.
-pub(crate) const RPLI: Signature = Signature::new(*b"RPLI");
+pub(crate) const RPLI: Signature = record_signature(b'R', b'P', b'L', b'I');
 
 /// A region polygon's point list.
-pub(crate) const RPLD: Signature = Signature::new(*b"RPLD");
+pub(crate) const RPLD: Signature = record_signature(b'R', b'P', b'L', b'D');
 
 /// Region data entry header.
-pub(crate) const RDAT: Signature = Signature::new(*b"RDAT");
+pub(crate) const RDAT: Signature = record_signature(b'R', b'D', b'A', b'T');
 
 /// Region weather list.
-pub(crate) const RDWT: Signature = Signature::new(*b"RDWT");
+pub(crate) const RDWT: Signature = record_signature(b'R', b'D', b'W', b'T');
 
 /// Region imposter reference list.
-pub(crate) const RDID: Signature = Signature::new(*b"RDID");
+pub(crate) const RDID: Signature = record_signature(b'R', b'D', b'I', b'D');
 
 /// Legacy weather image-space modifier slot for the day slot.
-pub(crate) const MNAM: Signature = Signature::new(*b"MNAM");
+pub(crate) const MNAM: Signature = record_signature(b'M', b'N', b'A', b'M');
 
 /// Fade colour keys in an image-space modifier.
-pub(crate) const NAM3: Signature = Signature::new(*b"NAM3");
+pub(crate) const NAM3: Signature = record_signature(b'N', b'A', b'M', b'3');
 
 /// The exterior cell grid subrecord.
-pub(crate) const XCLC: Signature = Signature::new(*b"XCLC");
+pub(crate) const XCLC: Signature = record_signature(b'X', b'C', b'L', b'C');
 
 /// The exterior cell region list.
-pub(crate) const XCLR: Signature = Signature::new(*b"XCLR");
+pub(crate) const XCLR: Signature = record_signature(b'X', b'C', b'L', b'R');
 
 /// The interior cell climate form link.
-pub(crate) const XCCM: Signature = Signature::new(*b"XCCM");
+pub(crate) const XCCM: Signature = record_signature(b'X', b'C', b'C', b'M');
 
 /// The cell image-space form link.
-pub(crate) const XCIM: Signature = Signature::new(*b"XCIM");
+pub(crate) const XCIM: Signature = record_signature(b'X', b'C', b'I', b'M');
 
 /// The cell water-height subrecord.
-pub(crate) const XCLW: Signature = Signature::new(*b"XCLW");
+pub(crate) const XCLW: Signature = record_signature(b'X', b'C', b'L', b'W');
 
 /// The worldspace image-space form link.
-pub(crate) const INAM: Signature = Signature::new(*b"INAM");
+pub(crate) const INAM: Signature = record_signature(b'I', b'N', b'A', b'M');
 
 /// The reference base-form subrecord.
-pub(crate) const NAME: Signature = Signature::new(*b"NAME");
+pub(crate) const NAME: Signature = record_signature(b'N', b'A', b'M', b'E');
 
 /// The reference scale subrecord.
-pub(crate) const XSCL: Signature = Signature::new(*b"XSCL");
+pub(crate) const XSCL: Signature = record_signature(b'X', b'S', b'C', b'L');
 
 /// Reference special render flags.
-pub(crate) const XSRF: Signature = Signature::new(*b"XSRF");
+pub(crate) const XSRF: Signature = record_signature(b'X', b'S', b'R', b'F');
 
 /// A model-path subrecord, used by statics and the climate night-sky model.
-pub(crate) const MODL: Signature = Signature::new(*b"MODL");
+pub(crate) const MODL: Signature = record_signature(b'M', b'O', b'D', b'L');
 
 /// A collection part base form or a weather cloud-speed table.
-pub(crate) const ONAM: Signature = Signature::new(*b"ONAM");
+pub(crate) const ONAM: Signature = record_signature(b'O', b'N', b'A', b'M');
 
 /// Linked reference subrecord.
-pub(crate) const XLKR: Signature = Signature::new(*b"XLKR");
+pub(crate) const XLKR: Signature = record_signature(b'X', b'L', b'K', b'R');
 
 /// Reference or cell ownership form subrecord.
-pub(crate) const XOWN: Signature = Signature::new(*b"XOWN");
+pub(crate) const XOWN: Signature = record_signature(b'X', b'O', b'W', b'N');
 
 /// Reference or cell ownership faction rank subrecord.
-pub(crate) const XRNK: Signature = Signature::new(*b"XRNK");
+pub(crate) const XRNK: Signature = record_signature(b'X', b'R', b'N', b'K');
 
 /// Reference lock data subrecord.
-pub(crate) const XLOC: Signature = Signature::new(*b"XLOC");
+pub(crate) const XLOC: Signature = record_signature(b'X', b'L', b'O', b'C');
 
 /// The weather colour group subrecord.
-pub(crate) const NAM0: Signature = Signature::new(*b"NAM0");
+pub(crate) const NAM0: Signature = record_signature(b'N', b'A', b'M', b'0');
 
 /// The worldspace default land and water height pair.
-pub(crate) const NAMD: Signature = Signature::new(*b"NAMD");
+pub(crate) const NAMD: Signature = record_signature(b'N', b'A', b'M', b'D');
 
 /// Sound or default voice form subrecord.
-pub(crate) const SNAM: Signature = Signature::new(*b"SNAM");
+pub(crate) const SNAM: Signature = record_signature(b'S', b'N', b'A', b'M');
 
 /// The climate weather-list subrecord.
-pub(crate) const WLST: Signature = Signature::new(*b"WLST");
+pub(crate) const WLST: Signature = record_signature(b'W', b'L', b'S', b'T');
 
 /// A subrecord whose meaning depends on the record: a worldspace climate or a
 /// weather cloud-layer texture.
-pub(crate) const CNAM: Signature = Signature::new(*b"CNAM");
+pub(crate) const CNAM: Signature = record_signature(b'C', b'N', b'A', b'M');
 
 /// A weather cloud-layer texture.
-pub(crate) const ANAM: Signature = Signature::new(*b"ANAM");
+pub(crate) const ANAM: Signature = record_signature(b'A', b'N', b'A', b'M');
 
 /// A weather cloud-layer texture.
-pub(crate) const BNAM: Signature = Signature::new(*b"BNAM");
+pub(crate) const BNAM: Signature = record_signature(b'B', b'N', b'A', b'M');
 
 /// A weather cloud-layer texture.
-pub(crate) const DNAM: Signature = Signature::new(*b"DNAM");
+pub(crate) const DNAM: Signature = record_signature(b'D', b'N', b'A', b'M');
 
 /// A climate sun texture or weather fog-distance table.
-pub(crate) const FNAM: Signature = Signature::new(*b"FNAM");
+pub(crate) const FNAM: Signature = record_signature(b'F', b'N', b'A', b'M');
 
 /// A climate sun texture.
-pub(crate) const GNAM: Signature = Signature::new(*b"GNAM");
+pub(crate) const GNAM: Signature = record_signature(b'G', b'N', b'A', b'M');
 
 /// A form-list entry or weather cloud-layer count.
-pub(crate) const LNAM: Signature = Signature::new(*b"LNAM");
+pub(crate) const LNAM: Signature = record_signature(b'L', b'N', b'A', b'M');
 
 /// A weather cloud-layer colour table.
-pub(crate) const PNAM: Signature = Signature::new(*b"PNAM");
+pub(crate) const PNAM: Signature = record_signature(b'P', b'N', b'A', b'M');
 
 /// The weather HDR parameter table.
-pub(crate) const HNAM: Signature = Signature::new(*b"HNAM");
+pub(crate) const HNAM: Signature = record_signature(b'H', b'N', b'A', b'M');
 
 /// The reference enable-state parent subrecord.
-pub(crate) const XESP: Signature = Signature::new(*b"XESP");
+pub(crate) const XESP: Signature = record_signature(b'X', b'E', b'S', b'P');
 
 /// The reference teleport-link subrecord.
-pub(crate) const XTEL: Signature = Signature::new(*b"XTEL");
+pub(crate) const XTEL: Signature = record_signature(b'X', b'T', b'E', b'L');
 
 /// The interior cell lighting subrecord.
-pub(crate) const XCLL: Signature = Signature::new(*b"XCLL");
+pub(crate) const XCLL: Signature = record_signature(b'X', b'C', b'L', b'L');
 
 /// Race eye-color list subrecord.
-pub(crate) const ENAM: Signature = Signature::new(*b"ENAM");
+pub(crate) const ENAM: Signature = record_signature(b'E', b'N', b'A', b'M');
 
 /// Model preview icon path subrecord.
-pub(crate) const ICON: Signature = Signature::new(*b"ICON");
+pub(crate) const ICON: Signature = record_signature(b'I', b'C', b'O', b'N');
 
 /// The game-global value subrecord.
-pub(crate) const FLTV: Signature = Signature::new(*b"FLTV");
+pub(crate) const FLTV: Signature = record_signature(b'F', b'L', b'T', b'V');
 
 /// The landscape height field.
-pub(crate) const VHGT: Signature = Signature::new(*b"VHGT");
+pub(crate) const VHGT: Signature = record_signature(b'V', b'H', b'G', b'T');
 
 /// The landscape vertex normals.
-pub(crate) const VNML: Signature = Signature::new(*b"VNML");
+pub(crate) const VNML: Signature = record_signature(b'V', b'N', b'M', b'L');
 
 /// The landscape vertex colours.
-pub(crate) const VCLR: Signature = Signature::new(*b"VCLR");
+pub(crate) const VCLR: Signature = record_signature(b'V', b'C', b'L', b'R');
 
 /// A landscape base texture.
-pub(crate) const BTXT: Signature = Signature::new(*b"BTXT");
+pub(crate) const BTXT: Signature = record_signature(b'B', b'T', b'X', b'T');
 
 /// A landscape alpha texture.
-pub(crate) const ATXT: Signature = Signature::new(*b"ATXT");
+pub(crate) const ATXT: Signature = record_signature(b'A', b'T', b'X', b'T');
 
 /// Sparse landscape texture weights.
-pub(crate) const VTXT: Signature = Signature::new(*b"VTXT");
+pub(crate) const VTXT: Signature = record_signature(b'V', b'T', b'X', b'T');
 
 /// A landscape texture's texture set.
-pub(crate) const TNAM: Signature = Signature::new(*b"TNAM");
+pub(crate) const TNAM: Signature = record_signature(b'T', b'N', b'A', b'M');
 
 /// A texture set's diffuse path.
-pub(crate) const TX00: Signature = Signature::new(*b"TX00");
+pub(crate) const TX00: Signature = record_signature(b'T', b'X', b'0', b'0');
 
 /// A texture set's normal path.
-pub(crate) const TX01: Signature = Signature::new(*b"TX01");
+pub(crate) const TX01: Signature = record_signature(b'T', b'X', b'0', b'1');
 
 /// The compiled script bytecode subrecord.
-pub(crate) const SCDA: Signature = Signature::new(*b"SCDA");
+pub(crate) const SCDA: Signature = record_signature(b'S', b'C', b'D', b'A');
 
 /// The script source text subrecord.
-pub(crate) const SCTX: Signature = Signature::new(*b"SCTX");
+pub(crate) const SCTX: Signature = record_signature(b'S', b'C', b'T', b'X');
 
 /// A script header subrecord.
-pub(crate) const SCHR: Signature = Signature::new(*b"SCHR");
+pub(crate) const SCHR: Signature = record_signature(b'S', b'C', b'H', b'R');
 
 /// A script local variable header subrecord.
-pub(crate) const SLSD: Signature = Signature::new(*b"SLSD");
+pub(crate) const SLSD: Signature = record_signature(b'S', b'L', b'S', b'D');
 
 /// A script local variable name subrecord.
-pub(crate) const SCVR: Signature = Signature::new(*b"SCVR");
+pub(crate) const SCVR: Signature = record_signature(b'S', b'C', b'V', b'R');
 
 /// A script referenced-object form subrecord.
-pub(crate) const SCRO: Signature = Signature::new(*b"SCRO");
+pub(crate) const SCRO: Signature = record_signature(b'S', b'C', b'R', b'O');
 
 /// A script referenced-object local-variable subrecord.
-pub(crate) const SCRV: Signature = Signature::new(*b"SCRV");
+pub(crate) const SCRV: Signature = record_signature(b'S', b'C', b'R', b'V');
 
 /// The quest script submission-link subrecord.
-pub(crate) const SCRI: Signature = Signature::new(*b"SCRI");
+pub(crate) const SCRI: Signature = record_signature(b'S', b'C', b'R', b'I');
 
 /// Armor and armor-addon biped flags subrecord.
-pub(crate) const BMDT: Signature = Signature::new(*b"BMDT");
+pub(crate) const BMDT: Signature = record_signature(b'B', b'M', b'D', b'T');
 
 /// Equipment type subrecord.
-pub(crate) const ETYP: Signature = Signature::new(*b"ETYP");
+pub(crate) const ETYP: Signature = record_signature(b'E', b'T', b'Y', b'P');
 
 /// Consumable effect data subrecord.
-pub(crate) const ENIT: Signature = Signature::new(*b"ENIT");
+pub(crate) const ENIT: Signature = record_signature(b'E', b'N', b'I', b'T');
 
 /// Ammunition secondary data subrecord.
-pub(crate) const DAT2: Signature = Signature::new(*b"DAT2");
+pub(crate) const DAT2: Signature = record_signature(b'D', b'A', b'T', b'2');
 
 /// Container item stack subrecord.
-pub(crate) const CNTO: Signature = Signature::new(*b"CNTO");
+pub(crate) const CNTO: Signature = record_signature(b'C', b'N', b'T', b'O');
 
 /// Container item extra data subrecord.
-pub(crate) const COED: Signature = Signature::new(*b"COED");
+pub(crate) const COED: Signature = record_signature(b'C', b'O', b'E', b'D');
 
 /// Biped model form-list link subrecord.
-pub(crate) const BIPL: Signature = Signature::new(*b"BIPL");
+pub(crate) const BIPL: Signature = record_signature(b'B', b'I', b'P', b'L');
 
 /// Leveled-list chance-none subrecord.
-pub(crate) const LVLD: Signature = Signature::new(*b"LVLD");
+pub(crate) const LVLD: Signature = record_signature(b'L', b'V', b'L', b'D');
 
 /// Leveled-list flags subrecord.
-pub(crate) const LVLF: Signature = Signature::new(*b"LVLF");
+pub(crate) const LVLF: Signature = record_signature(b'L', b'V', b'L', b'F');
 
 /// Leveled-list chance global form subrecord.
-pub(crate) const LVLG: Signature = Signature::new(*b"LVLG");
+pub(crate) const LVLG: Signature = record_signature(b'L', b'V', b'L', b'G');
 
 /// Leveled-list entry subrecord.
-pub(crate) const LVLO: Signature = Signature::new(*b"LVLO");
+pub(crate) const LVLO: Signature = record_signature(b'L', b'V', b'L', b'O');
 
 /// Actor base configuration subrecord.
-pub(crate) const ACBS: Signature = Signature::new(*b"ACBS");
+pub(crate) const ACBS: Signature = record_signature(b'A', b'C', b'B', b'S');
 
 /// Faction or race relation subrecord.
-pub(crate) const XNAM: Signature = Signature::new(*b"XNAM");
+pub(crate) const XNAM: Signature = record_signature(b'X', b'N', b'A', b'M');
 
 /// Class attribute block subrecord.
-pub(crate) const ATTR: Signature = Signature::new(*b"ATTR");
+pub(crate) const ATTR: Signature = record_signature(b'A', b'T', b'T', b'R');
 
 /// Voice-type link subrecord on actor bases and races.
-pub(crate) const VTCK: Signature = Signature::new(*b"VTCK");
+pub(crate) const VTCK: Signature = record_signature(b'V', b'T', b'C', b'K');
 
 /// Actor template form subrecord.
-pub(crate) const TPLT: Signature = Signature::new(*b"TPLT");
+pub(crate) const TPLT: Signature = record_signature(b'T', b'P', b'L', b'T');
 
 /// Perk effect header subrecord.
-pub(crate) const PRKE: Signature = Signature::new(*b"PRKE");
+pub(crate) const PRKE: Signature = record_signature(b'P', b'R', b'K', b'E');
 
 /// Race link subrecord on actor bases.
-pub(crate) const RNAM: Signature = Signature::new(*b"RNAM");
+pub(crate) const RNAM: Signature = record_signature(b'R', b'N', b'A', b'M');

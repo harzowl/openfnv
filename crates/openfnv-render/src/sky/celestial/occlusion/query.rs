@@ -69,7 +69,7 @@ pub(crate) fn sun_query_matrix(look: &SkyLook, camera: &Transform) -> Option<Mat
         return None;
     }
 
-    let raw = Vec3::from_array(to_bevy(look.sun_look.billboard));
+    let raw = to_bevy(look.sun_look.billboard);
     let distance = raw.length();
 
     if distance <= f32::EPSILON {

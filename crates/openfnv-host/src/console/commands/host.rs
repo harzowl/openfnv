@@ -122,10 +122,15 @@ impl ConsoleHost for HostConsole<'_> {
         let globals: Vec<(FormId, Option<String>, GlobalKind, f32)> = game.with_world(|world| {
             world
                 .global_records()
-                .filter_map(|(handle, global)| {
-                    let form = world.form_data(handle)?.id();
+                .filter_map(|entry| {
+                    let form = world.form_data(entry.handle)?.id();
 
-                    Some((form, global.editor_id.clone(), global.kind, global.value))
+                    Some((
+                        form,
+                        entry.global.editor_id.clone(),
+                        entry.global.kind,
+                        entry.global.value,
+                    ))
                 })
                 .collect()
         });
@@ -430,7 +435,7 @@ fn conditioned_line(
     worn: &str,
     suffix: &str,
 ) -> String {
-    let (current, percent) = condition_pair(item, stack);
+    let ConditionPair { current, percent } = condition_pair(item, stack);
 
     format!(
         "{} - {name} ({raw:08X}) ({current:.0},{percent:.2}%){worn}{suffix}",
@@ -438,9 +443,21 @@ fn conditioned_line(
     )
 }
 
+/// Item health and condition percentage derived from one inventory stack.
+struct ConditionPair {
+    /// Remaining item health after applying the stack condition fraction.
+    current: f64,
+
+    /// Stack condition expressed as a percentage from zero to one hundred.
+    percent: f64,
+}
+
 /// Returns current health and condition percentage for an item stack.
-fn condition_pair(item: &Item, stack: &InventoryStack) -> (f64, f64) {
+fn condition_pair(item: &Item, stack: &InventoryStack) -> ConditionPair {
     let condition = f64::from(stack.condition.max(0.0));
 
-    (f64::from(item.health) * condition, condition * 100.0)
+    ConditionPair {
+        current: f64::from(item.health) * condition,
+        percent: condition * 100.0,
+    }
 }

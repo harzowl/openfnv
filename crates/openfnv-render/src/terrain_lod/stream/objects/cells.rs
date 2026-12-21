@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use openfnv_core::FormId;
 
 use crate::SessionHost;
+use crate::terrain_lod::objects::CellCoordinate;
 
 /// Collects the grid cells whose distant-object LOD segments are hidden.
 ///
@@ -17,7 +18,7 @@ use crate::SessionHost;
 pub(super) fn loaded_cells(
     host: Option<&SessionHost>,
     scene: Option<&crate::scene::stream::SceneStream>,
-) -> Option<HashSet<(i32, i32)>> {
+) -> Option<HashSet<CellCoordinate>> {
     let session = host?.session.as_ref()?;
     let scene = scene?;
     let forms: Vec<FormId> = scene.visible_cell_forms().collect();
@@ -33,11 +34,11 @@ pub(super) fn loaded_cells(
 }
 
 /// Resolves one cell form to its exterior grid coordinate.
-fn cell_grid(world: &openfnv_world::World, form: FormId) -> Option<(i32, i32)> {
+fn cell_grid(world: &openfnv_world::World, form: FormId) -> Option<CellCoordinate> {
     let grid = world
         .cell_by_id(form)
         .and_then(|cell| world.cell(cell))
         .and_then(openfnv_world::Cell::grid)?;
 
-    Some((grid.x, grid.y))
+    Some(CellCoordinate::new(grid.x, grid.y))
 }

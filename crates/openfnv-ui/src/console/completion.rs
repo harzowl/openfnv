@@ -159,17 +159,17 @@ pub fn hint_for(input: &str, cursor: usize) -> Option<CompletionHint> {
 
 /// Builds command-name completion candidates and hint text.
 fn command_hint(prefix: &str, range: Range<usize>) -> CompletionHint {
-    let (reference_prefix, typed) = split_command_prefix(prefix);
+    let parts = split_command_prefix(prefix);
     let mut candidates = Vec::new();
     let mut descriptions = Vec::new();
 
     for spec in catalog() {
         for name in &spec.names {
-            if !starts_with_ignore_case(name, typed) {
+            if !starts_with_ignore_case(name, parts.typed) {
                 continue;
             }
 
-            let candidate = format!("{reference_prefix}{name}");
+            let candidate = format!("{}{name}", parts.reference);
 
             if !contains_ignore_case(&candidates, &candidate) {
                 candidates.push(candidate);
@@ -197,7 +197,7 @@ fn argument_completion(
     prefix: &str,
     range: Range<usize>,
 ) -> CompletionHint {
-    let (_, command_name) = split_command_prefix(command);
+    let command_name = split_command_prefix(command).typed;
     let no_hint = |range| CompletionHint {
         candidates: Vec::new(),
         descriptions: Vec::new(),
@@ -351,17 +351,33 @@ fn set_argument_candidates(argument_index: usize) -> Vec<String> {
     }
 }
 
+/// Leading reference prefix and command name within one command token.
+struct CommandPrefix<'a> {
+    /// Prefix including its trailing separator, empty when no reference is used.
+    reference: &'a str,
+
+    /// Command name or remaining token text after the prefix.
+    typed: &'a str,
+}
+
 /// Splits a leading reference prefix including its separator from a command token.
-fn split_command_prefix(token: &str) -> (&str, &str) {
+fn split_command_prefix(token: &str) -> CommandPrefix<'_> {
     if let Some(position) = token.find("->") {
-        return token.split_at(position + "->".len());
+        let (reference, typed) = token.split_at(position + "->".len());
+
+        return CommandPrefix { reference, typed };
     }
 
     if let Some(position) = token.find('.') {
-        return token.split_at(position + 1);
+        let (reference, typed) = token.split_at(position + 1);
+
+        return CommandPrefix { reference, typed };
     }
 
-    ("", token)
+    CommandPrefix {
+        reference: "",
+        typed: token,
+    }
 }
 
 /// Returns whether any existing candidate matches ignoring ASCII case.

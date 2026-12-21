@@ -97,7 +97,7 @@ impl ActorValueEditHost for HostAdapter<'_> {
 
         let state = self.shared.actors.entry(form).or_default();
 
-        for value in condition_values() {
+        for &value in condition_values() {
             state.layers(value).damage = 0.0;
         }
 

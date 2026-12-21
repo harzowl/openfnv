@@ -59,11 +59,29 @@ fn closest_point_on_triangle(point: Vector, a: Vector, b: Vector, c: Vector) -> 
     a + ab * (vb * inverse) + ac * (vc * inverse)
 }
 
+/// The closest pair of points on two line segments.
+struct ClosestPoints {
+    /// Point on the first segment nearest the second segment.
+    first: Vector,
+
+    /// Point on the second segment nearest the first segment.
+    second: Vector,
+}
+
+/// The closest points between a capsule axis segment and a triangle.
+pub(crate) struct SegmentTriangleClosest {
+    /// Point on the capsule axis segment nearest the triangle.
+    pub(crate) on_segment: Vector,
+
+    /// Point on the triangle nearest the capsule axis segment.
+    pub(crate) on_triangle: Vector,
+}
+
 /// Returns the closest points on two line segments.
 ///
 /// The inputs are the endpoints `p1..q1` and `p2..q2`; parallel and degenerate
 /// segments fall back to an endpoint on the other segment.
-fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> (Vector, Vector) {
+fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) -> ClosestPoints {
     let d1 = q1 - p1;
     let d2 = q2 - p2;
     let r = p1 - p2;
@@ -107,7 +125,10 @@ fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) ->
         }
     }
 
-    (p1 + d1 * s, p2 + d2 * t)
+    ClosestPoints {
+        first: p1 + d1 * s,
+        second: p2 + d2 * t,
+    }
 }
 
 /// Returns the closest points on a segment and a triangle.
@@ -117,29 +138,38 @@ pub(crate) fn closest_segment_triangle(
     start: Vector,
     end: Vector,
     triangle: &Triangle,
-) -> (Vector, Vector) {
+) -> SegmentTriangleClosest {
     let a = triangle.a;
     let b = triangle.b;
     let c = triangle.c;
-    let mut best = (start, closest_point_on_triangle(start, a, b, c));
-    let mut best_distance = (best.0 - best.1).length_squared();
+    let mut best = SegmentTriangleClosest {
+        on_segment: start,
+        on_triangle: closest_point_on_triangle(start, a, b, c),
+    };
+    let mut best_distance = (best.on_segment - best.on_triangle).length_squared();
 
     for point in [start, end] {
         let candidate = closest_point_on_triangle(point, a, b, c);
         let distance = (point - candidate).length_squared();
 
         if distance < best_distance {
-            best = (point, candidate);
+            best = SegmentTriangleClosest {
+                on_segment: point,
+                on_triangle: candidate,
+            };
             best_distance = distance;
         }
     }
 
     for (edge_start, edge_end) in [(a, b), (b, c), (c, a)] {
         let candidate = closest_points_on_segments(start, end, edge_start, edge_end);
-        let distance = (candidate.0 - candidate.1).length_squared();
+        let distance = (candidate.first - candidate.second).length_squared();
 
         if distance < best_distance {
-            best = candidate;
+            best = SegmentTriangleClosest {
+                on_segment: candidate.first,
+                on_triangle: candidate.second,
+            };
             best_distance = distance;
         }
     }

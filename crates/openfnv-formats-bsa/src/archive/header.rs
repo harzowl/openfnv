@@ -3,7 +3,7 @@
 use std::io::Read;
 use std::path::Path;
 
-use crate::archive::read::{read_array, read_u16, read_u32};
+use crate::archive::read::{fill, read_u16, read_u32};
 use crate::error::{BsaError, invalid};
 
 /// ASCII `BSA\0`, little-endian.
@@ -91,7 +91,8 @@ impl Header {
 
 /// Reads and validates the fixed header.
 pub(crate) fn read_header(reader: &mut impl Read, path: &Path) -> Result<Header, BsaError> {
-    let signature = read_array::<4>(reader, path)?;
+    let mut signature = [0u8; 4];
+    fill(reader, path, &mut signature)?;
 
     if signature != SIGNATURE {
         return Err(invalid(path, "bad signature"));

@@ -45,12 +45,12 @@ impl TerrainUniform {
     pub(crate) fn from_look(look: &SkyLook) -> Self {
         let ambient = look.sky.ambient;
         let sunlight = look.sunlight();
-        let [x, y, z] = to_bevy_direction(look.sun_look.light);
+        let sun_direction = to_bevy_direction(look.sun_look.light);
 
         Self {
             ambient: crate::math::vec4_rgb(ambient.red, ambient.green, ambient.blue),
             sunlight: crate::math::vec4_rgb(sunlight.red, sunlight.green, sunlight.blue),
-            sun_direction: crate::math::vec4_xyz(x, y, z),
+            sun_direction: crate::math::vec4_xyz(sun_direction.x, sun_direction.y, sun_direction.z),
         }
     }
 }

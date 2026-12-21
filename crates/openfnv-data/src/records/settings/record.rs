@@ -1,7 +1,5 @@
 //! Game-setting records from `FalloutNV.esm`.
 
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::{f32_value, flag, text};
 use crate::error::Result;
 use crate::signature::{DATA, EDID, FLTV, FNAM};
@@ -124,10 +122,10 @@ pub struct GameSetting {
 
 impl GameSetting {
     /// Decodes a `GMST` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut setting = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => setting.editor_id = Some(text(signature, data)?),
                 DATA => setting.data = data.to_vec(),
@@ -330,10 +328,10 @@ pub struct Global {
 
 impl Global {
     /// Decodes a `GLOB` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut global = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => global.editor_id = Some(text(signature, data)?),
                 FNAM => global.kind = GlobalKind::from_marker(flag(data)),

@@ -7,39 +7,6 @@ use openfnv_core::{
 };
 use rapier3d::prelude::*;
 
-/// Converts a named point into component storage for the Rapier helpers.
-fn position_components(point: Position) -> [f32; 3] {
-    [point.x, point.y, point.z]
-}
-
-/// Converts named extents into component storage for the Rapier helpers.
-fn extent_components(extents: Extents) -> [f32; 3] {
-    [extents.x, extents.y, extents.z]
-}
-
-/// Converts a named direction into component storage for the Rapier helpers.
-fn direction_components(direction: Direction) -> [f32; 3] {
-    [direction.x, direction.y, direction.z]
-}
-
-/// Converts component storage into a named point.
-fn point(values: [f32; 3]) -> Position {
-    Position::new(values[0], values[1], values[2])
-}
-
-/// Converts named positions into component storage for Rapier.
-fn game_points(vertices: &[Position]) -> Vec<[f32; 3]> {
-    vertices.iter().copied().map(position_components).collect()
-}
-
-/// Converts named triangles into component storage for Rapier.
-fn game_triangles(triangles: &[Triangle]) -> Vec<[u32; 3]> {
-    triangles
-        .iter()
-        .map(|triangle| [triangle.first, triangle.second, triangle.third])
-        .collect()
-}
-
 /// A handle to one body in the world.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BodyHandle {
@@ -108,7 +75,7 @@ impl PhysicsWorld {
     #[must_use]
     pub fn new(gravity: Acceleration) -> Self {
         Self {
-            gravity: to_rapier_point([gravity.x, gravity.y, gravity.z]),
+            gravity: to_rapier_acceleration(gravity),
             integration: IntegrationParameters::default(),
             pipeline: PhysicsPipeline::new(),
             islands: IslandManager::new(),
@@ -127,11 +94,7 @@ impl PhysicsWorld {
 
     /// Adds a fixed box that the solver never moves.
     pub fn add_static_box(&mut self, position: Position, half_extents: Extents) -> BodyHandle {
-        self.add_box(
-            position_components(position),
-            extent_components(half_extents),
-            None,
-        )
+        self.add_box(position, half_extents, None)
     }
 
     /// Adds a dynamic box that the solver moves.
@@ -143,18 +106,14 @@ impl PhysicsWorld {
         half_extents: Extents,
         density: f32,
     ) -> BodyHandle {
-        self.add_box(
-            position_components(position),
-            extent_components(half_extents),
-            Some(density),
-        )
+        self.add_box(position, half_extents, Some(density))
     }
 
     /// Builds a fixed or dynamic body from the density option and records its handle.
     fn add_box(
         &mut self,
-        position: [f32; 3],
-        half_extents: [f32; 3],
+        position: Position,
+        half_extents: Extents,
         density: Option<f32>,
     ) -> BodyHandle {
         let builder = match density {
@@ -165,7 +124,7 @@ impl PhysicsWorld {
         let body = self
             .bodies
             .insert(builder.translation(to_rapier_point(position)).build());
-        let collider = ColliderBuilder::cuboid(extents[0], extents[1], extents[2]).build();
+        let collider = ColliderBuilder::cuboid(extents.x, extents.y, extents.z).build();
 
         self.colliders
             .insert_with_parent(collider, body, &mut self.bodies);
@@ -183,7 +142,7 @@ impl PhysicsWorld {
     ///
     /// Returns `None` when Rapier cannot form a hull from the points.
     pub fn add_static_convex_hull(&mut self, vertices: &[Position]) -> Option<BodyHandle> {
-        self.add_static_convex_hull_for(None, &game_points(vertices))
+        self.add_static_convex_hull_for(None, vertices)
     }
 
     /// Adds a fixed convex hull owned by a placed reference.
@@ -194,14 +153,14 @@ impl PhysicsWorld {
         owner: FormId,
         vertices: &[Position],
     ) -> Option<BodyHandle> {
-        self.add_static_convex_hull_for(Some(owner), &game_points(vertices))
+        self.add_static_convex_hull_for(Some(owner), vertices)
     }
 
     /// Builds a static hull with an optional placed-reference owner.
     fn add_static_convex_hull_for(
         &mut self,
         owner: Option<FormId>,
-        vertices: &[[f32; 3]],
+        vertices: &[Position],
     ) -> Option<BodyHandle> {
         let center = bounds_center(vertices)?;
         let points = rapier_points(vertices, center);
@@ -221,11 +180,7 @@ impl PhysicsWorld {
     ) -> Option<BodyHandle> {
         let radius = positive_radius(radius)?;
 
-        Some(self.add_fixed_shape_at(
-            position_components(center),
-            ColliderBuilder::ball(radius),
-            Some(owner),
-        ))
+        Some(self.add_fixed_shape_at(center, ColliderBuilder::ball(radius), Some(owner)))
     }
 
     /// Adds a fixed capsule owned by a placed reference.
@@ -240,19 +195,17 @@ impl PhysicsWorld {
         radius: GameUnits,
     ) -> Option<BodyHandle> {
         let radius = positive_radius(radius)?;
-        let first = position_components(first);
-        let second = position_components(second);
-        let center = [
-            (first[0] + second[0]) * 0.5,
-            (first[1] + second[1]) * 0.5,
-            (first[2] + second[2]) * 0.5,
-        ];
-        let local = |point: [f32; 3]| {
-            to_rapier_point([
-                point[0] - center[0],
-                point[1] - center[1],
-                point[2] - center[2],
-            ])
+        let center = Position::new(
+            (first.x + second.x) * 0.5,
+            (first.y + second.y) * 0.5,
+            (first.z + second.z) * 0.5,
+        );
+        let local = |point: Position| {
+            to_rapier_point(Position::new(
+                point.x - center.x,
+                point.y - center.y,
+                point.z - center.z,
+            ))
         };
         let shape = ColliderBuilder::capsule_from_endpoints(local(first), local(second), radius);
 
@@ -292,10 +245,12 @@ impl PhysicsWorld {
         vertices: &[Position],
         triangles: &[Triangle],
     ) -> Option<BodyHandle> {
-        let values = game_points(vertices);
-        let indices = game_triangles(triangles);
-        let center = bounds_center(&values)?;
-        let points = rapier_points(&values, center);
+        let center = bounds_center(vertices)?;
+        let points = rapier_points(vertices, center);
+        let indices = triangles
+            .iter()
+            .map(|triangle| [triangle.first, triangle.second, triangle.third])
+            .collect();
         let shape = ColliderBuilder::trimesh(points, indices).ok()?;
 
         Some(self.add_fixed_shape_at(center, shape, owner))
@@ -307,13 +262,13 @@ impl PhysicsWorld {
         let body = self.handles.get(handle.index)?;
         let position = self.bodies.get(*body)?.translation();
 
-        Some(point(from_rapier_point(position)))
+        Some(from_rapier_point(position))
     }
 
     /// Adds a fixed body at a game-space position with one prepared collider.
     pub(crate) fn add_fixed_shape_at(
         &mut self,
-        position: [f32; 3],
+        position: Position,
         shape: ColliderBuilder,
         owner: Option<FormId>,
     ) -> BodyHandle {
@@ -376,52 +331,58 @@ impl PhysicsWorld {
 }
 
 /// Returns the centre of the bounds enclosing the given game-space vertices.
-fn bounds_center(vertices: &[[f32; 3]]) -> Option<[f32; 3]> {
+fn bounds_center(vertices: &[Position]) -> Option<Position> {
     let first = *vertices.first()?;
     let mut min = first;
     let mut max = first;
 
     for vertex in vertices {
-        for axis in 0..3 {
-            min[axis] = min[axis].min(vertex[axis]);
-            max[axis] = max[axis].max(vertex[axis]);
-        }
+        min = Position::new(
+            min.x.min(vertex.x),
+            min.y.min(vertex.y),
+            min.z.min(vertex.z),
+        );
+        max = Position::new(
+            max.x.max(vertex.x),
+            max.y.max(vertex.y),
+            max.z.max(vertex.z),
+        );
     }
 
-    Some([
-        (min[0] + max[0]) * 0.5,
-        (min[1] + max[1]) * 0.5,
-        (min[2] + max[2]) * 0.5,
-    ])
+    Some(Position::new(
+        (min.x + max.x) * 0.5,
+        (min.y + max.y) * 0.5,
+        (min.z + max.z) * 0.5,
+    ))
 }
 
 /// Maps game vertices relative to a centre to Rapier points.
-fn rapier_points(vertices: &[[f32; 3]], center: [f32; 3]) -> Vec<Vec3> {
+fn rapier_points(vertices: &[Position], center: Position) -> Vec<Vec3> {
     vertices
         .iter()
         .map(|point| {
-            to_rapier_point([
-                point[0] - center[0],
-                point[1] - center[1],
-                point[2] - center[2],
-            ])
+            to_rapier_point(Position::new(
+                point.x - center.x,
+                point.y - center.y,
+                point.z - center.z,
+            ))
         })
         .collect()
 }
 
-/// Maps a game Z-up point to Rapier's Y-up frame.
-pub(crate) fn to_rapier_point(point: [f32; 3]) -> Vec3 {
-    Vec3::new(point[0], point[2], -point[1])
+/// Maps a game Z-up position to Rapier's Y-up frame.
+pub(crate) fn to_rapier_point(point: Position) -> Vec3 {
+    Vec3::new(point.x, point.z, -point.y)
 }
 
-/// Maps a named game-space position into Rapier's Y-up frame.
-pub(crate) fn to_rapier_position(position: Position) -> Vec3 {
-    to_rapier_point(position_components(position))
+/// Maps a game-frame acceleration to Rapier's Y-up frame.
+fn to_rapier_acceleration(acceleration: Acceleration) -> Vec3 {
+    Vec3::new(acceleration.x, acceleration.z, -acceleration.y)
 }
 
 /// Returns a unit Rapier direction when the game-space direction is non-zero.
 pub(crate) fn to_rapier_direction(direction: Direction) -> Option<Vec3> {
-    let value = to_rapier_point(direction_components(direction));
+    let value = Vec3::new(direction.x, direction.z, -direction.y);
 
     (value.length_squared() > f32::EPSILON).then(|| value.normalize())
 }
@@ -434,11 +395,11 @@ fn positive_radius(radius: GameUnits) -> Option<f32> {
 }
 
 /// Maps a Rapier Y-up point back to the game frame.
-pub(crate) fn from_rapier_point(point: Vec3) -> [f32; 3] {
-    [point.x, -point.z, point.y]
+pub(crate) fn from_rapier_point(point: Vec3) -> Position {
+    Position::new(point.x, -point.z, point.y)
 }
 
 /// Maps game axis extents to Rapier axes.
-fn to_rapier_extents(extents: [f32; 3]) -> [f32; 3] {
-    [extents[0], extents[2], extents[1]]
+fn to_rapier_extents(extents: Extents) -> Vec3 {
+    Vec3::new(extents.x, extents.z, extents.y)
 }

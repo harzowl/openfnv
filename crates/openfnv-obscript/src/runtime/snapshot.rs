@@ -3,8 +3,8 @@
 mod types;
 
 pub use types::{
-    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
-    ScriptSnapshot,
+    FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
+    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,7 +55,10 @@ impl ScriptRuntime {
                 .shared
                 .globals
                 .iter()
-                .map(|(form, value)| (*form, *value))
+                .map(|(form, value)| GlobalSnapshot {
+                    form: *form,
+                    value: *value,
+                })
                 .collect(),
             quests,
             quest_locals,
@@ -70,7 +73,10 @@ impl ScriptRuntime {
                 .shared
                 .furniture
                 .iter()
-                .map(|(actor, furniture)| (*actor, *furniture))
+                .map(|(actor, furniture)| FurnitureSnapshot {
+                    actor: *actor,
+                    furniture: *furniture,
+                })
                 .collect(),
             controls: self.shared.controls,
             auto_display_objectives: self.shared.auto_display_objectives,
@@ -90,7 +96,7 @@ impl ScriptRuntime {
         self.shared.globals = snapshot
             .globals
             .iter()
-            .map(|(form, value)| (*form, *value))
+            .map(|global| (global.form, global.value))
             .collect();
         self.shared.quests.clear();
 
@@ -155,15 +161,19 @@ impl ScriptRuntime {
             state.destroyed = entry.destroyed;
             state.open_state = entry.open_state;
             state.default_open = entry.default_open;
-            state.lock = entry.lock.map(|(level, locked, broken_stage)| LockState {
-                level,
-                locked,
-                broken_stage,
+            state.lock = entry.lock.map(|lock| LockState {
+                level: lock.level,
+                locked: lock.locked,
+                broken_stage: lock.broken_stage,
             });
             state.health = entry.health;
         }
 
-        self.shared.furniture = snapshot.furniture.iter().copied().collect();
+        self.shared.furniture = snapshot
+            .furniture
+            .iter()
+            .map(|entry| (entry.actor, entry.furniture))
+            .collect();
         self.shared.controls = snapshot.controls;
         self.shared.auto_display_objectives = snapshot.auto_display_objectives;
         self.shared.image_spaces = snapshot.image_spaces.clone();
@@ -304,11 +314,7 @@ fn locals_entries(map: &BTreeMap<FormId, Locals>) -> Vec<LocalsSnapshot> {
 
 /// Captures one local store as sorted variable entries.
 fn locals_snapshot(locals: &Locals) -> Vec<LocalSnapshot> {
-    locals
-        .snapshot_values()
-        .into_iter()
-        .map(|(id, value)| LocalSnapshot { id, value })
-        .collect()
+    locals.snapshot_values()
 }
 
 /// Rebuilds a local store from saved variable entries.
@@ -332,9 +338,11 @@ fn reference_snapshot(form: FormId, state: &ReferenceState) -> ReferenceSnapshot
         destroyed: state.destroyed,
         open_state: state.open_state,
         default_open: state.default_open,
-        lock: state
-            .lock
-            .map(|lock| (lock.level, lock.locked, lock.broken_stage)),
+        lock: state.lock.map(|lock| ReferenceLockSnapshot {
+            level: lock.level,
+            locked: lock.locked,
+            broken_stage: lock.broken_stage,
+        }),
         health: state.health,
         barter_gold: state.barter_gold,
         merchant_container: state.merchant_container,

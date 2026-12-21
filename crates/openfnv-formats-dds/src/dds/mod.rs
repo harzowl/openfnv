@@ -94,11 +94,11 @@ impl Dds {
         let payload = bytes
             .get(HEADER_SIZE..)
             .ok_or(DdsError::TooShort { size: bytes.len() })?;
-        let (levels, expected) = mip_levels(&header)?;
+        let layout = mip_levels(&header)?;
 
-        if payload.len() < expected {
+        if payload.len() < layout.payload_size {
             return Err(DdsError::Truncated {
-                expected,
+                expected: layout.payload_size,
                 actual: payload.len(),
             });
         }
@@ -109,7 +109,7 @@ impl Dds {
             depth: header.depth,
             mipmap_count: header.mipmap_count,
             format: header.format,
-            levels,
+            levels: layout.levels,
             data: bytes,
         })
     }
@@ -254,12 +254,21 @@ impl Header {
     }
 }
 
+/// Computed mip-level ranges and their total payload byte requirement.
+struct MipLayout {
+    /// Each mip level in file order, base level first.
+    levels: Vec<MipLevel>,
+
+    /// Cumulative byte size of all levels, checked against the payload length.
+    payload_size: usize,
+}
+
 /// Computes the mip offsets and sizes and returns them with the payload total.
 ///
 /// Level sizes use checked 64-bit arithmetic, and the cumulative offset is
 /// checked in `usize`, so an absurd width, height or depth fails as truncated
 /// instead of overflowing into a small allocation or total.
-fn mip_levels(header: &Header) -> Result<(Vec<MipLevel>, usize)> {
+fn mip_levels(header: &Header) -> Result<MipLayout> {
     let mut levels = Vec::with_capacity(header.mipmap_count as usize);
     let mut width = header.width;
     let mut height = header.height;
@@ -294,7 +303,10 @@ fn mip_levels(header: &Header) -> Result<(Vec<MipLevel>, usize)> {
         depth = (depth / 2).max(1);
     }
 
-    Ok((levels, offset))
+    Ok(MipLayout {
+        levels,
+        payload_size: offset,
+    })
 }
 
 /// Reads a little-endian `u32` from the header.

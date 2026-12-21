@@ -14,7 +14,8 @@ mod startup;
 mod tests;
 
 pub use character::{
-    Appearance, CharacterSheet, DerivedStats, Sex, Skill, SkillSheet, Special, StatSettings,
+    Appearance, CharacterSheet, DerivedStats, ExtremeSpecial, Sex, Skill, SkillSheet, Special,
+    StatSettings,
 };
 pub use error::{Result, SessionError};
 pub use openfnv_obscript::{

@@ -31,9 +31,6 @@ const SUN_QUERY_MIN_VISIBLE_PIXELS: u32 = 10;
 /// Retail query slot used by the main world pass.
 const SUN_QUERY_SLOT: usize = 1;
 
-/// Number of retail sun query slots.
-const SUN_QUERY_SLOTS: usize = 3;
-
 /// Size of the `mat4x4<f32>` query uniform in bytes.
 const UNIFORM_SIZE: u64 = 64;
 

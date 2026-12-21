@@ -162,7 +162,7 @@ fn global_records_keep_first_insertion_order_across_updates() {
 
     let names: Vec<&str> = world
         .global_records()
-        .filter_map(|(_, global)| global.editor_id.as_deref())
+        .filter_map(|entry| entry.global.editor_id.as_deref())
         .collect();
     assert_eq!(names, ["Second", "FirstRenamed"]);
 }

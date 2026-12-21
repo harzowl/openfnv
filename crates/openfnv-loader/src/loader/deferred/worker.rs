@@ -32,7 +32,7 @@ pub struct DeferredCellWorker {
     jobs: Option<JobService<DeferredRequest, DeferredRequest, LoadStats, LoadError>>,
 
     /// Last submitted window request, used to suppress duplicate work.
-    requested: Option<(CellHandle, i32)>,
+    requested: Option<DeferredRequest>,
 
     /// Last worker failure message for diagnostics.
     last_error: Option<String>,
@@ -73,17 +73,18 @@ impl DeferredCellWorker {
 
     /// Requests one cell window, skipping duplicates already submitted.
     pub fn request_window(&mut self, center: CellHandle, radius: i32) {
-        if self.requested == Some((center, radius)) {
+        let request = DeferredRequest { center, radius };
+
+        if self.requested == Some(request) {
             return;
         }
 
         let Some(jobs) = self.jobs.as_mut() else {
             return;
         };
-        let request = DeferredRequest { center, radius };
 
         if jobs.submit_if_changed(request, request).is_some() {
-            self.requested = Some((center, radius));
+            self.requested = Some(request);
         }
     }
 
@@ -176,8 +177,7 @@ fn materialise_window(
             },
         };
     };
-    let (wanted, pending, library) = inputs;
-    let batch = match decode_staged(&library, &pending, cancel) {
+    let batch = match decode_staged(&inputs.library, &inputs.pending, cancel) {
         Ok(Some(batch)) => batch,
         Ok(None) => return JobOutcome::Cancelled,
         Err(error) => {
@@ -189,7 +189,7 @@ fn materialise_window(
         return JobOutcome::Cancelled;
     }
 
-    match apply_window_batch(world, cells, wanted, batch) {
+    match apply_window_batch(world, cells, inputs.wanted, batch) {
         Ok(()) => {
             revision.fetch_add(1, Ordering::Release);
 
@@ -201,16 +201,24 @@ fn materialise_window(
     }
 }
 
+/// Snapshot of the cells, records and library needed to decode one window.
+struct WindowInputs {
+    /// Cell FormIDs belonging to the requested window, including neighbours.
+    wanted: std::collections::HashSet<openfnv_core::FormId>,
+
+    /// Unloaded record entries staged for decoding outside the cell lock.
+    pending: Vec<DeferredRecord>,
+
+    /// Shared plugin library used to open seek-based record sources.
+    library: Arc<PluginLibrary>,
+}
+
 /// Copies the window's unloaded records and shares the plugin library.
 fn capture_window_inputs(
     world: &Arc<RwLock<World>>,
     cells: &Arc<Mutex<DeferredCells>>,
     request: DeferredRequest,
-) -> Option<(
-    std::collections::HashSet<openfnv_core::FormId>,
-    Vec<DeferredRecord>,
-    Arc<PluginLibrary>,
-)> {
+) -> Option<WindowInputs> {
     let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
     world.cell(request.center)?;
@@ -220,7 +228,11 @@ fn capture_window_inputs(
     let pending = cells.pending_records_for(&wanted);
     let library = cells.library_handle();
 
-    Some((wanted, pending, library))
+    Some(WindowInputs {
+        wanted,
+        pending,
+        library,
+    })
 }
 
 /// Applies a decoded batch under a short world write lock and marks its cells.

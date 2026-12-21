@@ -6,8 +6,8 @@ use openfnv_core::FormId;
 use super::retail::{goodsprings_app_with_scene, tower_block_key, wait_for_tower_block};
 use crate::SessionHost;
 use crate::scene::stream::SceneStream;
-use crate::terrain_lod::objects::ObjectBlockKey;
-use crate::terrain_lod::stream::ObjectLodStream;
+use crate::terrain_lod::objects::{CellCoordinate, ObjectBlockKey};
+use crate::terrain_lod::stream::{ObjectBlockSegments, ObjectLodStream};
 
 /// Resolves the exterior cell FormID at a grid coordinate in the session.
 fn grid_cell_form(app: &App, x: i32, y: i32) -> Option<FormId> {
@@ -26,7 +26,7 @@ fn grid_cell_form(app: &App, x: i32, y: i32) -> Option<FormId> {
 }
 
 /// Reads one block's segment visibility from the app.
-fn tower_segments(app: &App, key: ObjectBlockKey) -> Vec<(Option<(i32, i32)>, bool)> {
+fn tower_segments(app: &App, key: ObjectBlockKey) -> ObjectBlockSegments {
     app.world()
         .resource::<ObjectLodStream>()
         .block_segments(key)
@@ -34,11 +34,11 @@ fn tower_segments(app: &App, key: ObjectBlockKey) -> Vec<(Option<(i32, i32)>, bo
 }
 
 /// Returns whether one segment cell is currently shown.
-fn segment_visible(segments: &[(Option<(i32, i32)>, bool)], cell: (i32, i32)) -> bool {
+fn segment_visible(segments: &ObjectBlockSegments, cell: CellCoordinate) -> bool {
     segments
         .iter()
-        .find(|(segment_cell, _)| *segment_cell == Some(cell))
-        .is_some_and(|(_, visible)| *visible)
+        .find(|segment| segment.cell == Some(cell))
+        .is_some_and(|segment| segment.visible)
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn hides_object_segments_only_after_scene_chunks_are_visible() {
 
     let segments = tower_segments(&app, key);
     assert!(
-        segment_visible(&segments, (-16, 0)),
+        segment_visible(&segments, CellCoordinate::new(-16, 0)),
         "loaded-window segment must stay visible before its scene chunk spawns"
     );
 
@@ -63,11 +63,11 @@ fn hides_object_segments_only_after_scene_chunks_are_visible() {
 
     let segments = tower_segments(&app, key);
     assert!(
-        !segment_visible(&segments, (-16, 0)),
+        !segment_visible(&segments, CellCoordinate::new(-16, 0)),
         "segment must hide once its scene chunk is visible"
     );
     assert!(
-        segment_visible(&segments, (-16, 3)),
+        segment_visible(&segments, CellCoordinate::new(-16, 3)),
         "unloaded cells must keep their object segments visible"
     );
 
@@ -78,7 +78,7 @@ fn hides_object_segments_only_after_scene_chunks_are_visible() {
 
     let segments = tower_segments(&app, key);
     assert!(
-        segment_visible(&segments, (-16, 0)),
+        segment_visible(&segments, CellCoordinate::new(-16, 0)),
         "segment must return when the scene chunk leaves"
     );
 }

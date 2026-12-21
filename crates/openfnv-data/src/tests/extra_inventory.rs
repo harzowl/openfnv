@@ -136,19 +136,19 @@ fn decodes_item_biped_model_list_and_maps_new_record_kinds() {
     assert_eq!(model.script, Some(FormId::from_raw(0x0100_0802)));
 
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"LVLI")),
+        RecordKind::from_signature(Signature::new(b'L', b'V', b'L', b'I')),
         Some(RecordKind::LeveledItem)
     );
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"ARMA")),
+        RecordKind::from_signature(Signature::new(b'A', b'R', b'M', b'A')),
         Some(RecordKind::ArmorAddon)
     );
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"NPC_")),
+        RecordKind::from_signature(Signature::new(b'N', b'P', b'C', b'_')),
         Some(RecordKind::ActorBase)
     );
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"CREA")),
+        RecordKind::from_signature(Signature::new(b'C', b'R', b'E', b'A')),
         Some(RecordKind::ActorBase)
     );
 }
@@ -227,7 +227,7 @@ fn decodes_actor_base_fields_and_creature_data() {
     creature_data.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7]);
 
     let creature = ActorBase::decode_for_signature(
-        Signature::new(*b"CREA"),
+        Signature::new(b'C', b'R', b'E', b'A'),
         fields([(b"DATA", &creature_data), (b"RNAM", &[3])]),
     )
     .expect("creature");
@@ -350,11 +350,11 @@ fn decodes_compact_perk_and_voice_records() {
     assert!(voice.allows_default_dialog);
     assert!(voice.is_female);
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"FACT")),
+        RecordKind::from_signature(Signature::new(b'F', b'A', b'C', b'T')),
         Some(RecordKind::Faction)
     );
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"VTYP")),
+        RecordKind::from_signature(Signature::new(b'V', b'T', b'Y', b'P')),
         Some(RecordKind::VoiceType)
     );
 }

@@ -100,11 +100,29 @@ pub(crate) struct PreparedObjectMaterial {
     pub(crate) image: Option<Image>,
 }
 
+/// Exterior cell grid coordinate whose loaded statics mask an object segment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct CellCoordinate {
+    /// Exterior cell grid X coordinate.
+    pub(crate) x: i32,
+
+    /// Exterior cell grid Y coordinate.
+    pub(crate) y: i32,
+}
+
+impl CellCoordinate {
+    /// Builds a grid coordinate from its named cell X and Y values.
+    #[must_use]
+    pub(crate) const fn new(x: i32, y: i32) -> Self {
+        Self { x, y }
+    }
+}
+
 /// One prepared segment of a distant-object block.
 pub(crate) struct PreparedObjectSegment {
     /// Cell whose loaded statics replace this segment, or `None` for an
     /// unsegmented mesh.
-    pub(crate) cell: Option<(i32, i32)>,
+    pub(crate) cell: Option<CellCoordinate>,
 
     /// Index into the block's prepared materials.
     pub(crate) material: usize,
@@ -175,9 +193,10 @@ fn load_object_block(
     key: ObjectBlockKey,
     model_path: &str,
 ) -> PreparedObjectBlock {
-    let Some((_nif, scene)) = load_lod_scene(assets, model_path, "object") else {
+    let Some(lod_scene) = load_lod_scene(assets, model_path, "object") else {
         return empty_object_block(key);
     };
+    let scene = lod_scene.scene;
     let mut segments = Vec::new();
     let mut materials = Vec::new();
 
@@ -193,12 +212,9 @@ fn load_object_block(
             continue;
         }
 
-        let (surface, image) = object_material(assets, mesh, model_path);
+        let prepared_material = object_material(assets, mesh, model_path);
         segments.extend(shape_segments);
-        materials.push(PreparedObjectMaterial {
-            material: surface,
-            image,
-        });
+        materials.push(prepared_material);
     }
 
     if segments.is_empty() {
@@ -260,10 +276,10 @@ fn object_segments(
 }
 
 /// Maps one block segment index to the cell it covers.
-fn segment_cell(node: LodNodeKey, index: usize) -> (i32, i32) {
+fn segment_cell(node: LodNodeKey, index: usize) -> CellCoordinate {
     let index = index as i32;
 
-    (i32::from(node.x) + index / 4, i32::from(node.y) + index % 4)
+    CellCoordinate::new(i32::from(node.x) + index / 4, i32::from(node.y) + index % 4)
 }
 
 /// Builds the block's shared material and atlas image.
@@ -271,7 +287,7 @@ fn object_material(
     assets: &AssetSource,
     mesh: &openfnv_formats_nif::Mesh,
     model_path: &str,
-) -> (WorldMaterial, Option<Image>) {
+) -> PreparedObjectMaterial {
     let mut render_material = RenderMaterial::from_nif(&mesh.material);
     let lod_building = mesh
         .material
@@ -297,14 +313,14 @@ fn object_material(
     let scene_mesh = source_scene_mesh(render_material, image.is_some());
     let material = material_from_scene(&scene_mesh, &[]);
 
-    (material, image)
+    PreparedObjectMaterial { material, image }
 }
 
 /// Compacts one segment's vertices and builds its Bevy mesh.
 fn prepare_segment(
     vertices: &[Vertex],
     indices: &[u32],
-    cell: Option<(i32, i32)>,
+    cell: Option<CellCoordinate>,
     material: usize,
 ) -> Option<PreparedObjectSegment> {
     if indices.is_empty() {
@@ -425,8 +441,8 @@ mod tests {
         );
 
         assert_eq!(segments.len(), 2);
-        assert_eq!(segments[0].cell, Some((-16, 0)));
-        assert_eq!(segments[1].cell, Some((-16, 1)));
+        assert_eq!(segments[0].cell, Some(CellCoordinate::new(-16, 0)));
+        assert_eq!(segments[1].cell, Some(CellCoordinate::new(-16, 1)));
         assert!(segments.iter().all(|segment| segment.material == 3));
     }
 

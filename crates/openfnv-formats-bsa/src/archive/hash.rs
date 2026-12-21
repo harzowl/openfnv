@@ -1,5 +1,6 @@
 //! Bethesda's 64-bit folder and file name hashes.
 
+use crate::archive::PathKey;
 use crate::archive::path::ArchivePath;
 
 /// Bethesda's rolling hash multiplier.
@@ -140,8 +141,11 @@ pub(crate) fn file_hash(file_name: &str) -> Option<u64> {
 }
 
 /// Returns the folder and file hashes for a canonical path.
-pub(crate) fn path_hashes(path: &ArchivePath) -> Option<(u64, u64)> {
-    Some((folder_hash(path.folder()), file_hash(path.file_name())?))
+pub(super) fn path_hashes(path: &ArchivePath) -> Option<PathKey> {
+    Some(PathKey {
+        folder: folder_hash(path.folder()),
+        file: file_hash(path.file_name())?,
+    })
 }
 
 /// Hashes a folder name or file stem with the prefix bytes and rolling hash.
@@ -169,9 +173,21 @@ fn hash_directory(name: &str) -> ArchiveHash {
     hash
 }
 
+/// Stem and dotted suffix split from a file name at its final dot.
+struct ExtensionSplit<'a> {
+    /// Portion before the last dot, or the whole name when undotted.
+    stem: &'a str,
+
+    /// Suffix starting at the last dot including the dot, or empty when
+    /// undotted.
+    extension: &'a str,
+}
+
 /// Hashes a file name, folding in the extension index when known.
 fn hash_file(file_name: &str) -> Option<ArchiveHash> {
-    let (stem, extension) = split_extension(file_name);
+    let parts = split_extension(file_name);
+    let stem = parts.stem;
+    let extension = parts.extension;
 
     if stem.is_empty() || stem.len() >= MAX_STEM_BYTES || extension.len() >= MAX_EXTENSION_BYTES {
         return None;
@@ -185,10 +201,16 @@ fn hash_file(file_name: &str) -> Option<ArchiveHash> {
 }
 
 /// Splits a file name at its last dot.
-fn split_extension(file_name: &str) -> (&str, &str) {
+fn split_extension(file_name: &str) -> ExtensionSplit<'_> {
     match file_name.rfind('.') {
-        Some(index) => (&file_name[..index], &file_name[index..]),
-        None => (file_name, ""),
+        Some(index) => ExtensionSplit {
+            stem: &file_name[..index],
+            extension: &file_name[index..],
+        },
+        None => ExtensionSplit {
+            stem: file_name,
+            extension: "",
+        },
     }
 }
 

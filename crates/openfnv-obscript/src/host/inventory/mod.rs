@@ -15,6 +15,15 @@ mod leveled;
 
 pub(crate) use forms::ensure_inventory;
 
+/// One equipped armor item record paired with its runtime stack.
+struct EquippedArmor {
+    /// Armor item record supplying rating, slots and weight.
+    item: Item,
+
+    /// Runtime stack supplying condition and count.
+    stack: InventoryStack,
+}
+
 impl HostAdapter<'_> {
     /// Rejects forms that are not the player or a placed reference.
     fn require_holder(&self, form: FormId) -> Result<(), ScriptError> {
@@ -107,10 +116,7 @@ impl HostAdapter<'_> {
     }
 
     /// Returns the equipped armor stacks for a reference.
-    fn equipped_armor(
-        &mut self,
-        owner: FormId,
-    ) -> Result<Vec<(Item, InventoryStack)>, ScriptError> {
+    fn equipped_armor(&mut self, owner: FormId) -> Result<Vec<EquippedArmor>, ScriptError> {
         let stacks = self.inventory_state(owner)?.stacks().to_vec();
 
         Ok(stacks
@@ -119,7 +125,7 @@ impl HostAdapter<'_> {
             .filter_map(|stack| {
                 let item = self.world.item_by_form(stack.item)?.clone();
 
-                (item.kind == ItemKind::Armor).then_some((item, stack))
+                (item.kind == ItemKind::Armor).then_some(EquippedArmor { item, stack })
             })
             .collect())
     }
@@ -450,7 +456,9 @@ impl InventoryHost for HostAdapter<'_> {
         Ok(self
             .equipped_armor(owner)?
             .into_iter()
-            .map(|(item, stack)| f64::from(item.armor_rating) * f64::from(stack.condition.max(0.0)))
+            .map(|armor| {
+                f64::from(armor.item.armor_rating) * f64::from(armor.stack.condition.max(0.0))
+            })
             .sum())
     }
 
@@ -458,8 +466,8 @@ impl InventoryHost for HostAdapter<'_> {
         Ok(self
             .equipped_armor(owner)?
             .into_iter()
-            .find(|(item, _)| item.biped_slots & 0x0000_0004 != 0)
-            .map_or(0.0, |(item, _)| if item.heavy_armor { 2.0 } else { 1.0 }))
+            .find(|armor| armor.item.biped_slots & 0x0000_0004 != 0)
+            .map_or(0.0, |armor| if armor.item.heavy_armor { 2.0 } else { 1.0 }))
     }
 
     fn clothing_value(&mut self, owner: FormId) -> Result<f64, ScriptError> {
@@ -472,7 +480,7 @@ impl InventoryHost for HostAdapter<'_> {
         let value: f64 = self
             .equipped_armor(owner)?
             .into_iter()
-            .map(|(item, _)| f64::from(item.weight) * scale + base)
+            .map(|armor| f64::from(armor.item.weight) * scale + base)
             .sum();
 
         Ok(value.clamp(0.0, 100.0))

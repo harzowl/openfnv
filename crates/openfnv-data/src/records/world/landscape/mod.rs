@@ -176,12 +176,22 @@ impl Quadrant {
 
     /// Returns the first cell-grid sample of this quadrant.
     #[must_use]
-    pub const fn start(self) -> (usize, usize) {
-        (
-            self.column() * (Self::SAMPLE_SIDE - 1),
-            self.row() * (Self::SAMPLE_SIDE - 1),
-        )
+    pub const fn start(self) -> QuadrantStart {
+        QuadrantStart {
+            column: self.column() * (Self::SAMPLE_SIDE - 1),
+            row: self.row() * (Self::SAMPLE_SIDE - 1),
+        }
     }
+}
+
+/// First cell-grid sample offset of one terrain quadrant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuadrantStart {
+    /// Sample column on the 33 by 33 cell grid.
+    pub column: usize,
+
+    /// Sample row on the 33 by 33 cell grid.
+    pub row: usize,
 }
 
 /// One `BTXT` base texture.
@@ -244,10 +254,16 @@ pub struct Landscape {
 
 impl Landscape {
     /// Decodes a `LAND` subrecord stream.
-    pub fn decode<'a>(subrecords: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(
+        subrecords: impl IntoIterator<Item = crate::RecordField<'a>>,
+    ) -> Result<Self> {
         let mut landscape = Self::default();
 
-        for (signature, payload) in subrecords {
+        for crate::RecordField {
+            signature,
+            data: payload,
+        } in subrecords
+        {
             landscape.apply(signature, payload)?;
         }
 

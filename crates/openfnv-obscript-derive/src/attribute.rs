@@ -188,7 +188,7 @@ fn set_scope(
     Ok(())
 }
 
-/// Parses one blocker identifier; generated enum variants reject unknown names at compile time.
+/// Parses one blocker identifier, rejecting non-snake_case and unknown subsystem names.
 fn parse_blocker(ident: &Ident) -> syn::Result<String> {
     let value = ident.to_string();
 
@@ -203,7 +203,28 @@ fn parse_blocker(ident: &Ident) -> syn::Result<String> {
         ));
     }
 
+    if !crate::blockers::is_known_blocker(&value) {
+        return Err(syn::Error::new(
+            ident.span(),
+            format!("expected {}", expected_blockers()),
+        ));
+    }
+
     Ok(value)
+}
+
+/// Formats the accepted blocker identifiers for a diagnostic message.
+fn expected_blockers() -> String {
+    let names = crate::blockers::BLOCKER_NAMES;
+    let Some((last, leading)) = names.split_last() else {
+        return String::new();
+    };
+
+    if leading.is_empty() {
+        return (*last).to_string();
+    }
+
+    format!("{} or {last}", leading.join(", "))
 }
 
 /// Parses fallback parameter descriptors from an array of `(type_id, optional, label)` tuples.

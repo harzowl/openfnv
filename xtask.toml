@@ -1,0 +1,3 @@
+# Shared repo-kit check configuration. Omitted keys keep strict defaults.
+roots = ["apps", "crates", "xtask"]
+scalability_exempt_prefixes = ["crates/openfnv-test-support", "xtask"]

@@ -29,7 +29,7 @@ pub struct DerivedStats {
 }
 
 /// Loaded formula settings with their executable defaults as fallbacks.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StatSettings {
     /// Multiplier on the governing SPECIAL attribute for every skill.
     skill_primary_bonus_mult: f32,
@@ -37,8 +37,11 @@ pub struct StatSettings {
     /// Coefficient applied to Luck when computing each skill total.
     skill_luck_bonus_mult: f32,
 
-    /// Per-skill base values in [`Skill::ALL`] order.
-    skill_bases: [f32; 13],
+    /// Per-skill base values in [`Skill::ALL`] order, always 13 entries.
+    ///
+    /// Entries are replaced in place from loaded GMST overrides; the length
+    /// never changes after construction.
+    skill_bases: Vec<f32>,
 
     /// Bonus added for each tagged skill.
     tag_skill_bonus: f32,
@@ -136,11 +139,11 @@ impl StatSettings {
     }
 
     /// Returns the executable initializer defaults before plugin overrides.
-    const fn executable_defaults() -> Self {
+    fn executable_defaults() -> Self {
         Self {
             skill_primary_bonus_mult: 2.0,
             skill_luck_bonus_mult: 0.5,
-            skill_bases: [
+            skill_bases: vec![
                 3.0, 0.0, 3.0, 3.0, 4.0, 12.0, 3.0, 4.0, 7.0, 4.0, 4.0, 0.0, 15.0,
             ],
             tag_skill_bonus: 10.0,

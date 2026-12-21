@@ -109,14 +109,14 @@ impl Default for WeatherSound {
 
 impl Weather {
     /// Decodes a `WTHR` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut weather = Self {
             cloud_layer_count: 3,
             ..Self::default()
         };
         let mut colors = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => weather.editor_id = Some(text(signature, data)?),
                 NAM0 => colors = Some(data),
@@ -143,7 +143,7 @@ impl Weather {
                     }
                 }
                 FNAM => weather.fog_data = fog_data(signature, data)?,
-                HNAM => weather.hdr_data = bytes::f32_array::<14>(signature, data)?.to_vec(),
+                HNAM => weather.hdr_data = bytes::f32_values(signature, data, 14)?,
                 INAM => weather.image_space_parameters = image_space_parameters(signature, data)?,
                 SNAM => weather.sounds.extend(weather_sounds(signature, data)?),
                 MNAM => {
@@ -180,7 +180,7 @@ impl Weather {
 
 /// Maps an on-disk `\0IAD` through `\5IAD` signature to its time slot.
 fn image_space_slot(signature: Signature) -> Option<WeatherSlot> {
-    let bytes = signature.as_bytes();
+    let bytes = signature.to_raw_u32().to_le_bytes();
 
     if bytes.get(1..) != Some(b"IAD") {
         return None;

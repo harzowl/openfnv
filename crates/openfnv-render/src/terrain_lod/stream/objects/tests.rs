@@ -1,7 +1,7 @@
 use super::*;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
 use crate::terrain_lod::objects::{
-    PreparedObjectBlock, PreparedObjectMaterial, PreparedObjectSegment,
+    CellCoordinate, PreparedObjectBlock, PreparedObjectMaterial, PreparedObjectSegment,
 };
 use crate::terrain_lod::tree::LodNodeKey;
 use bevy::pbr::StandardMaterial;
@@ -13,7 +13,7 @@ struct Driver {
     target: Option<Vec<Arc<PreparedObjectBlock>>>,
 
     /// Optional loaded full-detail cells for visibility checks.
-    loaded: Option<HashSet<(i32, i32)>>,
+    loaded: Option<HashSet<CellCoordinate>>,
 }
 
 /// Streams one test frame through the object LOD state machine.
@@ -87,7 +87,7 @@ fn mesh() -> Mesh {
 }
 
 /// Builds one prepared block with segments covering the given cells.
-fn block(key: ObjectBlockKey, cells: &[Option<(i32, i32)>]) -> Arc<PreparedObjectBlock> {
+fn block(key: ObjectBlockKey, cells: &[Option<CellCoordinate>]) -> Arc<PreparedObjectBlock> {
     Arc::new(PreparedObjectBlock {
         key,
         segments: cells
@@ -115,7 +115,7 @@ fn tick(app: &mut App, tenths: u64) {
 }
 
 /// Builds a test app holding one block covering the supplied cells.
-fn block_app(block_key: ObjectBlockKey, cells: &[Option<(i32, i32)>]) -> App {
+fn block_app(block_key: ObjectBlockKey, cells: &[Option<CellCoordinate>]) -> App {
     let mut app = test_app();
     set_target(&mut app, vec![block(block_key, cells)]);
 
@@ -136,7 +136,10 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
     let new = key(0, true);
     let extra = key(4, true);
 
-    set_target(&mut app, vec![block(old, &[Some((0, 0))])]);
+    set_target(
+        &mut app,
+        vec![block(old, &[Some(CellCoordinate::new(0, 0))])],
+    );
     assert!(
         app.world()
             .resource::<ObjectLodStream>()
@@ -146,7 +149,10 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
 
     set_target(
         &mut app,
-        vec![block(new, &[Some((0, 0))]), block(extra, &[Some((1, 0))])],
+        vec![
+            block(new, &[Some(CellCoordinate::new(0, 0))]),
+            block(extra, &[Some(CellCoordinate::new(1, 0))]),
+        ],
     );
 
     {
@@ -166,20 +172,44 @@ fn keeps_leaving_blocks_until_replacement_target_is_ready() {
     assert!(stream.staged.is_empty());
 }
 
+/// Builds one expected segment cell and visibility record.
+fn segment_state(cell: Option<CellCoordinate>, visible: bool) -> ObjectBlockSegment {
+    ObjectBlockSegment { cell, visible }
+}
+
 #[test]
 fn hides_segments_only_for_cells_reported_loaded() {
     let block_key = key(0, false);
-    let mut app = block_app(block_key, &[Some((0, 0)), Some((1, 0))]);
-
+    let mut app = block_app(
+        block_key,
+        &[
+            Some(CellCoordinate::new(0, 0)),
+            Some(CellCoordinate::new(1, 0)),
+        ],
+    );
+    let zero = CellCoordinate::new(0, 0);
+    let one = CellCoordinate::new(1, 0);
     let cases = [
-        (None, Some(vec![(Some((0, 0)), true), (Some((1, 0)), true)])),
         (
-            Some(HashSet::from([(0, 0)])),
-            Some(vec![(Some((0, 0)), false), (Some((1, 0)), true)]),
+            None,
+            Some(vec![
+                segment_state(Some(zero), true),
+                segment_state(Some(one), true),
+            ]),
         ),
         (
-            Some(HashSet::from([(1, 0)])),
-            Some(vec![(Some((0, 0)), true), (Some((1, 0)), false)]),
+            Some(HashSet::from([zero])),
+            Some(vec![
+                segment_state(Some(zero), false),
+                segment_state(Some(one), true),
+            ]),
+        ),
+        (
+            Some(HashSet::from([one])),
+            Some(vec![
+                segment_state(Some(zero), true),
+                segment_state(Some(one), false),
+            ]),
         ),
     ];
 
@@ -198,12 +228,12 @@ fn spawns_and_fades_every_material_in_a_block() {
         key: block_key,
         segments: vec![
             PreparedObjectSegment {
-                cell: Some((0, 0)),
+                cell: Some(CellCoordinate::new(0, 0)),
                 material: 0,
                 mesh: mesh(),
             },
             PreparedObjectSegment {
-                cell: Some((1, 0)),
+                cell: Some(CellCoordinate::new(1, 0)),
                 material: 1,
                 mesh: mesh(),
             },
@@ -242,7 +272,7 @@ fn spawns_and_fades_every_material_in_a_block() {
 #[test]
 fn fades_blocks_in_and_out_before_release() {
     let block_key = key(0, false);
-    let mut app = block_app(block_key, &[Some((0, 0))]);
+    let mut app = block_app(block_key, &[Some(CellCoordinate::new(0, 0))]);
 
     tick(&mut app, 1);
     app.update();

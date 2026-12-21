@@ -32,7 +32,7 @@ fn main() -> ExitCode {
     tracing::info!(target: "openfnv", "starting OpenFNV");
 
     let loaded_world = tracing::info_span!("startup").in_scope(|| startup::load_world(&settings));
-    let (startup_world, assets) = match loaded_world {
+    let world = match loaded_world {
         Ok(loaded) => loaded,
         Err(error) => {
             drop(guards);
@@ -67,9 +67,9 @@ fn main() -> ExitCode {
         )
         .add_plugins((OpenFnvSessionPlugin, OpenFnvRenderPlugin))
         .insert_resource(host)
-        .insert_resource(PendingWorld::new(startup_world))
+        .insert_resource(PendingWorld::new(world.startup))
         .insert_resource(DataDirectory::new(settings.paths.data_dir.clone()))
-        .insert_resource(GameAssets::new(assets));
+        .insert_resource(GameAssets::new(world.assets));
 
     install_settings(&mut app, settings);
     trace::add_frame_timer(&mut app, guards.as_ref());

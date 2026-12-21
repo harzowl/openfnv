@@ -20,7 +20,9 @@ fn apath(value: &str) -> ArchivePath {
 }
 
 fn archive(builder: &Builder) -> (TempDir, PathBuf) {
-    write_temp("test.bsa", &builder.write())
+    let temp = write_temp("test.bsa", &builder.write());
+
+    (temp.directory, temp.path)
 }
 
 fn open(builder: &Builder) -> (TempDir, Archive) {
@@ -134,9 +136,9 @@ fn rejects_bad_signature() {
     let mut bytes = builder.write();
     bytes[0] = b'X';
 
-    let (_dir, path) = write_temp("bad.bsa", &bytes);
+    let temp = write_temp("bad.bsa", &bytes);
 
-    assert!(Archive::open(&path).is_err());
+    assert!(Archive::open(&temp.path).is_err());
 }
 
 #[test]
@@ -165,8 +167,8 @@ fn rejects_truncated_file_data() {
     let mut bytes = builder.write();
     bytes.truncate(bytes.len() - 1);
 
-    let (_dir, path) = write_temp("truncated.bsa", &bytes);
-    let archive = Archive::open(&path).expect("open");
+    let temp = write_temp("truncated.bsa", &bytes);
+    let archive = Archive::open(&temp.path).expect("open");
 
     assert!(archive.read(&apath("textures\\foo.dds")).is_err());
 }

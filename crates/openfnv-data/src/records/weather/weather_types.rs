@@ -214,21 +214,64 @@ impl ImageSpaceModifiers {
 /// Packed `WTHR` `DATA` bytes with named accessors.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct WeatherData {
-    /// Raw bytes in file order.
-    raw: [u8; 15],
+    /// Wind speed byte at payload offset 0.
+    wind_speed: u8,
+
+    /// Payload byte at offset 1 retained without semantic interpretation.
+    reserved_first: u8,
+
+    /// Payload byte at offset 2 retained without semantic interpretation.
+    reserved_second: u8,
+
+    /// Weather transition spread byte at offset 3.
+    transition_spread: u8,
+
+    /// Byte at offset 4 carrying the raw sun-glare value scaled between the
+    /// configured glare limits when the sky look resolves the sun disc.
+    sun_glare: u8,
+
+    /// Payload byte at offset 5 retained without semantic interpretation.
+    reserved_third: u8,
+
+    /// Precipitation fade-in threshold byte at offset 6.
+    precipitation_begin: u8,
+
+    /// Precipitation fade-out threshold byte at offset 7.
+    precipitation_end: u8,
+
+    /// Payload byte at offset 8 retained without semantic interpretation.
+    reserved_fourth: u8,
+
+    /// Payload byte at offset 9 retained without semantic interpretation.
+    reserved_fifth: u8,
+
+    /// Payload byte at offset 10 retained without semantic interpretation.
+    reserved_sixth: u8,
+
+    /// Rain and snow flag byte at offset 11.
+    precipitation_flags: u8,
+
+    /// Lightning red channel byte at offset 12.
+    lightning_red: u8,
+
+    /// Lightning green channel byte at offset 13.
+    lightning_green: u8,
+
+    /// Lightning blue channel byte at offset 14.
+    lightning_blue: u8,
 }
 
 impl WeatherData {
     /// Wind speed byte, used to scale cloud scrolling.
     #[must_use]
     pub const fn wind_speed(self) -> u8 {
-        self.raw[0]
+        self.wind_speed
     }
 
     /// Weather transition spread byte.
     #[must_use]
     pub const fn transition_spread(self) -> u8 {
-        self.raw[3]
+        self.transition_spread
     }
 
     /// Raw sun-glare byte from `DNAM`.
@@ -237,53 +280,57 @@ impl WeatherData {
     /// look resolves the sun disc.
     #[must_use]
     pub const fn sun_glare(self) -> u8 {
-        self.raw[4]
+        self.sun_glare
     }
 
     /// Current weather precipitation fade-in threshold byte.
     #[must_use]
     pub const fn precipitation_begin(self) -> u8 {
-        self.raw[6]
+        self.precipitation_begin
     }
 
     /// Previous weather precipitation fade-out threshold byte.
     #[must_use]
     pub const fn precipitation_end(self) -> u8 {
-        self.raw[7]
+        self.precipitation_end
     }
 
     /// Rain and snow flag byte.
     #[must_use]
     pub const fn flags(self) -> u8 {
-        self.raw[11]
+        self.precipitation_flags
     }
 
     /// Lightning colour limits as normalized channels.
     #[must_use]
     pub fn lightning_color(self) -> Rgb {
         Rgb::new(
-            f32::from(self.raw[12]) / 255.0,
-            f32::from(self.raw[13]) / 255.0,
-            f32::from(self.raw[14]) / 255.0,
+            f32::from(self.lightning_red) / 255.0,
+            f32::from(self.lightning_green) / 255.0,
+            f32::from(self.lightning_blue) / 255.0,
         )
     }
 
     /// Scales the transition spread into `minimum..=maximum`.
     #[must_use]
     pub fn scaled_transition_spread(self, maximum: GameTime, minimum: GameTime) -> GameTime {
-        GameTime::from_hours(scaled_byte(self.raw[3], maximum.hours(), minimum.hours()))
+        GameTime::from_hours(scaled_byte(
+            self.transition_spread,
+            maximum.hours(),
+            minimum.hours(),
+        ))
     }
 
     /// Scales the sun glare byte into `minimum..=maximum`.
     #[must_use]
     pub fn scaled_sun_glare(self, maximum: f32, minimum: f32) -> f32 {
-        scaled_byte(self.raw[4], maximum, minimum)
+        scaled_byte(self.sun_glare, maximum, minimum)
     }
 
     /// Returns a copy with the transition spread byte replaced.
     #[must_use]
     pub const fn with_transition_spread(mut self, value: u8) -> Self {
-        self.raw[3] = value;
+        self.transition_spread = value;
 
         self
     }
@@ -291,7 +338,7 @@ impl WeatherData {
     /// Returns a copy with the sun glare byte replaced.
     #[must_use]
     pub const fn with_sun_glare(mut self, value: u8) -> Self {
-        self.raw[4] = value;
+        self.sun_glare = value;
 
         self
     }
@@ -299,7 +346,7 @@ impl WeatherData {
     /// Returns a copy with the rain/snow flag byte replaced.
     #[must_use]
     pub const fn with_flags(mut self, value: u8) -> Self {
-        self.raw[11] = value;
+        self.precipitation_flags = value;
 
         self
     }
@@ -307,7 +354,7 @@ impl WeatherData {
     /// Returns a copy with the wind speed byte replaced.
     #[must_use]
     pub const fn with_wind_speed(mut self, value: u8) -> Self {
-        self.raw[0] = value;
+        self.wind_speed = value;
 
         self
     }
@@ -318,8 +365,8 @@ impl WeatherData {
         mut self,
         thresholds: PrecipitationThresholds,
     ) -> Self {
-        self.raw[6] = thresholds.begin;
-        self.raw[7] = thresholds.end;
+        self.precipitation_begin = thresholds.begin;
+        self.precipitation_end = thresholds.end;
 
         self
     }
@@ -327,9 +374,9 @@ impl WeatherData {
     /// Returns a copy with the lightning colour bytes replaced.
     #[must_use]
     pub const fn with_lightning(mut self, red: u8, green: u8, blue: u8) -> Self {
-        self.raw[12] = red;
-        self.raw[13] = green;
-        self.raw[14] = blue;
+        self.lightning_red = red;
+        self.lightning_green = green;
+        self.lightning_blue = blue;
 
         self
     }
@@ -347,7 +394,23 @@ impl WeatherData {
             return None;
         }
 
-        Some(Self { raw })
+        Some(Self {
+            wind_speed: raw[0],
+            reserved_first: raw[1],
+            reserved_second: raw[2],
+            transition_spread: raw[3],
+            sun_glare: raw[4],
+            reserved_third: raw[5],
+            precipitation_begin: raw[6],
+            precipitation_end: raw[7],
+            reserved_fourth: raw[8],
+            reserved_fifth: raw[9],
+            reserved_sixth: raw[10],
+            precipitation_flags: raw[11],
+            lightning_red: raw[12],
+            lightning_green: raw[13],
+            lightning_blue: raw[14],
+        })
     }
 }
 

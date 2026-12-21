@@ -13,7 +13,7 @@ mod jobs;
 mod units;
 mod vector;
 
-pub use arena::{Arena, Handle};
+pub use arena::{Arena, ArenaEntry, Handle};
 pub use color::{ByteRgba, Rgb, Rgba};
 pub use form_id::{FormId, ObjectId, PluginId, ResolvedFormId};
 pub use geometry::{

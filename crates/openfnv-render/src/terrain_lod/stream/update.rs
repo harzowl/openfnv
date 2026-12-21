@@ -1,5 +1,6 @@
 //! Shared noise loading, per-frame material updates and terrain LOD systems.
 
+use crate::math::shader_vec4;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_core::FormId;
@@ -14,7 +15,7 @@ use crate::settings::RenderSettings;
 use crate::sky::SkyLook;
 use crate::terrain_lod::material::{TerrainLodMaterial, TerrainLodUniform};
 use crate::terrain_lod::settings::{HIGH_DETAIL_INSET, LOD_NOISE_TEXTURE};
-use crate::terrain_lod::tree::{LodView, morph_factor};
+use crate::terrain_lod::tree::{LodView, TextureCorner, morph_factor};
 use crate::terrain_lod::{TerrainLodService, TerrainLodViewState};
 
 /// Shared distant-land noise map handle once loaded.
@@ -116,7 +117,7 @@ impl TerrainLodStream {
                     )
                 }
             } else {
-                ([0.0, 0.0], 1.0, false)
+                (TextureCorner::ZERO, 1.0, false)
             };
 
             if clear_parent {
@@ -147,7 +148,7 @@ impl TerrainLodStream {
                 sunlight,
                 sun_direction,
                 high_detail,
-                chunk: Vec4::new(morph, parent_offset[0], parent_offset[1], fade),
+                chunk: shader_vec4(morph, parent_offset.x, parent_offset.y, fade),
             };
 
             if materials
@@ -170,7 +171,7 @@ pub(crate) fn high_detail_uniform(view: LodView, land_drop_amount: f32) -> Vec4 
     let center_y = (cell_y * cell_size) as f32;
     let half = (f64::from(view.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;
 
-    Vec4::new(center_x, center_y, half.max(0.0), land_drop_amount)
+    shader_vec4(center_x, center_y, half.max(0.0), land_drop_amount)
 }
 
 /// Polls completed terrain LOD windows and installs the latest target.

@@ -74,35 +74,48 @@ impl ExteriorFog {
     ) -> Self {
         let day = day_factor(hour, timing, extension);
         let current = sample(weather, day);
-        let (near, far, power) = previous.map_or(current, |previous| {
+        let distances = previous.map_or(current, |previous| {
             let previous = sample(previous, day);
 
-            (
-                current.0 * percent + previous.0 * (1.0 - percent),
-                current.1 * percent + previous.1 * (1.0 - percent),
-                current.2 * percent + previous.2 * (1.0 - percent),
-            )
+            FogDistances {
+                near: current.near * percent + previous.near * (1.0 - percent),
+                far: current.far * percent + previous.far * (1.0 - percent),
+                power: current.power * percent + previous.power * (1.0 - percent),
+            }
         });
 
         Self {
             color,
-            near,
-            far,
-            power,
+            near: distances.near,
+            far: distances.far,
+            power: distances.power,
         }
     }
 }
 
+/// Day-factor fog distances and falloff for one weather record.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct FogDistances {
+    /// Distance where fog begins, in world units.
+    near: f32,
+
+    /// Distance where fog is fully opaque, in world units.
+    far: f32,
+
+    /// Falloff exponent applied to the normalised fog distance.
+    power: f32,
+}
+
 /// Returns day-factor fog values for one weather.
-fn sample(weather: &Weather, day: f32) -> (f32, f32, f32) {
+fn sample(weather: &Weather, day: f32) -> FogDistances {
     let night = 1.0 - day;
     let fog = weather.fog_data;
 
-    (
-        fog.day_near * day + fog.night_near * night,
-        fog.day_far * day + fog.night_far * night,
-        fog.day_power * day + fog.night_power * night,
-    )
+    FogDistances {
+        near: fog.day_near * day + fog.night_near * night,
+        far: fog.day_far * day + fog.night_far * night,
+        power: fog.day_power * day + fog.night_power * night,
+    }
 }
 
 /// Returns the share of day in `0..=1` from the extended sunrise and sunset windows.

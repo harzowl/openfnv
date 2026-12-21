@@ -87,14 +87,14 @@ impl Item {
     /// Decodes one item or container subrecord stream for its record family.
     pub fn decode<'a>(
         kind: ItemKind,
-        fields: impl IntoIterator<Item = (Signature, &'a [u8])>,
+        fields: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         let mut item = Self {
             kind,
             ..Self::default()
         };
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             item.apply(signature, data)?;
         }
 
@@ -330,12 +330,10 @@ impl Item {
 
     /// Attaches `COED` extra data to the latest container item entry.
     fn decode_container_extra(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
-        let (owner, extra, condition) = decode_extra(signature, data)?;
+        let decoded = decode_extra(signature, data)?;
 
         if let Some(entry) = self.contained_items.last_mut() {
-            entry.owner = owner;
-            entry.extra = extra;
-            entry.condition = Some(condition);
+            decoded.apply(&mut entry.owner, &mut entry.extra, &mut entry.condition);
         }
 
         Ok(())

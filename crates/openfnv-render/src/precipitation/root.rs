@@ -1,5 +1,6 @@
 //! Spawning and releasing weather precipitation roots and meshes.
 
+use crate::math::shader_vec4;
 use std::collections::HashMap;
 
 use bevy::camera::visibility::{NoCpuCulling, NoFrustumCulling};
@@ -15,6 +16,7 @@ use super::geometry::{
 use super::material::PrecipitationMaterial;
 use super::simulation::{FrameHistory, StandardSimulation};
 use crate::scene::assets::{from_bevy_direction, to_bevy_direction, to_bevy_offset};
+use crate::scene::mesh::triangle_mesh;
 use crate::sky::dome::sky_texture;
 
 /// Marker for one current or previous weather precipitation root.
@@ -292,47 +294,47 @@ fn load_texture(
 
 /// Converts generated precipitation geometry to a Bevy mesh.
 pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
-    let positions = geometry
+    let positions: Vec<Vec3> = geometry
         .vertices
         .iter()
         .map(|vertex| {
             let value = vertex.position;
 
-            [value.x, value.y, value.z]
+            Vec3::new(value.x, value.y, value.z)
         })
         .collect();
-    let seeds = geometry
+    let seeds: Vec<Vec3> = geometry
         .vertices
         .iter()
         .map(|vertex| {
             let value = vertex.seed;
 
-            [value.x, value.y, value.z]
+            Vec3::new(value.x, value.y, value.z)
         })
         .collect();
-    let uvs = geometry
+    let uvs: Vec<Vec2> = geometry
         .vertices
         .iter()
-        .map(|vertex| [vertex.uv.x, vertex.uv.y])
+        .map(|vertex| Vec2::new(vertex.uv.x, vertex.uv.y))
         .collect();
-    let particles = geometry.vertices.iter().map(particle_color).collect();
+    let particles: Vec<Vec4> = geometry.vertices.iter().map(particle_color).collect();
 
-    crate::scene::assets::triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
+    triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
 }
 
 /// Encodes one vertex's particle index and lifetime phase in the colour
 /// attribute.
-fn particle_color(vertex: &PrecipitationVertex) -> [f32; 4] {
-    [f32::from(vertex.particle), vertex.phase, 0.0, 1.0]
+fn particle_color(vertex: &PrecipitationVertex) -> Vec4 {
+    shader_vec4(f32::from(vertex.particle), vertex.phase, 0.0, 1.0)
 }
 
 /// Converts the particle system's game-space placement into Bevy's frame.
 pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform {
     let column = |axis: TransformRow| {
-        let game_axis = from_bevy_direction([axis.x, axis.y, axis.z]);
+        let game_axis = from_bevy_direction(Vec3::new(axis.x, axis.y, axis.z));
         let rotated = placement.rotation.apply_direction(game_axis);
 
-        Vec3::from_array(to_bevy_direction(rotated))
+        to_bevy_direction(rotated)
     };
     let rotation = Mat3::from_cols(
         column(TransformRow::x_row(1.0, 0.0)),
@@ -341,7 +343,7 @@ pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform 
     );
 
     Transform {
-        translation: Vec3::from_array(to_bevy_offset(placement.translation)),
+        translation: to_bevy_offset(placement.translation),
         rotation: Quat::from_mat3(&rotation),
         scale: Vec3::splat(placement.scale),
     }

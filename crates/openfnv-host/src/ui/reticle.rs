@@ -5,8 +5,9 @@
 //! with the HUD's three-unit centre offset. The filled texture replaces the
 //! default one while an activatable reference is under the reticle.
 
-use crate::ui::absolute_position;
+use crate::ui::{NodeVisibilityQuery, absolute_position};
 
+use bevy::ecs::query::QueryData;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::window::{PrimaryWindow, Window};
@@ -173,23 +174,28 @@ fn load_textures(
     }
 }
 
+/// Reticle image entity paired with its layout node and fill marker.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct ReticleImageQuery {
+    /// Image component whose texture follows the active target state.
+    image_node: &'static mut ImageNode,
+
+    /// Layout node positioned and sized for the viewport.
+    node: &'static mut Node,
+
+    /// Marker recording whether the filled reticle is displayed.
+    marker: &'static mut ReticleImage,
+}
+
 /// Queries updated by the reticle layout and texture system.
 #[derive(SystemParam)]
 pub(crate) struct ReticleViews<'w, 's> {
     /// Root visibility and layout node.
-    roots: Query<'w, 's, (&'static mut Node, &'static mut Visibility), With<ReticleRoot>>,
+    roots: Query<'w, 's, NodeVisibilityQuery, With<ReticleRoot>>,
 
     /// The reticle image node.
-    images: Query<
-        'w,
-        's,
-        (
-            &'static mut ImageNode,
-            &'static mut Node,
-            &'static mut ReticleImage,
-        ),
-        Without<ReticleRoot>,
-    >,
+    images: Query<'w, 's, ReticleImageQuery, Without<ReticleRoot>>,
 }
 
 /// Updates layout, visibility and filled state each frame.
@@ -203,8 +209,8 @@ pub(crate) fn update(
 ) {
     let modal = crate::menu::is_modal_open(menu.as_deref(), console.as_deref());
 
-    for (mut node, mut visibility) in &mut views.roots {
-        crate::ui::set_visibility(!modal, &mut node, &mut visibility);
+    for mut root in &mut views.roots {
+        crate::ui::set_visibility(!modal, &mut root.node, &mut root.visibility);
     }
 
     let size = windows
@@ -219,22 +225,22 @@ pub(crate) fn update(
             .and_then(|host| host.session.as_ref())
             .is_some_and(|session| session.activation_target().is_some());
 
-    for (mut image_node, mut node, mut marker) in &mut views.images {
+    for mut image in &mut views.images {
         let next_handle = textures.as_deref().map(|textures| textures.handle(filled));
 
-        node.left = Val::Px(shape.left);
-        node.top = Val::Px(shape.top);
-        node.width = Val::Px(shape.width);
-        node.height = Val::Px(shape.height);
+        image.node.left = Val::Px(shape.left);
+        image.node.top = Val::Px(shape.top);
+        image.node.width = Val::Px(shape.width);
+        image.node.height = Val::Px(shape.height);
 
-        if marker.filled != filled {
-            marker.filled = filled;
+        if image.marker.filled != filled {
+            image.marker.filled = filled;
         }
 
         if let Some(handle) = next_handle
-            && image_node.image != handle
+            && image.image_node.image != handle
         {
-            image_node.image = handle;
+            image.image_node.image = handle;
         }
     }
 }

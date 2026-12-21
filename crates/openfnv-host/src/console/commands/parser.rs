@@ -51,7 +51,7 @@ pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput,
         return parse_set(&tokens);
     }
 
-    let (prefix, name) = split_reference_prefix(&tokens[0]);
+    let ReferencePrefix { prefix, name } = split_reference_prefix(&tokens[0]);
     let table = command_table();
     let Some(command) = table.find(name) else {
         return Err(format!("Script command \"{}\" not found.", tokens[0]));
@@ -120,17 +120,35 @@ fn default_owner(host: &SessionHost) -> Option<FormId> {
         .then_some(selected)
 }
 
+/// Reference prefix and command name split from one console token.
+pub(super) struct ReferencePrefix<'a> {
+    /// Text before `->` or `.`, or `None` when the token has no prefix.
+    pub(super) prefix: Option<&'a str>,
+
+    /// Command name remaining after the reference prefix.
+    pub(super) name: &'a str,
+}
+
 /// Splits a leading `reference.` or `reference->` prefix from a command token.
-pub(super) fn split_reference_prefix(token: &str) -> (Option<&str>, &str) {
+pub(super) fn split_reference_prefix(token: &str) -> ReferencePrefix<'_> {
     if let Some((prefix, name)) = token.split_once("->") {
-        return (Some(prefix), name);
+        return ReferencePrefix {
+            prefix: Some(prefix),
+            name,
+        };
     }
 
     if let Some((prefix, name)) = token.split_once('.') {
-        return (Some(prefix), name);
+        return ReferencePrefix {
+            prefix: Some(prefix),
+            name,
+        };
     }
 
-    (None, token)
+    ReferencePrefix {
+        prefix: None,
+        name: token,
+    }
 }
 
 /// Resolves a reference prefix to a loaded player or form ID.

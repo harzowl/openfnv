@@ -12,12 +12,13 @@ pub(super) fn deferred_fixture(
     name: &str,
     bytes: &[u8],
 ) -> (tempfile::TempDir, World, crate::DeferredCells) {
-    let (dir, path) = openfnv_test_support::write_temp(name, bytes);
+    let openfnv_test_support::TempFile { directory, path } =
+        openfnv_test_support::write_temp(name, bytes);
     let library = PluginLibrary::open([path]).expect("library");
     let mut world = World::new();
-    let (cells, _) = Loader::load_library_deferred(library, &mut world).expect("deferred load");
+    let loaded = Loader::load_library_deferred(library, &mut world).expect("deferred load");
 
-    (dir, world, cells)
+    (directory, world, loaded.cells)
 }
 
 pub(super) fn tag(signature: &[u8; 4], payload: &[u8]) -> Vec<u8> {
@@ -298,8 +299,8 @@ fn deferred_window_loads_only_needed_cells_within_budget() {
 #[test]
 fn deferred_cells_match_eager_world_after_window_load() {
     let bytes = plugin_bytes(false);
-    let (_fixture_dir, path) = openfnv_test_support::write_temp("lazy.esp", &bytes);
-    let set = PluginSet::open([path]).expect("eager set");
+    let fixture = openfnv_test_support::write_temp("lazy.esp", &bytes);
+    let set = PluginSet::open([fixture.path]).expect("eager set");
     let mut eager = World::new();
     let eager_stats = Loader::load_set(&set, &mut eager).expect("eager load");
     let (_dir, mut lazy, mut cells) = deferred_fixture("lazy.esp", &bytes);

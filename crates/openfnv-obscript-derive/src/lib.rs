@@ -7,6 +7,7 @@
 //! commands without a hand-maintained list.
 
 mod attribute;
+mod blockers;
 mod expand;
 mod field;
 mod metadata;

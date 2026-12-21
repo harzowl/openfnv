@@ -19,7 +19,9 @@ pub struct LandTexture {
 
 impl LandTexture {
     /// Decodes an `LTEX` subrecord stream.
-    pub fn decode<'a>(subrecords: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(
+        subrecords: impl IntoIterator<Item = crate::RecordField<'a>>,
+    ) -> Result<Self> {
         decode_into(subrecords, Self::default(), |value, signature, payload| {
             match signature {
                 EDID => value.editor_id = Some(text(signature, payload)?),
@@ -49,7 +51,7 @@ impl TextureSet {
     /// Decodes a `TXST` subrecord stream.
     pub fn decode<'a, I>(subrecords: I) -> Result<Self>
     where
-        I: IntoIterator<Item = (Signature, &'a [u8])>,
+        I: IntoIterator<Item = crate::RecordField<'a>>,
     {
         decode_into(subrecords, Self::default(), |set, signature, data| {
             match signature {
@@ -66,11 +68,15 @@ impl TextureSet {
 
 /// Applies every subrecord to a fresh value.
 fn decode_into<'a, T>(
-    subrecords: impl IntoIterator<Item = (Signature, &'a [u8])>,
+    subrecords: impl IntoIterator<Item = crate::RecordField<'a>>,
     mut value: T,
     mut apply: impl FnMut(&mut T, Signature, &'a [u8]) -> Result<()>,
 ) -> Result<T> {
-    for (signature, payload) in subrecords {
+    for crate::RecordField {
+        signature,
+        data: payload,
+    } in subrecords
+    {
         apply(&mut value, signature, payload)?;
     }
 

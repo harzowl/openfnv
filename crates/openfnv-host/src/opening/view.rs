@@ -1,5 +1,6 @@
 //! Text formatting, visibility and preview updates for the opening UI.
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 
 use openfnv_game::{
@@ -11,6 +12,31 @@ use super::format::{appearance_rows, message_options, special_rows, tags_rows, t
 use super::{OpeningFocus, PanelKind, PreviewImage, TextKind};
 use crate::SessionHost;
 use crate::ui::set_visibility;
+
+/// Opening text node paired with the role that selects its content.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct OpeningTextQuery {
+    /// Text payload displayed by this opening text role.
+    text: &'static mut Text,
+
+    /// Opening role matched against each content update.
+    kind: &'static TextKind,
+}
+
+/// Opening panel paired with its layout node and visibility state.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct OpeningPanelQuery {
+    /// Panel role determining which visibility flag applies.
+    kind: &'static PanelKind,
+
+    /// Layout node whose display property follows panel visibility.
+    node: &'static mut Node,
+
+    /// Bevy visibility paired with the panel layout node.
+    visibility: &'static mut Visibility,
+}
 
 /// Signature string used to reset focus when the active modal changes.
 fn modal_signature(modal: Option<&OpeningModal>) -> String {
@@ -35,8 +61,8 @@ pub(crate) fn update(
     preview_target: Option<Res<openfnv_render::AppearancePreviewTarget>>,
     focus: Option<ResMut<OpeningFocus>>,
     mut signature: Local<String>,
-    mut texts: Query<(&mut Text, &TextKind)>,
-    mut panels: Query<(&PanelKind, &mut Node, &mut Visibility)>,
+    mut texts: Query<OpeningTextQuery>,
+    mut panels: Query<OpeningPanelQuery>,
     mut preview_images: Query<&mut ImageNode, With<PreviewImage>>,
 ) {
     let Some(host) = host else {
@@ -90,10 +116,7 @@ pub(crate) fn update(
 }
 
 /// Clears all opening text and panels when no session exists.
-fn clear_overlay(
-    texts: &mut Query<(&mut Text, &TextKind)>,
-    panels: &mut Query<(&PanelKind, &mut Node, &mut Visibility)>,
-) {
+fn clear_overlay(texts: &mut Query<OpeningTextQuery>, panels: &mut Query<OpeningPanelQuery>) {
     set_panels(panels, false, false, false, false);
 
     for kind in [
@@ -111,7 +134,7 @@ fn clear_overlay(
 }
 
 /// Updates the objective HUD text when no modal is covering the scene.
-fn update_hud(session: &Session, visible: bool, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn update_hud(session: &Session, visible: bool, texts: &mut Query<OpeningTextQuery>) {
     let objectives = session.displayed_objectives();
     let show = visible && session.auto_display_objectives();
     let text = if !show || objectives.is_empty() {
@@ -127,7 +150,7 @@ fn update_hud(session: &Session, visible: bool, texts: &mut Query<(&mut Text, &T
 fn update_modal_text(
     modal: Option<&OpeningModal>,
     selected_button: usize,
-    texts: &mut Query<(&mut Text, &TextKind)>,
+    texts: &mut Query<OpeningTextQuery>,
 ) {
     match modal {
         Some(OpeningModal::Message { modal: message }) => {
@@ -143,11 +166,7 @@ fn update_modal_text(
 }
 
 /// Formats the message box modal.
-fn message_text(
-    message: &MessageModal,
-    selected: usize,
-    texts: &mut Query<(&mut Text, &TextKind)>,
-) {
+fn message_text(message: &MessageModal, selected: usize, texts: &mut Query<OpeningTextQuery>) {
     let title = message.title.as_str();
     let options = message_options(message, selected);
     let hint = if message.buttons.len() > 1 {
@@ -163,7 +182,7 @@ fn message_text(
 }
 
 /// Formats the name-entry modal.
-fn name_text(name: &openfnv_game::NameModal, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn name_text(name: &openfnv_game::NameModal, texts: &mut Query<OpeningTextQuery>) {
     let body = format!("{}_", name.buffer);
 
     set_text(texts, TextKind::ModalTitle, "Enter Your Name");
@@ -181,7 +200,7 @@ fn name_text(name: &openfnv_game::NameModal, texts: &mut Query<(&mut Text, &Text
 }
 
 /// Formats the appearance editor modal.
-fn appearance_text(appearance: &AppearanceModal, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn appearance_text(appearance: &AppearanceModal, texts: &mut Query<OpeningTextQuery>) {
     let body = appearance_rows(appearance);
 
     set_text(texts, TextKind::ModalTitle, "Reflectron Appearance");
@@ -195,7 +214,7 @@ fn appearance_text(appearance: &AppearanceModal, texts: &mut Query<(&mut Text, &
 }
 
 /// Formats the SPECIAL allocator modal.
-fn special_text(special: &SpecialModal, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn special_text(special: &SpecialModal, texts: &mut Query<OpeningTextQuery>) {
     let body = special_rows(special);
     let remaining = special.budget as i32 - special.draft.total() as i32;
 
@@ -214,7 +233,7 @@ fn special_text(special: &SpecialModal, texts: &mut Query<(&mut Text, &TextKind)
 }
 
 /// Formats the tag-skill modal.
-fn tags_text(tags: &TagsModal, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn tags_text(tags: &TagsModal, texts: &mut Query<OpeningTextQuery>) {
     let body = tags_rows(tags);
 
     set_text(texts, TextKind::ModalTitle, "Tag Skills");
@@ -232,7 +251,7 @@ fn tags_text(tags: &TagsModal, texts: &mut Query<(&mut Text, &TextKind)>) {
 }
 
 /// Formats the trait selection modal.
-fn traits_text(traits: &TraitsModal, texts: &mut Query<(&mut Text, &TextKind)>) {
+fn traits_text(traits: &TraitsModal, texts: &mut Query<OpeningTextQuery>) {
     let body = traits_rows(traits);
 
     set_text(texts, TextKind::ModalTitle, "Medical History - Traits");
@@ -250,7 +269,7 @@ fn traits_text(traits: &TraitsModal, texts: &mut Query<(&mut Text, &TextKind)>) 
 }
 
 /// Clears modal text when no modal is open.
-fn clear_modal_text(texts: &mut Query<(&mut Text, &TextKind)>) {
+fn clear_modal_text(texts: &mut Query<OpeningTextQuery>) {
     set_text(texts, TextKind::ModalTitle, "");
     set_text(texts, TextKind::ModalBody, "");
     set_text(texts, TextKind::ModalOptions, "");
@@ -263,7 +282,7 @@ fn update_dialogue_text(
     line: Option<&DialogueLineView>,
     topics: &[openfnv_game::DialogueTopicChoice],
     selected: usize,
-    texts: &mut Query<(&mut Text, &TextKind)>,
+    texts: &mut Query<OpeningTextQuery>,
 ) {
     // TODO(#529): replace the provisional jaw-open movement with `.tri`
     // phoneme morph channels from #29.
@@ -301,10 +320,10 @@ fn update_dialogue_text(
 }
 
 /// Sets one marked text node when its content changed.
-fn set_text(texts: &mut Query<(&mut Text, &TextKind)>, kind: TextKind, value: &str) {
-    for (mut text, marker) in texts.iter_mut() {
-        if *marker == kind && text.0 != value {
-            text.0 = value.to_string();
+fn set_text(texts: &mut Query<OpeningTextQuery>, kind: TextKind, value: &str) {
+    for mut item in texts.iter_mut() {
+        if *item.kind == kind && item.text.0 != value {
+            item.text.0 = value.to_string();
         }
     }
 }
@@ -327,7 +346,7 @@ struct PanelLayout {
 
 /// Shows and hides the opening panels.
 fn set_panels(
-    panels: &mut Query<(&PanelKind, &mut Node, &mut Visibility)>,
+    panels: &mut Query<OpeningPanelQuery>,
     modal: bool,
     dialogue: bool,
     menu: bool,
@@ -340,8 +359,8 @@ fn set_panels(
         preview,
     };
 
-    for (kind, mut node, mut visibility) in panels.iter_mut() {
-        apply_panel(kind, layout, &mut node, &mut visibility);
+    for mut item in panels.iter_mut() {
+        apply_panel(item.kind, layout, &mut item.node, &mut item.visibility);
     }
 }
 

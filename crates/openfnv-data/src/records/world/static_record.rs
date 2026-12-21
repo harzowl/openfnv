@@ -1,7 +1,5 @@
 //! Static model records shared by statics, doors and activators.
 
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::{text, u32_value};
 use crate::error::Result;
 use crate::signature::{EDID, MODL, SCRI};
@@ -21,10 +19,10 @@ pub struct Static {
 
 impl Static {
     /// Decodes a `STAT` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut value = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => value.editor_id = Some(text(signature, data)?),
                 MODL => value.model = Some(text(signature, data)?),

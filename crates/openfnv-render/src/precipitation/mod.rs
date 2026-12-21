@@ -12,6 +12,7 @@ pub(crate) use material::{PrecipitationMaterial, PrecipitationMaterialPlugin};
 
 use std::collections::{BTreeMap, HashMap};
 
+use bevy::ecs::query::QueryFilter;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use openfnv_core::{Basis, Direction, Position};
@@ -36,6 +37,16 @@ use crate::settings::RenderSettings;
 /// Camera-positioned parent for weather precipitation roots.
 #[derive(Component)]
 pub(crate) struct WeatherRoot;
+
+/// Selects the player camera transform while excluding precipitation roots.
+#[derive(QueryFilter)]
+pub(crate) struct PlayerCameraOutsidePrecipitation {
+    /// Requires the entity to carry [`PlayerCamera`].
+    with_player_camera: With<PlayerCamera>,
+
+    /// Excludes entities carrying [`PrecipitationRootMarker`].
+    without_precipitation_root: Without<PrecipitationRootMarker>,
+}
 
 /// Persistent precipitation model, time and texture state.
 #[derive(Resource, Default)]
@@ -131,7 +142,7 @@ pub(crate) fn update_precipitation(
     mut assets: PrecipitationAssets,
     mut state: ResMut<PrecipitationState>,
     weather_roots: Query<Entity, With<WeatherRoot>>,
-    camera: Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
+    camera: Query<&Transform, PlayerCameraOutsidePrecipitation>,
     mut visibility: Query<&mut Visibility, With<PrecipitationRootMarker>>,
     mut transforms: Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
@@ -184,7 +195,7 @@ pub(crate) fn update_precipitation(
 fn frame_inputs(
     session: &Session,
     inputs: &PrecipitationInputs,
-    camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
+    camera: &Query<&Transform, PlayerCameraOutsidePrecipitation>,
     pose: &Pose,
     look: &crate::sky::SkyLook,
 ) -> FrameInputs {
@@ -326,9 +337,7 @@ fn model_path(weather: &Weather) -> Option<&str> {
 }
 
 /// Returns the camera right, up and forward directions in game axes.
-fn camera_basis(
-    camera: &Query<&Transform, (With<PlayerCamera>, Without<PrecipitationRootMarker>)>,
-) -> Basis {
+fn camera_basis(camera: &Query<&Transform, PlayerCameraOutsidePrecipitation>) -> Basis {
     camera.single().ok().map_or(
         Basis::new(
             Direction::from_xy(1.0, 0.0),

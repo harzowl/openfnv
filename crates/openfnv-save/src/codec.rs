@@ -130,8 +130,8 @@ fn read_map_len(bytes: &mut &[u8]) -> Result<usize> {
 
     match marker {
         0x80..=0x8f => Ok(usize::from(marker & 0x0f)),
-        0xde => Ok(usize::from(u16::from_be_bytes(take_array(bytes)?))),
-        0xdf => usize::try_from(u32::from_be_bytes(take_array(bytes)?))
+        0xde => Ok(usize::from(take_u16_be(bytes)?)),
+        0xdf => usize::try_from(take_u32_be(bytes)?)
             .map_err(|_| SaveError::malformed("save map length does not fit this platform")),
         _ => Err(SaveError::malformed("save payload is not a map")),
     }
@@ -143,8 +143,8 @@ fn read_str<'a>(bytes: &mut &'a [u8]) -> Result<&'a str> {
     let len = match marker {
         0xa0..=0xbf => usize::from(marker & 0x1f),
         0xd9 => usize::from(take_byte(bytes)?),
-        0xda => usize::from(u16::from_be_bytes(take_array(bytes)?)),
-        0xdb => usize::try_from(u32::from_be_bytes(take_array(bytes)?))
+        0xda => usize::from(take_u16_be(bytes)?),
+        0xdb => usize::try_from(take_u32_be(bytes)?)
             .map_err(|_| SaveError::malformed("save string length does not fit this platform"))?,
         _ => return Err(SaveError::malformed("save map key is not a string")),
     };
@@ -166,16 +166,46 @@ fn take_byte(bytes: &mut &[u8]) -> Result<u8> {
     Ok(*first)
 }
 
-/// Takes a fixed big-endian integer array from the bounded save prefix.
-fn take_array<const N: usize>(bytes: &mut &[u8]) -> Result<[u8; N]> {
+/// Takes `length` bytes from the bounded save prefix and advances past them.
+fn take_prefix<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8]> {
     let (value, rest) = bytes
-        .split_at_checked(N)
+        .split_at_checked(length)
         .ok_or_else(|| SaveError::malformed("save metadata is truncated"))?;
     *bytes = rest;
 
-    value
-        .try_into()
-        .map_err(|_| SaveError::malformed("save metadata is truncated"))
+    Ok(value)
+}
+
+/// Reads one big-endian `u16` from a two-byte prefix.
+fn read_u16_be(value: &[u8]) -> u16 {
+    let first = value.first().copied().unwrap_or_default();
+    let second = value.get(1).copied().unwrap_or_default();
+
+    u16::from_be_bytes([first, second])
+}
+
+/// Reads one big-endian `u32` from a four-byte prefix.
+fn read_u32_be(value: &[u8]) -> u32 {
+    let first = value.first().copied().unwrap_or_default();
+    let second = value.get(1).copied().unwrap_or_default();
+    let third = value.get(2).copied().unwrap_or_default();
+    let fourth = value.get(3).copied().unwrap_or_default();
+
+    u32::from_be_bytes([first, second, third, fourth])
+}
+
+/// Takes one big-endian `u16` from the bounded save prefix.
+fn take_u16_be(bytes: &mut &[u8]) -> Result<u16> {
+    let value = take_prefix(bytes, 2)?;
+
+    Ok(read_u16_be(value))
+}
+
+/// Takes one big-endian `u32` from the bounded save prefix.
+fn take_u32_be(bytes: &mut &[u8]) -> Result<u32> {
+    let value = take_prefix(bytes, 4)?;
+
+    Ok(read_u32_be(value))
 }
 
 /// Decodes one named MessagePack payload and rejects trailing bytes.

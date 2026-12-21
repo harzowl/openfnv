@@ -1,8 +1,9 @@
 //! Console visibility, text and selection-highlight rendering.
 
+use bevy::ecs::query::QueryFilter;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
-use bevy::text::{TextLayoutInfo, TextSpan};
+use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, RelativeCursorPosition};
 
 use super::layout;
@@ -12,12 +13,11 @@ use super::suggestions;
 use crate::console::ConsoleState;
 use crate::console::highlight;
 use crate::console::ui::{
-    CONSOLE_GUTTER_COLUMNS, CURSOR_WIDTH, ConsoleInputRow, ConsoleInputSpan, ConsoleMetrics,
-    ConsoleMetricsProbe, ConsoleNodeKind, ConsoleOutputMarker, ConsoleOutputViewport,
-    ConsoleResizeHandle, ConsoleRoot, ConsoleScrollbarThumb, ConsoleScrollbarTrack,
-    ConsoleSuggestionText, ConsoleTextKind,
+    CONSOLE_GUTTER_COLUMNS, CURSOR_WIDTH, ConsoleInputRow, ConsoleInputSpanQuery, ConsoleMetrics,
+    ConsoleMetricsProbe, ConsoleNodeKind, ConsoleNodeQuery, ConsoleOutputViewport,
+    ConsoleResizeHandle, ConsoleRoot, ConsoleScrollbarTrack, ConsoleTextKind, ConsoleTextQuery,
 };
-use crate::ui::set_visibility;
+use crate::ui::{NodeVisibilityQuery, set_visibility};
 
 /// Cached values from the previous console render pass.
 pub(crate) struct RenderedConsole {
@@ -56,10 +56,10 @@ pub(crate) struct ConsoleRenderQueries<'w, 's> {
     roots: RootQuery<'w, 's>,
 
     /// Highlight, input text and caret layout nodes.
-    nodes: Query<'w, 's, (&'static mut Node, &'static ConsoleNodeKind)>,
+    nodes: Query<'w, 's, ConsoleNodeQuery>,
 
     /// Output, input, hint and probe text nodes.
-    texts: Query<'w, 's, (&'static mut Text, &'static ConsoleTextKind)>,
+    texts: Query<'w, 's, ConsoleTextQuery>,
 
     /// Hidden monospace measurement probe.
     probe: Query<'w, 's, &'static TextLayoutInfo, With<ConsoleMetricsProbe>>,
@@ -77,34 +77,16 @@ pub(crate) struct ConsoleRenderQueries<'w, 's> {
     scrollbar_tracks: Query<'w, 's, &'static RelativeCursorPosition, With<ConsoleScrollbarTrack>>,
 
     /// Scrollbar thumb background updated for hover opacity.
-    scrollbar_thumbs: Query<
-        'w,
-        's,
-        &'static mut BackgroundColor,
-        (With<ConsoleScrollbarThumb>, Without<ConsoleOutputMarker>),
-    >,
+    scrollbar_thumbs: Query<'w, 's, &'static mut BackgroundColor, scrollbar::ScrollbarThumbFilter>,
 
     /// Pooled scrollback status markers in the gutter.
     output_markers: OutputMarkerQuery<'w, 's>,
 
     /// Colored input text spans for syntax highlighting.
-    input_spans: Query<
-        'w,
-        's,
-        (
-            &'static mut TextSpan,
-            &'static mut TextColor,
-            &'static ConsoleInputSpan,
-        ),
-    >,
+    input_spans: Query<'w, 's, ConsoleInputSpanQuery>,
 
     /// Text color of the candidate row list.
-    suggestion_colors: Query<
-        'w,
-        's,
-        &'static mut TextColor,
-        (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>),
-    >,
+    suggestion_colors: Query<'w, 's, &'static mut TextColor, suggestions::SuggestionColorFilter>,
 }
 
 /// Updates console geometry, visible text, caret, hints and selection highlights.
@@ -117,8 +99,8 @@ pub(crate) fn update(
     let open = console.is_open();
 
     if rendered.open != Some(open) {
-        for (mut node, mut visibility) in &mut queries.roots {
-            set_visibility(open, &mut node, &mut visibility);
+        for mut item in &mut queries.roots {
+            set_visibility(open, &mut item.node, &mut item.visibility);
         }
 
         rendered.open = Some(open);
@@ -199,21 +181,26 @@ fn render_dirty(
     }
 }
 
+/// Filter selecting the console root node outside the layout-node query.
+#[derive(QueryFilter)]
+struct ConsoleRootFilter {
+    /// Restricts updates to the console panel root node.
+    root: With<ConsoleRoot>,
+
+    /// Excludes nodes carrying a console geometry role.
+    no_kind: Without<ConsoleNodeKind>,
+}
+
 /// Query selecting console root nodes outside the layout-node query.
-type RootQuery<'w, 's> = Query<
-    'w,
-    's,
-    (&'static mut Node, &'static mut Visibility),
-    (With<ConsoleRoot>, Without<ConsoleNodeKind>),
->;
+type RootQuery<'w, 's> = Query<'w, 's, NodeVisibilityQuery, ConsoleRootFilter>;
 
 /// Applies the resizable height fraction without disturbing border layout.
 fn update_root_layout(console: &ConsoleState, roots: &mut RootQuery<'_, '_>) {
     let height = Val::Percent(console.height_fraction() * 100.0);
 
-    for (mut node, _) in roots.iter_mut() {
-        if node.height != height {
-            node.height = height;
+    for mut item in roots.iter_mut() {
+        if item.node.height != height {
+            item.node.height = height;
         }
     }
 }
@@ -259,13 +246,10 @@ fn sync_layout(
 
 /// Renders input text, selection highlight, caret position and hint text.
 fn render_input(
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
-    texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
-    spans: &mut Query<(&mut TextSpan, &mut TextColor, &ConsoleInputSpan)>,
-    suggestion_colors: &mut Query<
-        &mut TextColor,
-        (With<ConsoleSuggestionText>, Without<ConsoleInputSpan>),
-    >,
+    nodes: &mut Query<ConsoleNodeQuery>,
+    texts: &mut Query<ConsoleTextQuery>,
+    spans: &mut Query<ConsoleInputSpanQuery>,
+    suggestion_colors: &mut Query<&mut TextColor, suggestions::SuggestionColorFilter>,
     console: &ConsoleState,
     cell_width: f32,
     line_height: f32,
@@ -286,8 +270,8 @@ fn render_input(
         gutter_width,
     );
 
-    for (mut node, kind) in nodes.iter_mut() {
-        match *kind {
+    for mut item in nodes.iter_mut() {
+        match *item.kind {
             ConsoleNodeKind::SuggestionPopup
             | ConsoleNodeKind::SuggestionList
             | ConsoleNodeKind::SuggestionHighlight
@@ -297,8 +281,8 @@ fn render_input(
             | ConsoleNodeKind::InputText
             | ConsoleNodeKind::InputOutline { .. }
             | ConsoleNodeKind::Cursor => update_input_node(
-                &mut node,
-                *kind,
+                &mut item.node,
+                *item.kind,
                 InputGeometry {
                     view_start,
                     cursor,
@@ -319,26 +303,26 @@ fn render_input(
 
 /// Writes colored input spans into the pooled text-span children.
 fn update_input_spans(
-    spans: &mut Query<(&mut TextSpan, &mut TextColor, &ConsoleInputSpan)>,
+    spans: &mut Query<ConsoleInputSpanQuery>,
     highlighted: &[highlight::InputSpan],
 ) {
-    for (mut span, mut color, marker) in spans.iter_mut() {
-        if let Some(entry) = highlighted.get(marker.index) {
-            if span.0 != entry.text {
-                span.0 = entry.text.clone();
+    for mut item in spans.iter_mut() {
+        if let Some(entry) = highlighted.get(item.marker.index) {
+            if item.span.0 != entry.text {
+                item.span.0 = entry.text.clone();
             }
 
-            let target = if marker.outline {
+            let target = if item.marker.outline {
                 highlight::OUTLINE_COLOR
             } else {
                 entry.color
             };
 
-            if color.0 != target {
-                color.0 = target;
+            if item.color.0 != target {
+                item.color.0 = target;
             }
-        } else if !span.0.is_empty() {
-            span.0.clear();
+        } else if !item.span.0.is_empty() {
+            item.span.0.clear();
         }
     }
 }
@@ -428,13 +412,13 @@ fn update_input_highlight(node: &mut Node, geometry: &InputGeometry) {
 
 /// Writes one console text role only when its displayed string changed.
 pub(super) fn set_text_kind(
-    texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
+    texts: &mut Query<ConsoleTextQuery>,
     target: ConsoleTextKind,
     value: &str,
 ) {
-    for (mut text, kind) in texts.iter_mut() {
-        if console_text_matches(*kind, target) && text.0 != value {
-            text.0 = value.to_string();
+    for mut item in texts.iter_mut() {
+        if console_text_matches(*item.kind, target) && item.text.0 != value {
+            item.text.0 = value.to_string();
         }
     }
 }

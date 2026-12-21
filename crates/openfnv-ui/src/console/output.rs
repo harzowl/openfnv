@@ -68,12 +68,15 @@ struct OutputSelection {
 }
 
 impl OutputSelection {
-    /// Returns the selected endpoints ordered by line and column.
-    fn ordered(self) -> (OutputPoint, OutputPoint) {
+    /// Returns the selection with anchor at the earlier endpoint.
+    fn ordered(self) -> Self {
         if self.anchor <= self.focus {
-            (self.anchor, self.focus)
+            self
         } else {
-            (self.focus, self.anchor)
+            Self {
+                anchor: self.focus,
+                focus: self.anchor,
+            }
         }
     }
 }
@@ -405,11 +408,12 @@ impl OutputBuffer {
             return None;
         }
 
-        let (start, end) = selection.ordered();
-        let mut selected = Vec::with_capacity(end.line.saturating_sub(start.line) + 1);
+        let ordered = selection.ordered();
+        let mut selected =
+            Vec::with_capacity(ordered.focus.line.saturating_sub(ordered.anchor.line) + 1);
 
-        for line in start.line..=end.line {
-            let range = self.selection_range_on_line(line, start, end);
+        for line in ordered.anchor.line..=ordered.focus.line {
+            let range = self.selection_range_on_line(line, ordered.anchor, ordered.focus);
             let text = self
                 .line_text(line)
                 .map_or(String::new(), |text| char_slice(text, range));
@@ -428,11 +432,11 @@ impl OutputBuffer {
             return None;
         }
 
-        let (start, end) = selection.ordered();
+        let ordered = selection.ordered();
         let len = self.line_len(line);
-        let range = self.selection_range_on_line(line, start, end);
+        let range = self.selection_range_on_line(line, ordered.anchor, ordered.focus);
 
-        if line < start.line || line > end.line || len == 0 && range.is_empty() {
+        if line < ordered.anchor.line || line > ordered.focus.line || len == 0 && range.is_empty() {
             return None;
         }
 

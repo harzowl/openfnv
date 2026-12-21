@@ -53,7 +53,7 @@ impl World {
         if value.kind() == RecordKind::Item {
             let bytes = self
                 .item_data(handle)
-                .map(|item| *item.kind.signature().as_bytes())?;
+                .map(|item| item.kind.signature().to_raw_u32().to_le_bytes())?;
 
             return signature_text(&bytes);
         }
@@ -165,23 +165,23 @@ const fn record_signature(kind: RecordKind) -> &'static str {
 }
 
 /// Returns the static record name for a known item-body signature.
-fn signature_text(bytes: &[u8; 4]) -> Option<&'static str> {
+fn signature_text(bytes: &[u8]) -> Option<&'static str> {
     Some(match bytes {
-        b"ARMO" => "ARMO",
-        b"BOOK" => "BOOK",
-        b"CONT" => "CONT",
-        b"INGR" => "INGR",
-        b"MISC" => "MISC",
-        b"WEAP" => "WEAP",
-        b"AMMO" => "AMMO",
-        b"KEYM" => "KEYM",
-        b"ALCH" => "ALCH",
-        b"NOTE" => "NOTE",
-        b"IMOD" => "IMOD",
-        b"CMNY" => "CMNY",
-        b"CCRD" => "CCRD",
-        b"LIGH" => "LIGH",
-        b"CHIP" => "CHIP",
+        [b'A', b'R', b'M', b'O'] => "ARMO",
+        [b'B', b'O', b'O', b'K'] => "BOOK",
+        [b'C', b'O', b'N', b'T'] => "CONT",
+        [b'I', b'N', b'G', b'R'] => "INGR",
+        [b'M', b'I', b'S', b'C'] => "MISC",
+        [b'W', b'E', b'A', b'P'] => "WEAP",
+        [b'A', b'M', b'M', b'O'] => "AMMO",
+        [b'K', b'E', b'Y', b'M'] => "KEYM",
+        [b'A', b'L', b'C', b'H'] => "ALCH",
+        [b'N', b'O', b'T', b'E'] => "NOTE",
+        [b'I', b'M', b'O', b'D'] => "IMOD",
+        [b'C', b'M', b'N', b'Y'] => "CMNY",
+        [b'C', b'C', b'R', b'D'] => "CCRD",
+        [b'L', b'I', b'G', b'H'] => "LIGH",
+        [b'C', b'H', b'I', b'P'] => "CHIP",
         _ => return None,
     })
 }

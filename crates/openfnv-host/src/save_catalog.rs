@@ -170,7 +170,7 @@ impl SaveCatalog {
     }
 
     /// Polls one completed scan and updates the cache.
-    pub(crate) fn poll(&mut self) -> Option<(PathBuf, Vec<SaveEntry>)> {
+    pub(crate) fn poll(&mut self) -> Option<CompletedScan> {
         let response = self.jobs.as_mut()?.poll()?;
         self.requested = None;
 
@@ -185,7 +185,10 @@ impl SaveCatalog {
 
                 self.last_error = None;
 
-                Some((response.key, entries))
+                Some(CompletedScan {
+                    directory: response.key,
+                    entries,
+                })
             }
             Err(error) => {
                 self.last_error = Some(error.to_string());
@@ -204,10 +207,19 @@ impl SaveCatalog {
     }
 }
 
+/// Directory and entries returned by one completed background save scan.
+pub(crate) struct CompletedScan {
+    /// Save directory scanned by the worker request.
+    pub(crate) directory: PathBuf,
+
+    /// Sorted save entries found in that directory.
+    pub(crate) entries: Vec<SaveEntry>,
+}
+
 /// Copies completed background scans into the menu's cached list.
 pub(crate) fn poll(mut catalog: ResMut<SaveCatalog>, mut menu: ResMut<StartMenu>) {
-    while let Some((directory, entries)) = catalog.poll() {
-        menu.apply_save_entries(directory, entries);
+    while let Some(scan) = catalog.poll() {
+        menu.apply_save_entries(scan.directory, scan.entries);
     }
 }
 

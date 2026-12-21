@@ -39,7 +39,7 @@ pub(crate) fn f32_le(bytes: &[u8], offset: usize) -> Result<f32> {
 pub(crate) fn signature(bytes: &[u8], offset: usize) -> Result<Signature> {
     let raw = slice(bytes, offset, 4)?;
 
-    Ok(Signature::new([raw[0], raw[1], raw[2], raw[3]]))
+    Ok(Signature::new(raw[0], raw[1], raw[2], raw[3]))
 }
 
 /// Checked range; overflow and short buffers both become
@@ -54,10 +54,10 @@ pub(crate) fn slice(bytes: &[u8], offset: usize, length: usize) -> Result<&[u8]>
         .ok_or(EsmError::UnexpectedEof { offset })
 }
 
-/// Reads a NUL-terminated string and returns it with the bytes consumed.
+/// Reads a NUL-terminated string from `offset`.
 ///
 /// Invalid UTF-8 is replaced rather than rejected.
-pub(crate) fn cstring(bytes: &[u8], offset: usize) -> Result<(String, usize)> {
+pub(crate) fn cstring(bytes: &[u8], offset: usize) -> Result<String> {
     let remaining = bytes
         .get(offset..)
         .ok_or(EsmError::UnexpectedEof { offset })?;
@@ -68,9 +68,8 @@ pub(crate) fn cstring(bytes: &[u8], offset: usize) -> Result<(String, usize)> {
     let raw = remaining
         .get(..length)
         .ok_or(EsmError::UnexpectedEof { offset })?;
-    let text = String::from_utf8_lossy(raw).into_owned();
 
-    Ok((text, length + 1))
+    Ok(String::from_utf8_lossy(raw).into_owned())
 }
 
 /// Whole-file read; the plugin indexes records from memory.

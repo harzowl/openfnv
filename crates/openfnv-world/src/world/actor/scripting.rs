@@ -72,16 +72,17 @@ impl World {
     }
 
     /// Iterates quest components in form insertion order.
-    pub fn quests(&self) -> impl Iterator<Item = (FormHandle, &Quest)> {
-        self.quest_order
-            .iter()
-            .filter_map(|handle| self.quest_data(*handle).map(|quest| (*handle, quest)))
+    pub fn quests(&self) -> impl Iterator<Item = QuestRecord<'_>> {
+        self.quest_order.iter().filter_map(|handle| {
+            self.quest_data(*handle).map(|quest| QuestRecord {
+                handle: *handle,
+                quest,
+            })
+        })
     }
 
     /// Iterates start-game-enabled quests that resolve to a loaded script.
-    pub fn start_game_scripts(
-        &self,
-    ) -> impl Iterator<Item = (FormHandle, &Quest, FormId, &Script)> {
+    pub fn start_game_scripts(&self) -> impl Iterator<Item = StartGameScript<'_>> {
         self.quest_order.iter().filter_map(|handle| {
             let quest = self.quest_data(*handle)?;
 
@@ -93,7 +94,38 @@ impl World {
             let script_form = self.form(script_id)?;
             let script = self.script_data(script_form)?;
 
-            Some((*handle, quest, script_id, script))
+            Some(StartGameScript {
+                handle: *handle,
+                quest,
+                script_id,
+                script,
+            })
         })
     }
+}
+
+/// One quest handle paired with its loaded quest data.
+#[derive(Clone, Copy)]
+pub struct QuestRecord<'a> {
+    /// Handle identifying the quest in the form arena.
+    pub handle: FormHandle,
+
+    /// Loaded quest data referenced by `handle`.
+    pub quest: &'a Quest,
+}
+
+/// One start-game quest resolved to its attached script component.
+#[derive(Clone, Copy)]
+pub struct StartGameScript<'a> {
+    /// Handle identifying the quest in the form arena.
+    pub handle: FormHandle,
+
+    /// Loaded quest data whose start-game flag is enabled.
+    pub quest: &'a Quest,
+
+    /// Resolved FormID of the quest's attached script.
+    pub script_id: FormId,
+
+    /// Loaded script component resolved from `script_id`.
+    pub script: &'a Script,
 }

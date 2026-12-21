@@ -129,9 +129,11 @@ pub(super) fn first_emitter_controller(
             return Ok(None);
         }
 
-        let Some((mut cursor, kind)) = cursor_for_block(nif, block_index)? else {
+        let Some(block) = cursor_for_block(nif, block_index)? else {
             return Ok(None);
         };
+        let mut cursor = block.cursor;
+        let kind = block.kind;
         next = optional_ref(&mut cursor, nif)?;
 
         let _flags = cursor.u16()?;

@@ -167,20 +167,20 @@ impl PhonemeChannel {
 }
 
 /// One sampled set of phoneme and modifier weights.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct LipWeights {
-    /// Phoneme weights in [`PhonemeChannel::ALL`] order.
-    phonemes: [f32; PHONEME_COUNT],
+    /// Phoneme weights in [`PhonemeChannel::ALL`] order, always 16 entries.
+    phonemes: Vec<f32>,
 
-    /// Modifier weights in `.lip` frame order.
-    modifiers: [f32; MODIFIER_COUNT],
+    /// Modifier weights in `.lip` frame order, always 17 entries.
+    modifiers: Vec<f32>,
 }
 
 impl Default for LipWeights {
     fn default() -> Self {
         Self {
-            phonemes: [0.0; PHONEME_COUNT],
-            modifiers: [0.0; MODIFIER_COUNT],
+            phonemes: vec![0.0; PHONEME_COUNT],
+            modifiers: vec![0.0; MODIFIER_COUNT],
         }
     }
 }
@@ -237,7 +237,11 @@ pub struct LipSync {
 impl LipSync {
     /// Decodes one `.lip` asset from its container bytes.
     pub fn decode(bytes: &[u8]) -> Result<Self, LipError> {
-        let (version, uncompressed_size, compressed) = read_file_header(bytes)?;
+        let LipHeader {
+            version,
+            uncompressed_size,
+            compressed,
+        } = read_file_header(bytes)?;
 
         if version != 1 {
             return Err(LipError::UnsupportedVersion { version });
@@ -299,15 +303,27 @@ impl LipSync {
         let blend = position - index as f32;
 
         if blend <= f32::EPSILON || index == next {
-            return self.frames[index];
+            return self.frames[index].clone();
         }
 
         interpolate(&self.frames[index], &self.frames[next], blend)
     }
 }
 
+/// Decoded fields of the 12-byte `.lip` file header.
+struct LipHeader {
+    /// File version word; only version 1 carries the supported frame layout.
+    version: u32,
+
+    /// Uncompressed payload size declared by the header in bytes.
+    uncompressed_size: usize,
+
+    /// Whether `flags` bit 0 selects the zero-run compressed payload stream.
+    compressed: bool,
+}
+
 /// Reads the 12-byte `.lip` header.
-fn read_file_header(bytes: &[u8]) -> Result<(u32, usize, bool), LipError> {
+fn read_file_header(bytes: &[u8]) -> Result<LipHeader, LipError> {
     if bytes.len() < FILE_HEADER_BYTES {
         return Err(LipError::Truncated {
             offset: bytes.len(),
@@ -318,7 +334,11 @@ fn read_file_header(bytes: &[u8]) -> Result<(u32, usize, bool), LipError> {
     let uncompressed = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as usize;
     let flags = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
 
-    Ok((version, uncompressed, flags & 1 != 0))
+    Ok(LipHeader {
+        version,
+        uncompressed_size: uncompressed,
+        compressed: flags & 1 != 0,
+    })
 }
 
 /// Decompresses the zero-run encoded lip payload.
@@ -412,8 +432,8 @@ fn decode_payload(data: &[u8]) -> Result<LipSync, LipError> {
 
 /// Decodes one 33-float frame.
 fn decode_frame(bytes: &[u8], frame: usize) -> Result<LipWeights, LipError> {
-    let mut phonemes = [0.0f32; PHONEME_COUNT];
-    let mut modifiers = [0.0f32; MODIFIER_COUNT];
+    let mut phonemes = vec![0.0f32; PHONEME_COUNT];
+    let mut modifiers = vec![0.0f32; MODIFIER_COUNT];
 
     for (index, value) in phonemes.iter_mut().enumerate() {
         *value = read_weight(bytes, index, frame)?;
@@ -446,8 +466,8 @@ fn read_weight(bytes: &[u8], channel: usize, frame: usize) -> Result<f32, LipErr
 
 /// Interpolates two frames by a normalized blend value.
 fn interpolate(first: &LipWeights, second: &LipWeights, blend: f32) -> LipWeights {
-    let mut phonemes = [0.0f32; PHONEME_COUNT];
-    let mut modifiers = [0.0f32; MODIFIER_COUNT];
+    let mut phonemes = vec![0.0f32; PHONEME_COUNT];
+    let mut modifiers = vec![0.0f32; MODIFIER_COUNT];
 
     for (output, (a, b)) in phonemes
         .iter_mut()

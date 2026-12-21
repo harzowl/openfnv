@@ -152,23 +152,29 @@ pub(super) fn block_at(nif: &Nif, index: u32) -> Result<Block> {
         .ok_or(NifError::InvalidReference { index })
 }
 
+/// Cursor over one block body paired with its classified block kind.
+pub(super) struct BlockCursor<'a> {
+    /// Cursor positioned at the first byte of the block body.
+    pub(super) cursor: Cursor<'a>,
+
+    /// Canonical block kind, or `None` for a type name outside the taxonomy.
+    pub(super) kind: Option<BlockKind>,
+}
+
 /// Opens a block body with its known kind, when the type table resolves it.
 ///
 /// The kind is `None` for a type name outside the canonical taxonomy so
 /// callers can distinguish unknown blocks from known kinds they ignore.
-pub(super) fn cursor_for_block<'a>(
-    nif: &'a Nif,
-    index: u32,
-) -> Result<Option<(Cursor<'a>, Option<BlockKind>)>> {
+pub(super) fn cursor_for_block<'a>(nif: &'a Nif, index: u32) -> Result<Option<BlockCursor<'a>>> {
     let block = block_at(nif, index)?;
     let Some(type_name) = nif.block_type(block) else {
         return Ok(None);
     };
 
-    Ok(Some((
-        Cursor::start(nif.block_body(block)),
-        BlockKind::from_name(type_name),
-    )))
+    Ok(Some(BlockCursor {
+        cursor: Cursor::start(nif.block_body(block)),
+        kind: BlockKind::from_name(type_name),
+    }))
 }
 
 /// Resolves a nullable string-table index.

@@ -13,7 +13,7 @@ pub(super) fn load_static(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Static::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     data.script = context.resolve_link(data.script)?;
     context.world.set_static(context.form, data)?;
@@ -27,7 +27,7 @@ pub(super) fn load_static_collection(context: &mut ComponentLoad<'_>) -> Result<
     let mut data = StaticCollection::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for part in &mut data.parts {
@@ -45,7 +45,7 @@ pub(super) fn load_worldspace(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Worldspace::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     data.climate = context.resolve_link(data.climate)?;
@@ -62,7 +62,7 @@ pub(super) fn load_cell(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Cell::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for region in &mut data.regions {
@@ -123,7 +123,7 @@ pub(super) fn load_land_texture(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = LandTexture::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     data.texture_set = context.resolve_link(data.texture_set)?;
     context.world.set_land_texture(context.form, data)?;
@@ -137,7 +137,7 @@ pub(super) fn load_texture_set(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = TextureSet::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_texture_set(context.form, data)?;
 

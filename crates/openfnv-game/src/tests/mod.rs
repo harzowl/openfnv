@@ -22,13 +22,13 @@ use openfnv_world::{CellHandle, FormHandle, World};
 use crate::{Input, Session, SessionError};
 
 fn flat_landscape() -> Landscape {
-    let mut heights = Vec::with_capacity(1096);
+    let heights = vec![0u8; 1096];
+    let field = openfnv_data::RecordField {
+        signature: Signature::new(b'V', b'H', b'G', b'T'),
+        data: &heights,
+    };
 
-    heights.extend_from_slice(&0.0f32.to_le_bytes());
-    heights.extend_from_slice(&[0u8; 1089]);
-    heights.extend_from_slice(&[0, 0, 0]);
-
-    Landscape::decode([(Signature::new(*b"VHGT"), heights.as_slice())]).expect("landscape")
+    Landscape::decode([field]).expect("landscape")
 }
 
 fn world() -> (World, FormId) {

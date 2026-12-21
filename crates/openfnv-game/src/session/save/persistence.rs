@@ -12,7 +12,7 @@ use super::super::Session;
 use super::super::player::access::player_rotation;
 use super::character::{restore_character, save_character};
 use super::inventory::{restore_inventory, save_inventory};
-use super::script::{restore_script, save_script};
+use super::script::{SavedScript, restore_script, save_script};
 
 /// Editor ID of the clock hour global.
 const GAME_HOUR: &str = "GameHour";
@@ -197,7 +197,7 @@ impl Session {
             });
         }
 
-        let (script, opening) = save_script(self);
+        let SavedScript { script, opening } = save_script(self);
 
         Ok(SaveState {
             place,

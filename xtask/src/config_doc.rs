@@ -5,20 +5,11 @@ use std::path::{Path, PathBuf};
 use openfnv_settings::Settings;
 
 /// Runs the `config-doc` command.
-pub(crate) fn run(mode: Option<&str>) -> std::process::ExitCode {
-    let result = match mode {
+pub(crate) fn run(mode: Option<&str>) -> Result<(), String> {
+    match mode {
         None => write(),
         Some("--check") => check(),
         Some(mode) => Err(format!("unknown config-doc option '{mode}'")),
-    };
-
-    match result {
-        Ok(()) => std::process::ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("{error}");
-
-            std::process::ExitCode::FAILURE
-        }
     }
 }
 

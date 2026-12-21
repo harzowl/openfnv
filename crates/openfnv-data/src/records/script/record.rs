@@ -1,11 +1,9 @@
 //! ObScript records: header, bytecode, source text, locals and references.
 
-use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::{text, text_lossy, u32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{EDID, SCDA, SCHR, SCRO, SCRV, SCTX, SCVR, SLSD};
+use openfnv_core::FormId;
 
 /// The `SCHR` header length stored in every compiled script.
 const HEADER_BYTES: usize = 20;
@@ -123,12 +121,12 @@ impl Script {
     /// subrecords are decoded in file order. Only the first script block is
     /// kept; embedded result scripts in other record types use the same
     /// subrecord grammar and are split separately.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut script = Self::default();
         let mut header = None;
         let mut current_variable = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => script.editor_id = Some(text(signature, data)?),
                 SCTX => script.source = Some(text_lossy(data)),

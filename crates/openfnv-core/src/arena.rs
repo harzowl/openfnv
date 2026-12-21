@@ -199,11 +199,23 @@ impl<T> Arena<T> {
     }
 
     /// Iterates live values in insertion order, skipping removed slots.
-    pub fn iter(&self) -> impl Iterator<Item = (Handle<T>, &T)> {
-        self.order
-            .iter()
-            .filter_map(|handle| self.get(*handle).map(|value| (*handle, value)))
+    pub fn iter(&self) -> impl Iterator<Item = ArenaEntry<'_, T>> {
+        self.order.iter().filter_map(|handle| {
+            self.get(*handle).map(|value| ArenaEntry {
+                handle: *handle,
+                value,
+            })
+        })
     }
+}
+
+/// One live arena value borrowed together with the handle that addresses it.
+pub struct ArenaEntry<'a, T> {
+    /// Handle identifying the live slot and its generation.
+    pub handle: Handle<T>,
+
+    /// Borrowed value stored in that slot.
+    pub value: &'a T,
 }
 
 #[cfg(test)]

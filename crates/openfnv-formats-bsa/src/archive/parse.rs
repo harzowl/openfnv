@@ -124,20 +124,20 @@ pub(crate) fn parse(path: &Path) -> Result<ParsedArchive, BsaError> {
     validate_counts(path, &header, file_len)?;
 
     let folders = read_folders(&mut reader, path, &header)?;
-    let (folder_names, files) = read_file_blocks(&mut reader, path, &header, &folders)?;
+    let blocks = read_file_blocks(&mut reader, path, &header, &folders)?;
     let file_names = read_file_name_table(&mut reader, path, &header)?;
-    validate_folder_name_bytes(path, &header, &folder_names)?;
+    validate_folder_name_bytes(path, &header, &blocks.folder_names)?;
 
     let folders = folders
         .into_iter()
-        .zip(folder_names)
+        .zip(blocks.folder_names)
         .map(|(folder, name)| ParsedFolder {
             hash: folder.hash,
             name,
         })
         .collect();
 
-    let files = apply_embedded_names(&mut reader, path, &header, files)?;
+    let files = apply_embedded_names(&mut reader, path, &header, blocks.files)?;
 
     Ok(ParsedArchive {
         header,
@@ -202,13 +202,22 @@ fn read_folders(
     Ok(folders)
 }
 
+/// Folder names and file records read together from the record tables.
+struct FileBlocks {
+    /// Folder names in archive order; `None` when the archive omits names.
+    folder_names: Vec<Option<String>>,
+
+    /// File records in archive order with resolved payload metadata.
+    files: Vec<ParsedFile>,
+}
+
 /// Reads each folder name and its file records.
 fn read_file_blocks(
     reader: &mut impl std::io::Read,
     path: &Path,
     header: &Header,
     folders: &[FolderRecord],
-) -> Result<(Vec<Option<String>>, Vec<ParsedFile>), BsaError> {
+) -> Result<FileBlocks, BsaError> {
     let mut names = Vec::with_capacity(folders.len());
     let mut files = Vec::with_capacity(header.file_count as usize);
     let mut seen_files = 0u32;
@@ -237,7 +246,10 @@ fn read_file_blocks(
         return Err(invalid(path, "file count does not match folder records"));
     }
 
-    Ok((names, files))
+    Ok(FileBlocks {
+        folder_names: names,
+        files,
+    })
 }
 
 /// Reads one length-prefixed folder name when names are present.

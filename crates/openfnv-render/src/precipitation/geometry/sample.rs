@@ -98,8 +98,18 @@ impl Random {
     }
 }
 
+/// One quantized sine and cosine pair from the Gamebryo trig table.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct SinCos {
+    /// Quantized sine of the table angle.
+    pub(crate) sin: f32,
+
+    /// Quantized cosine of the table angle.
+    pub(crate) cos: f32,
+}
+
 /// Returns the quantized sine and cosine table entry for an angle.
-pub(crate) fn table_sin_cos(angle: f32) -> (f32, f32) {
+pub(crate) fn table_sin_cos(angle: f32) -> SinCos {
     let scale = f64::from(TRIG_TABLE_SIZE as f32) / f64::from(std::f32::consts::TAU);
     let scaled = f64::from(angle) * scale;
     let index = (scaled as i32 as u32 & TRIG_TABLE_MASK) as usize;
@@ -108,8 +118,8 @@ pub(crate) fn table_sin_cos(angle: f32) -> (f32, f32) {
 }
 
 /// Lazily builds the 512 quantized sine and cosine table entries.
-fn trig_entries() -> &'static [(f32, f32); TRIG_TABLE_SIZE] {
-    static TABLE: OnceLock<[(f32, f32); TRIG_TABLE_SIZE]> = OnceLock::new();
+fn trig_entries() -> &'static [SinCos] {
+    static TABLE: OnceLock<[SinCos; TRIG_TABLE_SIZE]> = OnceLock::new();
 
     TABLE.get_or_init(|| {
         let step = f64::from(std::f32::consts::TAU) * TRIG_TABLE_STEP_FRACTION;
@@ -120,19 +130,28 @@ fn trig_entries() -> &'static [(f32, f32); TRIG_TABLE_SIZE] {
             let cos = f64::from(angle).cos() as f32;
             angle = (f64::from(angle) + step) as f32;
 
-            (sin, cos)
+            SinCos { sin, cos }
         })
     })
 }
 
+/// Velocity rotated into system space together with its emitter transform.
+pub(super) struct EmitterMotion {
+    /// Source velocity rotated into system space.
+    pub(super) velocity: Velocity,
+
+    /// Emitter-to-system transform that produced the rotation.
+    pub(super) transform: PrecipitationTransform,
+}
+
 /// Returns the velocity rotated into system space for an emitter volume.
-pub(super) fn volume_velocity(
-    volume: &PrecipitationVolume,
-    velocity: Velocity,
-) -> (Velocity, PrecipitationTransform) {
+pub(super) fn volume_velocity(volume: &PrecipitationVolume, velocity: Velocity) -> EmitterMotion {
     let transform = volume_transform(volume);
 
-    (transform.apply_velocity(velocity), transform)
+    EmitterMotion {
+        velocity: transform.apply_velocity(velocity),
+        transform,
+    }
 }
 
 /// Returns the emitter-to-system transform for a volume.
@@ -280,18 +299,30 @@ fn sample_vertex(random: &mut Random, mesh: &PrecipitationMesh) -> Position {
     mesh.positions[index]
 }
 
+/// Three resolved vertex positions for one mesh emitter triangle.
+struct MeshTriangle {
+    /// First triangle corner, in mesh index order.
+    first: Position,
+
+    /// Second triangle corner, in mesh index order.
+    second: Position,
+
+    /// Third triangle corner, in mesh index order.
+    third: Position,
+}
+
 /// Copies the vertices of one triangle.
-fn triangle(mesh: &PrecipitationMesh, index: usize) -> Option<[Position; 3]> {
+fn triangle(mesh: &PrecipitationMesh, index: usize) -> Option<MeshTriangle> {
     let base = index * 3;
     let a = *mesh.indices.get(base)? as usize;
     let b = *mesh.indices.get(base + 1)? as usize;
     let c = *mesh.indices.get(base + 2)? as usize;
 
-    Some([
-        *mesh.positions.get(a)?,
-        *mesh.positions.get(b)?,
-        *mesh.positions.get(c)?,
-    ])
+    Some(MeshTriangle {
+        first: *mesh.positions.get(a)?,
+        second: *mesh.positions.get(b)?,
+        third: *mesh.positions.get(c)?,
+    })
 }
 
 /// Picks a non-degenerate triangle index for face and edge sampling.
@@ -307,7 +338,10 @@ fn pick_triangle(random: &mut Random, mesh: &PrecipitationMesh) -> Option<usize>
     for _ in 0..6 {
         let corners = triangle(mesh, index)?;
 
-        if corners[0] != corners[1] && corners[0] != corners[2] && corners[1] != corners[2] {
+        if corners.first != corners.second
+            && corners.first != corners.third
+            && corners.second != corners.third
+        {
             return Some(index);
         }
 
@@ -329,9 +363,9 @@ fn sample_face(
 ) -> Option<Position> {
     let corners = triangle(mesh, pick_triangle(random, mesh)?)?;
     let center = Position::new(
-        (corners[0].x + corners[1].x + corners[2].x) / 3.0,
-        (corners[0].y + corners[1].y + corners[2].y) / 3.0,
-        (corners[0].z + corners[1].z + corners[2].z) / 3.0,
+        (corners.first.x + corners.second.x + corners.third.x) / 3.0,
+        (corners.first.y + corners.second.y + corners.third.y) / 3.0,
+        (corners.first.z + corners.second.z + corners.third.z) / 3.0,
     );
 
     if !on_surface {
@@ -340,13 +374,13 @@ fn sample_face(
 
     let factor = fast_sqrt(random.unit());
     let along = random.unit();
-    let edge_a = corners[0].offset_to(corners[1]);
-    let edge_b = corners[0].offset_to(corners[2]);
+    let edge_a = corners.first.offset_to(corners.second);
+    let edge_b = corners.first.offset_to(corners.third);
     let inside = edge_b
         .scaled(along)
         .offset_by(edge_a.scaled(-1.0))
         .scaled(factor);
-    let offset = corners[0].offset_by(inside);
+    let offset = corners.first.offset_by(inside);
 
     Some(offset.offset_by(edge_a))
 }
@@ -360,9 +394,9 @@ fn sample_edge(
     let corners = triangle(mesh, pick_triangle(random, mesh)?)?;
     let choice = random.draw() as u32 % 3;
     let (first, second) = match choice {
-        1 => (corners[1], corners[2]),
-        2 => (corners[0], corners[2]),
-        _ => (corners[0], corners[1]),
+        1 => (corners.second, corners.third),
+        2 => (corners.first, corners.third),
+        _ => (corners.first, corners.second),
     };
     let midpoint = Position::new(
         (first.x + second.x) * HALF_OFFSET,

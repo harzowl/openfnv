@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 
+use bevy::ecs::query::QueryData;
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::Mesh;
 use bevy::pbr::MeshMaterial3d;
@@ -158,13 +159,24 @@ pub(crate) struct StarsRenderAssets<'w, 's> {
 #[derive(Component)]
 pub(crate) struct StarsRoot;
 
+/// Transform and visibility components of one rotating star layer root.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct StarRootComponents {
+    /// Rotation applied around the configured star axis.
+    transform: &'static mut Transform,
+
+    /// Visibility toggled by star fade alpha and interior sky state.
+    visibility: &'static mut Visibility,
+}
+
 /// Updates the stars model, fade alpha, tint and rotation each frame.
 pub(crate) fn update_stars(
     sky_frame: Res<SkyLookFrame>,
     mut render: StarsRenderAssets,
     mut state: ResMut<StarsState>,
     sky: Query<Entity, With<SkyDome>>,
-    mut roots: Query<(&mut Transform, &mut Visibility), With<StarsRoot>>,
+    mut roots: Query<StarRootComponents, With<StarsRoot>>,
 ) {
     let look = sky_frame.look_or_neutral();
     update_stars_look(
@@ -183,7 +195,7 @@ fn update_stars_look(
     render: &mut StarsRenderAssets,
     state: &mut StarsState,
     sky_root: Option<Entity>,
-    roots: &mut Query<(&mut Transform, &mut Visibility), With<StarsRoot>>,
+    roots: &mut Query<StarRootComponents, With<StarsRoot>>,
     look: &StarsLook,
     sky_brightness: f32,
     interior: bool,
@@ -208,17 +220,17 @@ fn update_stars_look(
     let Some(root) = state.root else {
         return;
     };
-    let Ok((mut transform, mut visibility)) = roots.get_mut(root) else {
+    let Ok(mut star_root) = roots.get_mut(root) else {
         return;
     };
 
-    *visibility = if look.alpha > 0.0 {
+    *star_root.visibility = if look.alpha > 0.0 {
         Visibility::Visible
     } else {
         Visibility::Hidden
     };
-    transform.rotation = Quat::from_axis_angle(
-        Vec3::from_array(to_bevy_direction(look.rotation.axis)).normalize_or_zero(),
+    star_root.transform.rotation = Quat::from_axis_angle(
+        to_bevy_direction(look.rotation.axis).normalize_or_zero(),
         look.rotation.angle.value(),
     );
 
@@ -231,14 +243,11 @@ fn update_stars_look(
 }
 
 /// Hides the current star root when it exists.
-fn hide_root(
-    root: Option<Entity>,
-    roots: &mut Query<(&mut Transform, &mut Visibility), With<StarsRoot>>,
-) {
+fn hide_root(root: Option<Entity>, roots: &mut Query<StarRootComponents, With<StarsRoot>>) {
     if let Some(root) = root
-        && let Ok((_, mut visibility)) = roots.get_mut(root)
+        && let Ok(mut star_root) = roots.get_mut(root)
     {
-        *visibility = Visibility::Hidden;
+        *star_root.visibility = Visibility::Hidden;
     }
 }
 

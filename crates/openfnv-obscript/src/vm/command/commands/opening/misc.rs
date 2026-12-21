@@ -1,21 +1,22 @@
 //! misc
 
 use super::super::{flag, prelude::*};
+use super::PlayerControlBits;
 use crate::state::ScriptAction;
 use openfnv_core::Seconds;
 
 /// Extracts the seven player-control flag fields from a command struct.
 macro_rules! control_bits {
     ($fields:expr) => {
-        [
-            $fields.movement,
-            $fields.pipboy,
-            $fields.fighting,
-            $fields.pov,
-            $fields.looking,
-            $fields.rollover,
-            $fields.sneaking,
-        ]
+        PlayerControlBits {
+            movement: $fields.movement,
+            pipboy: $fields.pipboy,
+            fighting: $fields.fighting,
+            pov: $fields.pov,
+            looking: $fields.looking,
+            rollover: $fields.rollover,
+            sneaking: $fields.sneaking,
+        }
     };
 }
 
@@ -116,22 +117,35 @@ impl ExecuteCommand for DisablePlayerControls {
 }
 
 /// Applies non-zero control bits as enabled or disabled flags.
-fn apply_controls(context: &mut CommandContext<'_>, bits: [i32; 7], disabled: bool) {
+fn apply_controls(context: &mut CommandContext<'_>, bits: PlayerControlBits, disabled: bool) {
     let mut controls = context.host.player_controls();
-    let targets = [
-        &mut controls.movement,
-        &mut controls.pipboy,
-        &mut controls.fighting,
-        &mut controls.pov,
-        &mut controls.looking,
-        &mut controls.rollover,
-        &mut controls.sneaking,
-    ];
 
-    for (bit, target) in bits.into_iter().zip(targets) {
-        if bit != 0 {
-            *target = disabled;
-        }
+    if bits.movement != 0 {
+        controls.movement = disabled;
+    }
+
+    if bits.pipboy != 0 {
+        controls.pipboy = disabled;
+    }
+
+    if bits.fighting != 0 {
+        controls.fighting = disabled;
+    }
+
+    if bits.pov != 0 {
+        controls.pov = disabled;
+    }
+
+    if bits.looking != 0 {
+        controls.looking = disabled;
+    }
+
+    if bits.rollover != 0 {
+        controls.rollover = disabled;
+    }
+
+    if bits.sneaking != 0 {
+        controls.sneaking = disabled;
     }
 
     context.host.set_player_controls(controls);

@@ -2,6 +2,7 @@
 
 use crate::ui::{center_align, center_justify, full_percent};
 
+use bevy::ecs::query::QueryData;
 use bevy::input::ButtonInput;
 use bevy::input::mouse::MouseButton;
 use bevy::prelude::*;
@@ -45,6 +46,30 @@ fn button_node() -> Node {
     }
 }
 
+/// Weather cycle button hit target and visibility queried together.
+#[derive(QueryData)]
+pub(crate) struct WeatherCycleQuery {
+    /// Cursor coordinates normalized within the weather cycle button.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before accepting a click.
+    visibility: &'static InheritedVisibility,
+}
+
+/// Weather cycle button style inputs updated on hover changes.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct WeatherCycleHoverQuery {
+    /// Cursor coordinates normalized within the weather cycle button.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before applying hover styling.
+    visibility: &'static InheritedVisibility,
+
+    /// Background colour updated for hovered and idle states.
+    background: &'static mut BackgroundColor,
+}
+
 /// Returns whether the debug panel is open on its Debug page with a click.
 fn panel_click(ui: &DebugUi, mouse: &ButtonInput<MouseButton>) -> bool {
     ui.active_tab == (DebugTab::InGame { index: 0 })
@@ -56,11 +81,7 @@ fn panel_click(ui: &DebugUi, mouse: &ButtonInput<MouseButton>) -> bool {
 pub(crate) fn interact_weather_cycle(
     ui: Res<DebugUi>,
     mouse: Res<ButtonInput<MouseButton>>,
-    buttons: Query<(
-        &RelativeCursorPosition,
-        &InheritedVisibility,
-        &WeatherCycleButton,
-    )>,
+    buttons: Query<WeatherCycleQuery, With<WeatherCycleButton>>,
     mut host: Option<ResMut<SessionHost>>,
 ) {
     if !panel_click(&ui, &mouse) {
@@ -73,31 +94,22 @@ pub(crate) fn interact_weather_cycle(
 
     if buttons
         .iter()
-        .any(|(cursor, visibility, _)| visibility.get() && cursor.cursor_over)
+        .any(|button| button.visibility.get() && button.cursor.cursor_over)
     {
         cycle_weather(host);
     }
 }
 
 /// Refreshes hover highlighting for the weather cycle button.
-pub(crate) fn update_hover(
-    mut buttons: Query<
-        (
-            &RelativeCursorPosition,
-            &InheritedVisibility,
-            &mut BackgroundColor,
-        ),
-        With<WeatherCycleButton>,
-    >,
-) {
-    for (cursor, visibility, mut background) in &mut buttons {
-        let color = match (visibility.get(), cursor.cursor_over) {
+pub(crate) fn update_hover(mut buttons: Query<WeatherCycleHoverQuery, With<WeatherCycleButton>>) {
+    for mut button in &mut buttons {
+        let color = match (button.visibility.get(), button.cursor.cursor_over) {
             (true, true) => HOVER_BACKGROUND,
             _ => BUTTON_BACKGROUND,
         };
 
-        if background.0 != color {
-            background.0 = color;
+        if button.background.0 != color {
+            button.background.0 = color;
         }
     }
 }
@@ -140,10 +152,10 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
     }
 
     if let Some(pose) = session.pose()
-        && let Some((_, region)) =
+        && let Some(hit) =
             world.cell_region_at_handle(session.cell(), worldspace, pose.transform.position)
     {
-        push_weather_ids(world, &region.weathers, &mut ids);
+        push_weather_ids(world, &hit.region.weathers, &mut ids);
     }
 
     append_precipitation_weathers(world, &mut ids);
@@ -153,15 +165,16 @@ fn active_weather_ids(world: &World, session: &Session) -> Vec<FormId> {
 
 /// Appends loaded rain or snow weathers that no active list already provides.
 fn append_precipitation_weathers(world: &World, ids: &mut Vec<FormId>) {
-    for (handle, weather) in world.weather_records() {
-        let flagged = weather.weather_data.flags() & 0x0c != 0;
-        let has_model = weather
+    for entry in world.weather_records() {
+        let flagged = entry.weather.weather_data.flags() & 0x0c != 0;
+        let has_model = entry
+            .weather
             .precipitation_model
             .as_deref()
             .is_some_and(|path| !path.is_empty());
 
         if (flagged || has_model)
-            && let Some(form) = world.form_data(handle)
+            && let Some(form) = world.form_data(entry.handle)
             && !ids.contains(&form.id())
         {
             ids.push(form.id());

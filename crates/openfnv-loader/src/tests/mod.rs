@@ -67,7 +67,7 @@ fn load_set(names: &[&str]) -> Option<(World, LoadStats)> {
 }
 
 fn assert_live_reference(world: &World) {
-    let (_, reference) = world.references().next().expect("reference");
+    let reference = world.references().next().expect("reference").reference;
 
     assert!(world.form_data(reference.base()).is_some());
     assert!(world.cell(reference.cell()).is_some());
@@ -83,7 +83,7 @@ fn loads_an_add_on_set() {
     assert!(
         world
             .forms()
-            .any(|(_, form)| form.id().plugin_id() == PluginId::from_raw(1))
+            .any(|entry| entry.form.id().plugin_id() == PluginId::from_raw(1))
     );
 
     assert_live_reference(&world);
@@ -101,8 +101,8 @@ fn loads_the_base_plugin() {
 
     let static_form = world
         .forms()
-        .find(|(_, form)| form.kind() == RecordKind::Static)
-        .map(|(form, _)| form)
+        .find(|entry| entry.form.kind() == RecordKind::Static)
+        .map(|entry| entry.handle)
         .expect("static");
     let static_data = world.static_data(static_form).expect("static data");
 
@@ -150,9 +150,9 @@ fn loads_placed_actor_and_creature_references() {
     };
 
     for kind in [RecordKind::ActorReference, RecordKind::CreatureReference] {
-        assert!(world.references().any(|(_, reference)| {
+        assert!(world.references().any(|entry| {
             world
-                .form_data(reference.form())
+                .form_data(entry.reference.form())
                 .is_some_and(|data| data.kind() == kind)
         }));
     }
@@ -188,7 +188,7 @@ fn loads_static_collections_with_parts() {
 
     let collection = world
         .forms()
-        .filter_map(|(form, _)| world.static_collection_data(form))
+        .filter_map(|entry| world.static_collection_data(entry.handle))
         .find(|collection| !collection.parts.is_empty())
         .expect("static collection");
 
@@ -345,14 +345,14 @@ fn resolves_goodsprings_weather_image_space_modifiers() {
     };
     let weather_form = world
         .forms()
-        .filter(|(_, form)| form.kind() == RecordKind::Weather)
-        .find(|(handle, _)| {
+        .filter(|entry| entry.form.kind() == RecordKind::Weather)
+        .find(|entry| {
             world
-                .weather_data(*handle)
+                .weather_data(entry.handle)
                 .and_then(|weather| weather.editor_id.as_deref())
                 == Some("NVWastelandGS")
         })
-        .map(|(handle, _)| handle)
+        .map(|entry| entry.handle)
         .expect("NVWastelandGS");
     let weather = world.weather_data(weather_form).expect("weather");
     assert!(weather.precipitation_model.is_none());

@@ -30,16 +30,32 @@ pub(super) struct MergedQuadrant {
     pub(super) layers: Vec<MergedLayer>,
 }
 
+/// One non-zero layer weight sampled at a quadrant vertex.
+pub(super) struct VertexLayer<'a> {
+    /// Merged texture identity used for palette lookup.
+    pub(super) key: &'a LayerKey,
+
+    /// Representative texture form ID for the layer.
+    pub(super) texture: FormId,
+
+    /// Per-vertex blend weight, guaranteed non-zero by the iterator.
+    pub(super) weight: f32,
+}
+
 impl MergedQuadrant {
     /// Returns non-zero layers at one quadrant vertex.
     pub(super) fn vertex_layers(
         &self,
         vertex: usize,
-    ) -> impl Iterator<Item = (&LayerKey, FormId, f32)> {
+    ) -> impl Iterator<Item = VertexLayer<'_>> + '_ {
         self.layers.iter().filter_map(move |layer| {
             let weight = layer.weights.get(vertex).copied().unwrap_or(0.0);
 
-            (weight != 0.0).then_some((&layer.key, layer.texture, weight))
+            (weight != 0.0).then_some(VertexLayer {
+                key: &layer.key,
+                texture: layer.texture,
+                weight,
+            })
         })
     }
 }
@@ -60,16 +76,22 @@ pub(super) enum LayerKey {
     },
 }
 
-/// Raw layer columns before duplicate merging and weight normalization.
+/// One raw alpha layer slot before duplicate merging and weight normalization.
+struct LayerSlot {
+    /// Texture form for this alpha slot, or `None` when the slot is unused.
+    texture: Option<FormId>,
+
+    /// Merge key for this alpha slot, or `None` when the slot is unused.
+    key: Option<LayerKey>,
+
+    /// Per-vertex weights for this alpha slot, zero for unused samples.
+    weights: Vec<f32>,
+}
+
+/// Raw layer slots before duplicate merging and weight normalization.
 struct LayerSlots {
-    /// Texture form for each alpha slot.
-    textures: [Option<FormId>; ALPHA_LAYER_SLOTS],
-
-    /// Merge key for each alpha slot.
-    keys: [Option<LayerKey>; ALPHA_LAYER_SLOTS],
-
-    /// Per-vertex weights for each alpha slot.
-    weights: [Vec<f32>; ALPHA_LAYER_SLOTS],
+    /// Six fixed alpha slots in source layer order.
+    slots: Vec<LayerSlot>,
 }
 
 impl LayerSlots {
@@ -77,9 +99,13 @@ impl LayerSlots {
     fn collect(source: &QuadrantSource, texture_paths: &BTreeMap<FormId, String>) -> Self {
         let samples = Quadrant::sample_count();
         let mut slots = Self {
-            textures: [None; ALPHA_LAYER_SLOTS],
-            keys: std::array::from_fn(|_| None),
-            weights: std::array::from_fn(|_| vec![0.0f32; samples]),
+            slots: (0..ALPHA_LAYER_SLOTS)
+                .map(|_| LayerSlot {
+                    texture: None,
+                    key: None,
+                    weights: vec![0.0f32; samples],
+                })
+                .collect(),
         };
 
         for layer in &source.alphas {
@@ -87,15 +113,15 @@ impl LayerSlots {
                 continue;
             };
 
-            if slot >= ALPHA_LAYER_SLOTS {
+            let Some(target) = slots.slots.get_mut(slot) else {
                 continue;
-            }
+            };
 
-            slots.textures[slot] = Some(layer.texture);
-            slots.keys[slot] = Some(layer_key(layer.texture, texture_paths));
+            target.texture = Some(layer.texture);
+            target.key = Some(layer_key(layer.texture, texture_paths));
 
             for weight in &layer.weights {
-                set_weight(&mut slots.weights[slot], weight);
+                set_weight(&mut target.weights, weight);
             }
         }
 
@@ -105,12 +131,17 @@ impl LayerSlots {
     /// Merges alpha slots whose texture paths match.
     fn merge_duplicates(&mut self) {
         for alpha in 0..ALPHA_LAYER_SLOTS {
-            let Some(key) = self.keys[alpha].clone() else {
+            let Some(key) = self.slots.get(alpha).and_then(|slot| slot.key.clone()) else {
                 continue;
             };
 
             for other in 0..ALPHA_LAYER_SLOTS {
-                if alpha != other && self.keys[other].as_ref() == Some(&key) {
+                if alpha != other
+                    && self
+                        .slots
+                        .get(other)
+                        .is_some_and(|slot| slot.key.as_ref() == Some(&key))
+                {
                     self.merge_slot(alpha, other);
                 }
             }
@@ -120,24 +151,24 @@ impl LayerSlots {
     /// Moves one duplicate slot's weights into the surviving slot.
     fn merge_slot(&mut self, target: usize, source: usize) {
         for sample in 0..Quadrant::sample_count() {
-            self.weights[target][sample] += self.weights[source][sample];
-            self.weights[source][sample] = 0.0;
+            self.slots[target].weights[sample] += self.slots[source].weights[sample];
+            self.slots[source].weights[sample] = 0.0;
         }
 
-        self.keys[source] = None;
-        self.textures[source] = None;
+        self.slots[source].key = None;
+        self.slots[source].texture = None;
     }
 
     /// Drops alpha layers whose texture matches the quadrant base.
     fn remove_base(&mut self, base_key: Option<&LayerKey>) {
-        for alpha in 0..ALPHA_LAYER_SLOTS {
-            if self.keys[alpha].as_ref() != base_key {
+        for slot in &mut self.slots {
+            if slot.key.as_ref() != base_key {
                 continue;
             }
 
-            self.weights[alpha].fill(0.0);
-            self.keys[alpha] = None;
-            self.textures[alpha] = None;
+            slot.weights.fill(0.0);
+            slot.key = None;
+            slot.texture = None;
         }
     }
 
@@ -147,7 +178,7 @@ impl LayerSlots {
         let mut base_weights = vec![0.0f32; samples];
 
         for sample in 0..samples {
-            normalize_sample(&mut self.weights, &self.keys, sample, &mut base_weights);
+            normalize_sample(&mut self.slots, sample, &mut base_weights);
         }
 
         let mut layers = vec![MergedLayer {
@@ -156,16 +187,15 @@ impl LayerSlots {
             weights: base_weights,
         }];
 
-        for slot in 0..ALPHA_LAYER_SLOTS {
-            let (Some(key), Some(texture)) = (self.keys[slot].take(), self.textures[slot].take())
-            else {
+        for slot in &mut self.slots {
+            let (Some(key), Some(texture)) = (slot.key.take(), slot.texture.take()) else {
                 continue;
             };
 
             layers.push(MergedLayer {
                 key,
                 texture,
-                weights: std::mem::take(&mut self.weights[slot]),
+                weights: std::mem::take(&mut slot.weights),
             });
         }
 
@@ -192,21 +222,17 @@ pub(super) fn merge_quadrant(
 }
 
 /// Normalizes one sample's alpha weights and writes its base residual weight.
-fn normalize_sample(
-    slots: &mut [Vec<f32>; ALPHA_LAYER_SLOTS],
-    keys: &[Option<LayerKey>; ALPHA_LAYER_SLOTS],
-    sample: usize,
-    base_weights: &mut [f32],
-) {
-    let total: f32 = (0..ALPHA_LAYER_SLOTS)
-        .filter(|slot| keys[*slot].is_some())
-        .map(|slot| slots[slot][sample])
+fn normalize_sample(slots: &mut [LayerSlot], sample: usize, base_weights: &mut [f32]) {
+    let total: f32 = slots
+        .iter()
+        .filter(|slot| slot.key.is_some())
+        .map(|slot| slot.weights[sample])
         .sum();
 
     if total > 1.0 {
-        for slot in 0..ALPHA_LAYER_SLOTS {
-            if keys[slot].is_some() {
-                slots[slot][sample] /= total;
+        for slot in slots {
+            if slot.key.is_some() {
+                slot.weights[sample] /= total;
             }
         }
     }

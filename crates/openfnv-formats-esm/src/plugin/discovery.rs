@@ -32,10 +32,22 @@ struct Candidate {
     modified: SystemTime,
 }
 
+/// One `.esm` or `.esp` file discovered in a plugin data directory.
+struct ScannedPlugin {
+    /// Lower-case filename used for marker matching and ordering.
+    lower_name: String,
+
+    /// Filename as stored on disk, passed through to the plugin entry.
+    name: String,
+
+    /// Full path opened to read the `TES4` header.
+    path: PathBuf,
+}
+
 /// Plugin and marker entries read from one data directory.
 struct DirectoryScan {
-    /// Candidate plugin records: lower-case name, stored name and path.
-    files: Vec<(String, String, PathBuf)>,
+    /// Candidate plugin files sorted by lower-case filename.
+    files: Vec<ScannedPlugin>,
 
     /// Lower-case `.NAM` marker filenames.
     markers: HashSet<String>,
@@ -55,14 +67,14 @@ pub fn installed_plugin_paths(directory: &Path) -> Result<Vec<PathBuf>> {
     let mut candidates = Vec::new();
     let mut found_base = false;
 
-    for (lower, name, path) in scan.files {
-        if lower == BASE_PLUGIN_NAME.to_ascii_lowercase() {
+    for file in scan.files {
+        if file.lower_name == BASE_PLUGIN_NAME.to_ascii_lowercase() {
             found_base = true;
-        } else if !enabled_by_marker(&lower, &scan.markers) {
+        } else if !enabled_by_marker(&file.lower_name, &scan.markers) {
             continue;
         }
 
-        candidates.push(open_candidate(name, path)?);
+        candidates.push(open_candidate(file.name, file.path)?);
     }
 
     if !found_base {
@@ -99,11 +111,15 @@ fn scan_directory(directory: &Path) -> Result<DirectoryScan> {
             && (lower.ends_with(".esm") || lower.ends_with(".esp"))
             && path.metadata().is_ok_and(|metadata| metadata.len() > 0)
         {
-            files.push((lower, name.to_string(), path));
+            files.push(ScannedPlugin {
+                lower_name: lower,
+                name: name.to_string(),
+                path,
+            });
         }
     }
 
-    files.sort_by(|left, right| left.0.cmp(&right.0));
+    files.sort_by(|left, right| left.lower_name.cmp(&right.lower_name));
 
     Ok(DirectoryScan { files, markers })
 }

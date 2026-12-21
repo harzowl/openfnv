@@ -123,8 +123,9 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
     };
     let library = openfnv_formats_esm::PluginLibrary::open([path]).expect("library");
     let mut world = openfnv_world::World::new();
-    let (mut cells, _) =
-        openfnv_loader::Loader::load_library_deferred(library, &mut world).expect("deferred");
+    let mut cells = openfnv_loader::Loader::load_library_deferred(library, &mut world)
+        .expect("deferred")
+        .cells;
     let start = FormId::from_raw(0x000d_aebb);
     let handle = world.cell_by_id(start).expect("cell");
     let space = world

@@ -5,7 +5,6 @@ use crate::error::{DataError, Result};
 use crate::records::climate::ClimateWeather;
 use crate::signature::{EDID, RDAT, RDID, RDWT, RPLD, RPLI, WNAM};
 use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
 
 /// Region weather data type in an `RDAT` entry.
 const WEATHER_DATA_TYPE: u32 = 3;
@@ -142,13 +141,13 @@ pub struct Region {
 
 impl Region {
     /// Decodes a `REGN` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut region = Self::default();
         let mut shape: Option<RegionShape> = None;
         let mut weather_entry = false;
         let mut imposter_entry = false;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => region.editor_id = Some(bytes::text(signature, data)?),
                 WNAM => {

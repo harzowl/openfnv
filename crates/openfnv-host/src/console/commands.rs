@@ -55,7 +55,7 @@ pub(crate) fn command_is_known(token: &str) -> bool {
         return table.find_parser("Set").is_some();
     }
 
-    let (_, name) = parser::split_reference_prefix(token);
+    let parsed = parser::split_reference_prefix(token);
 
-    table.find(name).is_some()
+    table.find(parsed.name).is_some()
 }

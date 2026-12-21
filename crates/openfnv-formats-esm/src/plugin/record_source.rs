@@ -45,11 +45,11 @@ impl PluginRecordSource {
 
     /// Reads one indexed record from disk and decompresses it when needed.
     fn record_bytes(&mut self, info: &RecordInfo) -> Result<Vec<u8>> {
-        let (start, end) = record_range(info)?;
-        let mut stored = vec![0u8; end - start];
+        let range = record_range(info)?;
+        let mut stored = vec![0u8; range.end - range.start];
 
         self.file
-            .seek(SeekFrom::Start(start as u64))
+            .seek(SeekFrom::Start(range.start as u64))
             .and_then(|_| self.file.read_exact(&mut stored))
             .map_err(|source| EsmError::Io {
                 path: self.path.clone(),

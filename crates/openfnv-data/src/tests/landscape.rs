@@ -201,12 +201,8 @@ fn retail_landscape() -> Option<Landscape> {
     let subrecords = plugin.subrecords(record).expect("subrecords");
 
     Some(
-        Landscape::decode(
-            subrecords
-                .iter()
-                .map(|item| (item.signature(), item.data())),
-        )
-        .expect("landscape"),
+        Landscape::decode(subrecords.iter().map(crate::RecordField::from_subrecord))
+            .expect("landscape"),
     )
 }
 

@@ -116,10 +116,13 @@ pub use host::{
     ActorStateEditHost, ActorValueEditHost, InventoryHost, ScriptAngles, ScriptCoreHost,
     ScriptHost, ScriptView, TypedItemFilter, WorldEditHost, WorldHost, WorldQueryHost,
 };
-pub use inventory::{InventorySnapshot, InventoryStack, ReferenceInventorySnapshot};
+pub use inventory::{
+    InventoryHolderSnapshot, InventorySnapshot, InventoryStack, ItemValueSnapshot,
+    ReferenceInventoryEntry, ReferenceInventorySnapshot,
+};
 pub use runtime::{
-    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
-    ScriptRuntime, ScriptSnapshot,
+    FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
+    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptRuntime, ScriptSnapshot,
 };
 pub use state::{
     DisabledControls, PlayerProfile, ScriptAction, TimeMultiplierAction, WeatherAction,

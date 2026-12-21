@@ -13,7 +13,7 @@ use crate::vm::locals::Locals;
 mod reference;
 
 pub use reference::WeatherAction;
-pub(crate) use reference::{LockState, PendingReferences, QueuedMove, ReferenceState};
+pub(crate) use reference::*;
 
 /// Player identity and character-creation state visible to scripts.
 #[derive(Debug, Clone, PartialEq)]
@@ -311,7 +311,7 @@ pub(crate) struct SharedState {
     ///
     /// Keyed by target quest or script form, then variable kind and ID; the
     /// runtime applies them to the owning quest instance after each run.
-    pub(crate) remote_writes: BTreeMap<FormId, BTreeMap<(u8, u16), f64>>,
+    pub(crate) remote_writes: BTreeMap<FormId, BTreeMap<RemoteVariableKey, f64>>,
 
     /// Per-reference script locals keyed by placed reference form.
     pub(crate) reference_locals: BTreeMap<FormId, Locals>,

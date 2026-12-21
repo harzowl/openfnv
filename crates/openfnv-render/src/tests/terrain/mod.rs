@@ -20,25 +20,31 @@ type AlphaSpec<'a> = (u32, Quadrant, u8, &'a [WeightSpec]);
 /// Builds a landscape with heights, colours and the supplied layer records.
 fn layered_landscape(bases: &[BaseSpec], alphas: &[AlphaSpec<'_>]) -> Landscape {
     let mut fields: Vec<(Signature, Vec<u8>)> = Vec::new();
-    fields.push((Signature::new(*b"VHGT"), height_payload()));
-    fields.push((Signature::new(*b"VCLR"), vec![0u8; 3267]));
+    fields.push((Signature::new(b'V', b'H', b'G', b'T'), height_payload()));
+    fields.push((Signature::new(b'V', b'C', b'L', b'R'), vec![0u8; 3267]));
 
     for (texture, quadrant) in bases {
-        fields.push((Signature::new(*b"BTXT"), base_payload(*texture, *quadrant)));
+        fields.push((
+            Signature::new(b'B', b'T', b'X', b'T'),
+            base_payload(*texture, *quadrant),
+        ));
     }
 
     for (texture, quadrant, layer, weights) in alphas {
         fields.push((
-            Signature::new(*b"ATXT"),
+            Signature::new(b'A', b'T', b'X', b'T'),
             alpha_payload(*texture, *quadrant, *layer),
         ));
-        fields.push((Signature::new(*b"VTXT"), weight_payload(weights)));
+        fields.push((
+            Signature::new(b'V', b'T', b'X', b'T'),
+            weight_payload(weights),
+        ));
     }
 
     Landscape::decode(
         fields
             .iter()
-            .map(|(signature, data)| (*signature, data.as_slice())),
+            .map(|(signature, data)| openfnv_data::RecordField::new(*signature, data.as_slice())),
     )
     .expect("landscape")
 }

@@ -133,11 +133,23 @@ fn clear_lod_view(state: &mut TerrainLodViewState) -> Option<TerrainLodRequest> 
     had_view.then(TerrainLodRequest::default)
 }
 
+/// Root LOD worldspace identity and current exterior cell grid context.
+struct LodCellContext {
+    /// Root worldspace FormID used for cache and LOD settings identity.
+    root_id: FormId,
+
+    /// Worldspace editor ID used to build LOD asset paths.
+    worldspace_name: String,
+
+    /// Current cell exterior grid X coordinate.
+    cell_x: i32,
+
+    /// Current cell exterior grid Y coordinate.
+    cell_y: i32,
+}
+
 /// Resolves the root LOD worldspace, its editor ID and the current cell.
-fn lod_cell_context(
-    world: &World,
-    cell: openfnv_world::CellHandle,
-) -> Option<(FormId, String, i32, i32)> {
+fn lod_cell_context(world: &World, cell: openfnv_world::CellHandle) -> Option<LodCellContext> {
     let cell_data = world.cell(cell)?;
     let worldspace = cell_data.worldspace()?;
     let grid = cell_data.grid()?;
@@ -147,7 +159,12 @@ fn lod_cell_context(
         .worldspace_data(root)
         .and_then(|data| data.named.editor_id.clone())?;
 
-    Some((root_id, name, grid.x, grid.y))
+    Some(LodCellContext {
+        root_id,
+        worldspace_name: name,
+        cell_x: grid.x,
+        cell_y: grid.y,
+    })
 }
 
 /// Loads worldspace settings when the owning root worldspace changes.
@@ -176,12 +193,21 @@ fn update_lod_view(
     grid_size: i32,
     lod: Lod,
 ) -> Option<TerrainLodRequest> {
-    let Some((root_id, worldspace_name, cell_x, cell_y)) = lod_cell_context(world, cell) else {
+    let Some(context) = lod_cell_context(world, cell) else {
         return clear_lod_view(state);
     };
+    let root_id = context.root_id;
+    let worldspace_name = context.worldspace_name;
     load_lod_settings(state, assets, root_id, &worldspace_name);
 
-    let key = selection_key(root_id, position, cell_x, cell_y, grid_size, lod);
+    let key = selection_key(
+        root_id,
+        position,
+        context.cell_x,
+        context.cell_y,
+        grid_size,
+        lod,
+    );
 
     if state.selection_key == Some(key) {
         return None;
@@ -194,8 +220,8 @@ fn update_lod_view(
     let view = LodView {
         x: position.x,
         y: position.y,
-        cell_x,
-        cell_y,
+        cell_x: context.cell_x,
+        cell_y: context.cell_y,
         grid_size,
         split_distance_mult: lod.split_distance_multiplier,
         morph_start_distance_mult: lod.morph_start_distance_multiplier,

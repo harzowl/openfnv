@@ -3,12 +3,21 @@
 use openfnv_assets::AssetSource;
 use openfnv_formats_nif::{Nif, Scene};
 
+/// Raw blocks and parsed scene for one distant-land or object LOD model.
+pub(crate) struct LodScene {
+    /// Parsed NIF blocks retained for additional geometry lookup.
+    pub(crate) nif: Nif,
+
+    /// Scene built from the NIF for mesh extraction.
+    pub(crate) scene: Scene,
+}
+
 /// Reads and parses one LOD NIF, returning its raw blocks and scene.
 pub(crate) fn load_lod_scene(
     assets: &AssetSource,
     model_path: &str,
     kind: &str,
-) -> Option<(Nif, Scene)> {
+) -> Option<LodScene> {
     let bytes = assets.read_model(model_path).or_else(|| {
         tracing::warn!(model = model_path, kind, "lod model missing");
 
@@ -30,5 +39,5 @@ pub(crate) fn load_lod_scene(
         })
         .ok()?;
 
-    Some((nif, scene))
+    Some(LodScene { nif, scene })
 }

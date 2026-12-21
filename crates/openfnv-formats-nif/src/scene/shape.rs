@@ -52,7 +52,9 @@ impl Nif {
             return Ok(None);
         }
 
-        let (object, mut cursor) = self.read_object_prefix(block)?;
+        let prefix = self.read_object_prefix(block)?;
+        let object = prefix.object;
+        let mut cursor = prefix.cursor;
         let data = optional_ref(&mut cursor, self)?;
         let skin = optional_ref(&mut cursor, self)?;
         let material_count = cursor.u32()? as usize;

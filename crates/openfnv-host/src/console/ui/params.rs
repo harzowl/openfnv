@@ -1,8 +1,7 @@
 //! System parameters shared by console interaction systems.
 
 use bevy::clipboard::Clipboard;
-use bevy::ecs::message::MessageReader;
-use bevy::ecs::system::SystemParam;
+use bevy::ecs::{message::MessageReader, query::QueryData, system::SystemParam};
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::{KeyCode, KeyboardInput};
 use bevy::input::mouse::{AccumulatedMouseScroll, MouseButton};
@@ -16,6 +15,16 @@ use crate::console::ui::{
     ConsoleScrollbarTrack, ConsoleSuggestionList,
 };
 use crate::menu::StartMenu;
+
+/// Cursor coordinates and computed geometry for one console pointer target.
+#[derive(QueryData)]
+pub(crate) struct CursorNodeQuery {
+    /// Cursor position normalized within the node's bounds.
+    pub(crate) cursor: &'static RelativeCursorPosition,
+
+    /// Computed node size and scale used to convert cursor coordinates.
+    pub(crate) node: &'static ComputedNode,
+}
 
 /// Input resources and UI queries read by the console interaction system.
 #[derive(SystemParam)]
@@ -51,37 +60,17 @@ pub(crate) struct ConsoleInput<'w, 's> {
     pub(crate) handles: Query<'w, 's, &'static RelativeCursorPosition, With<ConsoleResizeHandle>>,
 
     /// Scrollback viewport node and cursor coordinates.
-    pub(crate) output_views: Query<
-        'w,
-        's,
-        (&'static RelativeCursorPosition, &'static ComputedNode),
-        With<ConsoleOutputViewport>,
-    >,
+    pub(crate) output_views: Query<'w, 's, CursorNodeQuery, With<ConsoleOutputViewport>>,
 
     /// Input row node and cursor coordinates.
-    pub(crate) input_rows: Query<
-        'w,
-        's,
-        (&'static RelativeCursorPosition, &'static ComputedNode),
-        With<ConsoleInputRow>,
-    >,
+    pub(crate) input_rows: Query<'w, 's, CursorNodeQuery, With<ConsoleInputRow>>,
 
     /// Console root cursor coordinates for wheel scrolling.
     pub(crate) roots: Query<'w, 's, &'static RelativeCursorPosition, With<ConsoleRoot>>,
 
     /// Scrollbar track hit area and hover coordinates.
-    pub(crate) scrollbar_tracks: Query<
-        'w,
-        's,
-        (&'static RelativeCursorPosition, &'static ComputedNode),
-        With<ConsoleScrollbarTrack>,
-    >,
+    pub(crate) scrollbar_tracks: Query<'w, 's, CursorNodeQuery, With<ConsoleScrollbarTrack>>,
 
     /// Suggestion popup candidate rows for hover, click and wheel input.
-    pub(crate) suggestion_lists: Query<
-        'w,
-        's,
-        (&'static RelativeCursorPosition, &'static ComputedNode),
-        With<ConsoleSuggestionList>,
-    >,
+    pub(crate) suggestion_lists: Query<'w, 's, CursorNodeQuery, With<ConsoleSuggestionList>>,
 }

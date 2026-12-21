@@ -5,7 +5,7 @@ use bevy::prelude::*;
 use bevy::ui::{ComputedNode, RelativeCursorPosition};
 use bevy::window::Window;
 
-use crate::console::ui::params::ConsoleInput;
+use crate::console::ui::params::{ConsoleInput, CursorNodeQuery};
 use crate::console::ui::{
     CONSOLE_GUTTER_COLUMNS, CONSOLE_LINE_HEIGHT, ConsoleInputRow, ConsoleOutputViewport,
     ConsoleScrollbarTrack, ConsoleSuggestionList,
@@ -123,8 +123,8 @@ fn start_pointer_press(
         return;
     }
 
-    if let Some((cursor, node)) = hovered::<ConsoleSuggestionList>(&input.suggestion_lists)
-        && let Some(local) = local_point(cursor, node)
+    if let Some(view) = hovered::<ConsoleSuggestionList>(&input.suggestion_lists)
+        && let Some(local) = local_point(view.cursor, view.node)
         && let Some(row) = suggestion_row(local, &input.metrics)
     {
         interaction.drag = None;
@@ -135,31 +135,31 @@ fn start_pointer_press(
     }
 
     if console.output_scrollbar().is_some()
-        && let Some((cursor, node)) = hovered::<ConsoleScrollbarTrack>(&input.scrollbar_tracks)
-        && let Some(local) = local_point(cursor, node)
+        && let Some(view) = hovered::<ConsoleScrollbarTrack>(&input.scrollbar_tracks)
+        && let Some(local) = local_point(view.cursor, view.node)
     {
         interaction.scrollbar_drag = true;
         interaction.drag = None;
         interaction.drag_origin = None;
-        scrollbar_pointer(local, node, console);
+        scrollbar_pointer(local, view.node, console);
 
         return;
     }
 
-    if let Some((cursor, node)) = hovered::<ConsoleOutputViewport>(&input.output_views)
-        && let Some(local) = local_point(cursor, node)
-        && let Some((line, column)) = output_cell(console, local, &input.metrics)
+    if let Some(view) = hovered::<ConsoleOutputViewport>(&input.output_views)
+        && let Some(local) = local_point(view.cursor, view.node)
+        && let Some(cell) = output_cell(console, local, &input.metrics)
     {
         let count = click_count(interaction, DragTarget::Output, &input.time, cursor_window);
         interaction.drag = Some(DragTarget::Output);
         interaction.drag_origin = cursor_window;
-        select_output_click(console, count, line, column);
+        select_output_click(console, count, cell.line, cell.column);
 
         return;
     }
 
-    if let Some((cursor, node)) = hovered::<ConsoleInputRow>(&input.input_rows)
-        && let Some(local) = local_point(cursor, node)
+    if let Some(view) = hovered::<ConsoleInputRow>(&input.input_rows)
+        && let Some(local) = local_point(view.cursor, view.node)
     {
         let count = click_count(interaction, DragTarget::Input, &input.time, cursor_window);
         let column = input_column(console, local, &input.metrics);
@@ -244,7 +244,7 @@ fn wheel_rows(input: &ConsoleInput<'_, '_>) -> usize {
 /// Updates hovered suggestion row from the pointer position.
 fn update_popup_hover(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
     let row = hovered::<ConsoleSuggestionList>(&input.suggestion_lists)
-        .and_then(|(cursor, node)| local_point(cursor, node))
+        .and_then(|view| local_point(view.cursor, view.node))
         .and_then(|local| suggestion_row(local, &input.metrics));
 
     match row {
@@ -264,14 +264,14 @@ fn suggestion_row(local: Vec2, metrics: &ConsoleMetrics) -> Option<usize> {
 
 /// Continues a scrollbar drag from the hovering track coordinates.
 fn drag_scrollbar(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some((cursor, node)) = input.scrollbar_tracks.iter().next() else {
+    let Some(view) = input.scrollbar_tracks.iter().next() else {
         return;
     };
-    let Some(local) = local_point(cursor, node) else {
+    let Some(local) = local_point(view.cursor, view.node) else {
         return;
     };
 
-    scrollbar_pointer(local, node, console);
+    scrollbar_pointer(local, view.node, console);
 }
 
 /// Maps the vertical scrollbar pointer position to a scroll fraction.
@@ -318,26 +318,26 @@ fn select_input_click(console: &mut ConsoleState, count: u8, column: usize) {
 
 /// Extends an output selection while the pointer moves.
 fn drag_output(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some((cursor, node)) = input.output_views.iter().next() else {
+    let Some(view) = input.output_views.iter().next() else {
         return;
     };
 
-    let Some(local) = local_point(cursor, node) else {
+    let Some(local) = local_point(view.cursor, view.node) else {
         return;
     };
 
-    if let Some((line, column)) = output_cell(console, local, &input.metrics) {
-        console.extend_output_selection(line, column);
+    if let Some(cell) = output_cell(console, local, &input.metrics) {
+        console.extend_output_selection(cell.line, cell.column);
     }
 }
 
 /// Extends an input selection while the pointer moves.
 fn drag_input(input: &ConsoleInput<'_, '_>, console: &mut ConsoleState) {
-    let Some((cursor, node)) = input.input_rows.iter().next() else {
+    let Some(view) = input.input_rows.iter().next() else {
         return;
     };
 
-    let Some(local) = local_point(cursor, node) else {
+    let Some(local) = local_point(view.cursor, view.node) else {
         return;
     };
 
@@ -356,13 +356,25 @@ fn resize_console(cursor_window: Option<Vec2>, window_height: f32, console: &mut
     }
 }
 
+/// Cursor coordinates and node geometry for the hovered console region.
+struct HoveredView<'a> {
+    /// Cursor coordinates normalized within the hovered node.
+    cursor: &'a RelativeCursorPosition,
+
+    /// Computed geometry of the hovered node.
+    node: &'a ComputedNode,
+}
+
 /// Returns the hovered node and cursor coordinates for one console region.
 fn hovered<'a, T: Component>(
-    views: &'a Query<(&'static RelativeCursorPosition, &'static ComputedNode), With<T>>,
-) -> Option<(&'a RelativeCursorPosition, &'a ComputedNode)> {
-    let (cursor, node) = views.iter().next()?;
+    views: &'a Query<CursorNodeQuery, With<T>>,
+) -> Option<HoveredView<'a>> {
+    let view = views.iter().next()?;
 
-    cursor.cursor_over.then_some((cursor, node))
+    view.cursor.cursor_over.then_some(HoveredView {
+        cursor: view.cursor,
+        node: view.node,
+    })
 }
 
 /// Counts consecutive clicks on the same region and within the double-click window.
@@ -414,12 +426,21 @@ fn local_point(cursor: &RelativeCursorPosition, node: &ComputedNode) -> Option<V
     Some((normalized + Vec2::splat(0.5)) * size)
 }
 
+/// Visible output line and character cell selected by one logical point.
+struct OutputCell {
+    /// Absolute visible output line index.
+    line: usize,
+
+    /// Zero-based character cell offset from the start of the output line.
+    column: usize,
+}
+
 /// Maps a logical point in the output viewport to a visible line and character cell.
 fn output_cell(
     console: &ConsoleState,
     local: Vec2,
     metrics: &ConsoleMetrics,
-) -> Option<(usize, usize)> {
+) -> Option<OutputCell> {
     let visible = console.visible_output_lines().len();
 
     if visible == 0 {
@@ -432,7 +453,7 @@ fn output_cell(
     let gutter = metrics.cell_width() * CONSOLE_GUTTER_COLUMNS;
     let column = (((local.x - gutter) / metrics.cell_width()).floor() as isize).max(0) as usize;
 
-    Some((line, column))
+    Some(OutputCell { line, column })
 }
 
 /// Maps a logical point in the input row to a character column, accounting for horizontal scroll.
