@@ -104,9 +104,9 @@ pub(super) fn box_volume(translation: Offset, dimensions: Extents) -> Precipitat
 pub(super) fn triangle_mesh() -> PrecipitationMesh {
     PrecipitationMesh {
         positions: vec![
-            Position::new(0.0, 0.0, 0.0),
-            Position::new(2.0, 0.0, 0.0),
-            Position::new(0.0, 4.0, 0.0),
+            Position::from_xz(0.0, 0.0),
+            Position::from_xz(2.0, 0.0),
+            Position::from_xy(0.0, 4.0),
         ],
         uvs: vec![
             TextureCoordinate::new(0.0, 1.0),

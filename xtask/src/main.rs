@@ -61,8 +61,6 @@ fn shared_failures() -> Vec<String> {
 
     let config = Config {
         roots: roots(),
-        // TODO(#465): remove the repeated-value baseline after rollout cleanup.
-        check_repeated_values: false,
         // TODO(#554): remove the data-defined/schema check baseline after cleanup.
         check_matches_guards: false,
         check_layout_tables: false,

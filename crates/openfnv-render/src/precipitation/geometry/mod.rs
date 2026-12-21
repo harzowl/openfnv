@@ -210,9 +210,9 @@ fn box_spawn(volume: &PrecipitationVolume) -> BoxSpawn {
     };
     let scale = transform.scale;
 
-    let x = transform.apply_direction(Direction::new(width * scale, 0.0, 0.0));
-    let y = transform.apply_direction(Direction::new(0.0, height * scale, 0.0));
-    let z = transform.apply_direction(Direction::new(0.0, 0.0, depth * scale));
+    let x = transform.apply_direction(Direction::from_xy(width * scale, 0.0));
+    let y = transform.apply_direction(Direction::from_xy(0.0, height * scale));
+    let z = transform.apply_direction(Direction::from_xz(0.0, depth * scale));
 
     BoxSpawn {
         is_box: true,

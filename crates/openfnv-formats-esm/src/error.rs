@@ -217,5 +217,13 @@ pub enum EsmError {
     },
 }
 
+impl EsmError {
+    /// Creates a record-overrun error at the start of the record.
+    #[must_use]
+    pub(crate) const fn record_overrun_at_start(size: u32) -> Self {
+        Self::RecordOverrun { offset: 0, size }
+    }
+}
+
 /// Result alias so signatures carry only the format-specific error.
 pub type Result<T> = std::result::Result<T, EsmError>;

@@ -347,11 +347,10 @@ pub(crate) fn matrix_from_rotation(
         TransformRow::new(values.x * scale, values.y * scale, values.z * scale, offset)
     };
 
-    TransformMatrix::new(
+    TransformMatrix::from_rows(
         row(rotation.first_row, translation.x),
         row(rotation.second_row, translation.y),
         row(rotation.third_row, translation.z),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
     )
 }
 
@@ -364,11 +363,10 @@ fn object_matrix(object: &Object) -> TransformMatrix {
 fn object_translation_scale(object: &Object) -> TransformMatrix {
     let scale = object.scale;
 
-    TransformMatrix::new(
-        TransformRow::new(scale, 0.0, 0.0, object.translation.x),
-        TransformRow::new(0.0, scale, 0.0, object.translation.y),
-        TransformRow::new(0.0, 0.0, scale, object.translation.z),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    TransformMatrix::from_rows(
+        TransformRow::x_row(scale, object.translation.x),
+        TransformRow::y_row(scale, object.translation.y),
+        TransformRow::z_row(scale, object.translation.z),
     )
 }
 

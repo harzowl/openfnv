@@ -168,8 +168,8 @@ fn prewarm_advances_initial_particles_to_their_phase_age() {
 fn integrates_gravity_with_variable_frame_history() {
     let (mut simulation, mut mesh) = single_particle([0.0, 0.0, 100.0], [1.0, 0.0, 0.0]);
 
-    simulation.update(0.1, Direction::new(0.0, 1.0, 0.0), &mut mesh);
-    simulation.update(0.05, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    simulation.update(0.1, Direction::y_axis(), &mut mesh);
+    simulation.update(0.05, Direction::y_axis(), &mut mesh);
 
     let particle = &simulation.particles[0];
     assert!((particle.position.x - 0.15).abs() < 1e-5);
@@ -189,14 +189,14 @@ fn integrates_gravity_with_variable_frame_history() {
 fn clamps_large_frame_steps_before_integration() {
     let (mut simulation, mut mesh) = single_particle([0.0; 3], [0.0; 3]);
 
-    simulation.update(1.0, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    simulation.update(1.0, Direction::y_axis(), &mut mesh);
 
     let clamped = simulation.particles[0].position;
 
     simulation.particles[0].position = Position::ZERO;
     simulation.particles[0].velocity = Velocity::ZERO;
     simulation.particles[0].age = 0.0;
-    simulation.update(0.166, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    simulation.update(0.166, Direction::y_axis(), &mut mesh);
     assert!((simulation.particles[0].position.z - clamped.z).abs() < 1e-5);
 }
 
@@ -206,7 +206,7 @@ fn sorts_particle_indices_far_to_near_along_view_direction() {
     simulation.particles[0] = particle([0.0, 0.0, 0.0], [0.0; 3]);
     simulation.particles[1] = particle([0.0, 10.0, 0.0], [0.0; 3]);
     simulation.gravity = Acceleration::ZERO;
-    simulation.update(0.0, Direction::new(0.0, 1.0, 0.0), &mut mesh);
+    simulation.update(0.0, Direction::y_axis(), &mut mesh);
 
     let Some(Indices::U32(indices)) = mesh.indices() else {
         panic!("indices");

@@ -38,7 +38,7 @@ fn stars_rotation_uses_configured_axis_and_period() {
     let world = World::new();
     let initial = rotation(&world, 0.0, 2);
 
-    assert_eq!(initial.axis, openfnv_core::Direction::new(0.0, 0.0, 1.0));
+    assert_eq!(initial.axis, openfnv_core::Direction::z_axis());
     assert!((initial.angle.value() - std::f32::consts::PI).abs() < 1e-6);
 
     let later = rotation(&world, 12.0, 2);

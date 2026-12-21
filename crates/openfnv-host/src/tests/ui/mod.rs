@@ -108,7 +108,7 @@ fn add_door(world: &mut World, cell_id: FormId) -> FormId {
             ReferenceData {
                 editor_id: None,
                 base: FormId::from_raw(0x802),
-                transform: Transform::new(Position::new(14_336.0, 18_432.0, 0.0), Rotation::ZERO),
+                transform: Transform::new(Position::from_xy(14_336.0, 18_432.0), Rotation::ZERO),
                 scale: 1.0,
                 initially_disabled: false,
                 enable_parent: None,

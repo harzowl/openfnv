@@ -1,5 +1,7 @@
 //! Shared label-left, switch-right layout for boolean toggles.
 
+use crate::ui::{center_align, full_percent, row_flex};
+
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -35,11 +37,11 @@ pub(crate) fn spawn_row<B: Component, T: Component, K: Component, L: Component>(
     parent
         .spawn((
             Node {
-                width: Val::Percent(100.0),
+                width: full_percent(),
                 padding: UiRect::axes(Val::Px(10.0), Val::Px(8.0)),
-                flex_direction: FlexDirection::Row,
+                flex_direction: row_flex(),
                 justify_content: JustifyContent::SpaceBetween,
-                align_items: AlignItems::Center,
+                align_items: center_align(),
                 ..Node::default()
             },
             BackgroundColor(BUTTON_BACKGROUND),
@@ -65,7 +67,7 @@ fn switch_track_node() -> Node {
         width: Val::Px(TRACK_WIDTH),
         height: Val::Px(TRACK_HEIGHT),
         padding: UiRect::all(Val::Px(TRACK_PADDING)),
-        align_items: AlignItems::Center,
+        align_items: center_align(),
         justify_content: JustifyContent::FlexEnd,
         ..Node::default()
     }

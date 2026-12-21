@@ -119,8 +119,8 @@ impl Default for ImageSpaceLook {
             sunlight_dimmer: 1.5,
             grass_dimmer: 1.5,
             tree_dimmer: 1.0,
-            tint: Rgba::new(1.0, 1.0, 1.0, 0.0),
-            fade: Rgba::new(1.0, 1.0, 1.0, 0.0),
+            tint: Rgba::transparent_white(),
+            fade: Rgba::transparent_white(),
             shader_constants: 0,
         }
     }
@@ -224,7 +224,7 @@ impl ImageSpaceLook {
         let parameters = space.parameters;
         let tint = combine_tint(&parameters, Rgba::default());
 
-        Self::from_parameters(parameters, tint, Rgba::new(1.0, 1.0, 1.0, 0.0))
+        Self::from_parameters(parameters, tint, Rgba::transparent_white())
     }
 
     /// Resolves base and weather image-space parameters for one frame.
@@ -340,7 +340,7 @@ fn combine_fade(weather: Rgba) -> Rgba {
     let alpha = weather.alpha;
 
     if alpha <= f32::EPSILON {
-        return Rgba::new(1.0, 1.0, 1.0, 0.0);
+        return Rgba::transparent_white();
     }
 
     // The retail pass premultiplies the accumulated fade by alpha and then

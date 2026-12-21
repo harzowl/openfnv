@@ -42,15 +42,15 @@ fn recognizes_editor_markers() {
 fn root_fade_node_ignores_rotation() {
     let matrix = node_matrix("BSFadeNode", 0, &object());
 
-    assert_eq!(matrix.first_row, TransformRow::new(2.0, 0.0, 0.0, 1.0));
-    assert_eq!(matrix.second_row, TransformRow::new(0.0, 2.0, 0.0, 2.0));
-    assert_eq!(matrix.third_row, TransformRow::new(0.0, 0.0, 2.0, 3.0));
+    assert_eq!(matrix.first_row, TransformRow::x_row(2.0, 1.0));
+    assert_eq!(matrix.second_row, TransformRow::y_row(2.0, 2.0));
+    assert_eq!(matrix.third_row, TransformRow::z_row(2.0, 3.0));
 }
 
 #[test]
 fn child_fade_node_keeps_rotation() {
     let matrix = node_matrix("BSFadeNode", 1, &object());
 
-    assert_eq!(matrix.first_row, TransformRow::new(0.0, 2.0, 0.0, 1.0));
-    assert_eq!(matrix.second_row, TransformRow::new(-2.0, 0.0, 0.0, 2.0));
+    assert_eq!(matrix.first_row, TransformRow::y_row(2.0, 1.0));
+    assert_eq!(matrix.second_row, TransformRow::x_row(-2.0, 2.0));
 }

@@ -135,11 +135,7 @@ impl Faction {
     /// Decodes one twelve-byte `XNAM` faction relation.
     fn apply_relation(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < RELATION_BYTES {
-            return Err(DataError::WrongSize {
-                signature: XNAM,
-                size: data.len(),
-                expected: RELATION_BYTES,
-            });
+            return Err(DataError::wrong_size(XNAM, data.len(), RELATION_BYTES));
         }
 
         let reaction = u32_value(XNAM, &data[8..12])?;

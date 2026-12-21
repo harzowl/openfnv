@@ -170,9 +170,9 @@ fn add_plane_quad(
     normal: Direction,
 ) {
     let helper = if normal.z.abs() < 0.9 {
-        Direction::new(0.0, 0.0, 1.0)
+        Direction::z_axis()
     } else {
-        Direction::new(1.0, 0.0, 0.0)
+        Direction::from_xy(1.0, 0.0)
     };
     let tangent = normalize(cross(helper, normal));
     let bitangent = cross(normal, tangent);
@@ -202,7 +202,7 @@ fn contact_planes_include_both_faces_of_one_trimesh() {
     let mut world = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     let center = Position::new(-70_000.0, 2000.0, 66.2);
     let normals = [
-        normalize(Direction::new(-0.882, 0.471, 0.0)),
+        normalize(Direction::from_xy(-0.882, 0.471)),
         normalize(Direction::new(-0.774, -0.530, 0.347)),
     ];
     let mut vertices = Vec::new();
@@ -219,7 +219,7 @@ fn contact_planes_include_both_faces_of_one_trimesh() {
 
     let position = crate::world::to_rapier_point([center.x, center.y, center.z]);
     let planes = world.nearby_contact_planes(&character, position);
-    let desired = normalize(Direction::new(0.972, 0.234, 0.0));
+    let desired = normalize(Direction::from_xy(0.972, 0.234));
     let move_vector = crate::world::to_rapier_point([desired.x, desired.y, desired.z]);
     let projected = planes.project(move_vector);
 

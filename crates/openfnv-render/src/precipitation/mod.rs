@@ -331,9 +331,9 @@ fn camera_basis(
 ) -> Basis {
     camera.single().ok().map_or(
         Basis::new(
-            Direction::new(1.0, 0.0, 0.0),
-            Direction::new(0.0, 0.0, 1.0),
-            Direction::new(0.0, 1.0, 0.0),
+            Direction::from_xy(1.0, 0.0),
+            Direction::z_axis(),
+            Direction::y_axis(),
         ),
         |transform| camera_axes(transform.rotation),
     )

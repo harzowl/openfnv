@@ -260,7 +260,7 @@ fn seed_exterior_references(world: &mut World) {
         CELL_EXT,
         reference(
             STATIC_BASE,
-            Position::new(100.0, 0.0, 0.0),
+            Position::from_xz(100.0, 0.0),
             Rotation::ZERO,
             |value| {
                 value.linked_ref = Some(A);
@@ -281,7 +281,7 @@ fn seed_exterior_references(world: &mut World) {
         world,
         D,
         CELL_EXT,
-        reference(ITEM, Position::new(0.0, 20.0, 0.0), Rotation::ZERO, |_| {}),
+        reference(ITEM, Position::from_xy(0.0, 20.0), Rotation::ZERO, |_| {}),
     );
 }
 

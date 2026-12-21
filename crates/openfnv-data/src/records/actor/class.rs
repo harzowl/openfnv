@@ -76,11 +76,7 @@ impl Class {
     /// Decodes tag skills, flags, services and training from `DATA`.
     fn apply_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < TAG_SKILL_BYTES {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: TAG_SKILL_BYTES,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), TAG_SKILL_BYTES));
         }
 
         self.tag_skills.clear();
@@ -112,11 +108,7 @@ impl Class {
     /// Decodes the seven default SPECIAL attribute bytes from `ATTR`.
     fn apply_attributes(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < ATTRIBUTE_BYTES {
-            return Err(DataError::WrongSize {
-                signature: ATTR,
-                size: data.len(),
-                expected: ATTRIBUTE_BYTES,
-            });
+            return Err(DataError::wrong_size(ATTR, data.len(), ATTRIBUTE_BYTES));
         }
 
         self.attributes = ActorAttributes::from_bytes(&data[..ATTRIBUTE_BYTES]);

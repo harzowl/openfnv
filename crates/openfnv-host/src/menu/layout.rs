@@ -1,5 +1,7 @@
 //! Start menu static page layout.
 
+use crate::ui::{column_flex, full_percent, hidden_display};
+
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -70,7 +72,7 @@ pub(crate) fn setup(mut commands: Commands, in_game: Option<Res<InGameSettings>>
                 Node {
                     width: Val::Px(PANEL_WIDTH),
                     max_height: Val::Vh(88.0),
-                    flex_direction: FlexDirection::Column,
+                    flex_direction: column_flex(),
                     row_gap: Val::Px(10.0),
                     padding: UiRect::all(Val::Px(PANEL_PADDING)),
                     overflow: Overflow::clip_y(),
@@ -88,7 +90,7 @@ pub(crate) fn setup(mut commands: Commands, in_game: Option<Res<InGameSettings>>
                 spawn_help_page(panel);
                 spawn_quit_page(panel);
                 panel.spawn((
-                    Text::new(""),
+                    Text::default(),
                     crate::ui::font(14.0),
                     TextColor(HUD_ACCENT),
                     MenuStatusText,
@@ -105,10 +107,10 @@ where
     parent
         .spawn((
             Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
+                width: full_percent(),
+                flex_direction: column_flex(),
                 row_gap: Val::Px(8.0),
-                display: Display::None,
+                display: hidden_display(),
                 ..Node::default()
             },
             Visibility::Hidden,
@@ -182,8 +184,8 @@ fn spawn_list_page(
     spawn_page(panel, page, title, |root| {
         root.spawn((
             Node {
-                width: Val::Percent(100.0),
-                flex_direction: FlexDirection::Column,
+                width: full_percent(),
+                flex_direction: column_flex(),
                 row_gap: Val::Px(6.0),
                 ..Node::default()
             },
@@ -293,7 +295,7 @@ fn spawn_row(
     parent
         .spawn((
             Node {
-                width: Val::Percent(100.0),
+                width: full_percent(),
                 padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)),
                 ..Node::default()
             },

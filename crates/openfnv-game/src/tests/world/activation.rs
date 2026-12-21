@@ -200,7 +200,7 @@ fn fuzzy_session(radius: Option<f32>) -> Session {
             cell,
             teleport_reference(
                 FormId::from_raw(0x802),
-                Position::new(2048.0, 2080.0, 0.0),
+                Position::from_xy(2048.0, 2080.0),
                 Some(Teleport {
                     door: FormId::from_raw(0x803),
                     transform: Transform::default(),

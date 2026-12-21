@@ -161,7 +161,7 @@ fn parses_wrapped_billboard_facing_and_world_space_reset() {
 fn parses_gravity_grow_fade_and_placement() {
     let mut options = base_box();
     options.gravity = Some(GravitySpec {
-        axis: Direction::new(0.0, 0.0, -2.0),
+        axis: Direction::from_xz(0.0, -2.0),
         strength: 5400.0,
     });
     options.grow_fade = Some(GrowFadeSpec {
@@ -220,10 +220,7 @@ fn parses_mesh_emitter_and_mesh_particle_template() {
     };
     assert_eq!(*emission_type, 3);
     assert_eq!(mesh.positions.len(), 3);
-    assert_eq!(
-        mesh.bound_center,
-        openfnv_core::Position::new(0.5, 0.5, 0.0)
-    );
+    assert_eq!(mesh.bound_center, openfnv_core::Position::from_xy(0.5, 0.5));
     approx(mesh.bound_radius, 2.0);
 
     let PrecipitationTemplate::Mesh { geometry } = &system.template else {

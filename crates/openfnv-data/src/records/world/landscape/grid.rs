@@ -162,7 +162,7 @@ fn unit_normal(components: &[u8; 3]) -> Direction {
     let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
 
     if length <= f32::EPSILON {
-        return Direction::new(0.0, 0.0, 1.0);
+        return Direction::z_axis();
     }
 
     Direction::new(normal.x / length, normal.y / length, normal.z / length)

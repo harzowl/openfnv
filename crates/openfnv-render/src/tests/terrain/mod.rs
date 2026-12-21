@@ -353,9 +353,9 @@ fn converts_terrain_surface_weights_to_vertex_attributes() {
 
     let vertex = Vertex {
         position: Position::ZERO,
-        normal: Direction::new(0.0, 0.0, 1.0),
+        normal: Direction::z_axis(),
         uv: TextureCoordinate::new(0.0, 0.0),
-        color: Rgba::new(1.0, 1.0, 1.0, 1.0),
+        color: Rgba::opaque_white(),
     };
     let scene = crate::SceneMesh {
         vertices: vec![vertex; 3],

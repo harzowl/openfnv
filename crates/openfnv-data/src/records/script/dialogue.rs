@@ -43,11 +43,7 @@ impl DialogueCondition {
     /// Decodes one 28-byte `CTDA` payload.
     pub fn decode(data: &[u8]) -> Result<Self> {
         if data.len() < 28 {
-            return Err(DataError::WrongSize {
-                signature: CTDA,
-                size: data.len(),
-                expected: 28,
-            });
+            return Err(DataError::wrong_size(CTDA, data.len(), 28));
         }
 
         let flags = data[0];
@@ -221,11 +217,7 @@ pub struct DialogueInfo {
 /// Decodes the 24-byte `TRDT` response data payload.
 fn decode_response_data(data: &[u8]) -> Result<(u32, i32, u8, u8, u32)> {
     if data.len() < 24 {
-        return Err(DataError::WrongSize {
-            signature: TRDT,
-            size: data.len(),
-            expected: 24,
-        });
+        return Err(DataError::wrong_size(TRDT, data.len(), 24));
     }
 
     Ok((

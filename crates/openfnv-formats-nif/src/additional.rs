@@ -85,7 +85,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let Some(geometry) = read_additional_geometry(&mut cursor)? else {
             return Ok(None);
         };
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn decodes_lod_morph_heights() {
         let bytes = block(&[4280.0, 4240.0, 4320.0]);
-        let mut cursor = Cursor::new(&bytes, 0);
+        let mut cursor = Cursor::start(&bytes);
         let geometry = read_additional_geometry(&mut cursor)
             .expect("parse")
             .expect("geometry");
@@ -281,7 +281,7 @@ mod tests {
         let mut bytes = block(&[1.0, 2.0]);
         bytes.truncate(bytes.len() - 2);
 
-        let mut cursor = Cursor::new(&bytes, 0);
+        let mut cursor = Cursor::start(&bytes);
 
         assert!(read_additional_geometry(&mut cursor).is_err());
     }

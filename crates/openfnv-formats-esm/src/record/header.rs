@@ -102,14 +102,13 @@ pub(crate) fn parse_header(bytes: &[u8]) -> Result<(PluginHeader, usize)> {
         return Err(EsmError::LocalizedUnsupported);
     }
 
-    let data_len =
-        usize::try_from(size).map_err(|_| EsmError::RecordOverrun { offset: 0, size })?;
+    let data_len = usize::try_from(size).map_err(|_| EsmError::record_overrun_at_start(size))?;
     let header_end = HEADER_SIZE
         .checked_add(data_len)
-        .ok_or(EsmError::RecordOverrun { offset: 0, size })?;
+        .ok_or(EsmError::record_overrun_at_start(size))?;
 
     if header_end > bytes.len() {
-        return Err(EsmError::RecordOverrun { offset: 0, size });
+        return Err(EsmError::record_overrun_at_start(size));
     }
 
     let fields = header_subrecords(bytes, data_len)?;

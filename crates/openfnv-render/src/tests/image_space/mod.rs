@@ -287,7 +287,7 @@ fn uniform_carries_display_values_and_flags() {
         contrast: 1.1,
         brightness: 1.3,
         tint: Rgba::new(0.215_686_28, 0.466_666_67, 0.925_490_2, 0.627_451),
-        fade: Rgba::new(1.0, 1.0, 1.0, 0.0),
+        fade: Rgba::transparent_white(),
         shader_constants: 0x6,
         ..ImageSpaceLook::default()
     };

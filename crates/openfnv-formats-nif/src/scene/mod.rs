@@ -52,7 +52,7 @@ impl Nif {
                 continue;
             }
 
-            let mut cursor = Cursor::new(self.block_body(extra), 0);
+            let mut cursor = Cursor::start(self.block_body(extra));
             let _name = cursor.u32().ok()?;
             let (x, y, z) = read_components(&mut cursor).ok()?;
             let center = Position::new(x, y, z);

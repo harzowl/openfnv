@@ -89,11 +89,9 @@ impl Climate {
                 GNAM => climate.sun_textures.glare = Some(text(signature, data)?),
                 MODL => climate.stars_model = Some(text(signature, data)?),
                 TNAM => {
-                    let bytes: [u8; 6] = data.try_into().map_err(|_| DataError::WrongSize {
-                        signature,
-                        size: data.len(),
-                        expected: 6,
-                    })?;
+                    let bytes: [u8; 6] = data
+                        .try_into()
+                        .map_err(|_| DataError::wrong_size(signature, data.len(), 6))?;
 
                     climate.timing = Some(ClimateTiming {
                         sunrise_begin: bytes[0],

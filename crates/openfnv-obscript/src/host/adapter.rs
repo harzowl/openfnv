@@ -32,7 +32,23 @@ pub(crate) struct HostAdapter<'a> {
     pub(crate) processor_count: u32,
 }
 
-impl HostAdapter<'_> {
+impl<'a> HostAdapter<'a> {
+    /// Builds a host adapter with zero elapsed script time.
+    pub(crate) fn with_default_timing(
+        world: &'a mut World,
+        view: &'a ScriptView,
+        shared: &'a mut SharedState,
+        processor_count: u32,
+    ) -> Self {
+        Self {
+            world,
+            view,
+            shared,
+            seconds_passed: 0.0,
+            processor_count,
+        }
+    }
+
     /// Resolves a placed reference form to its world handle.
     pub(crate) fn reference_of(
         &self,

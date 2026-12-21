@@ -303,11 +303,7 @@ fn append_weights(layer: Option<&mut AlphaLayer>, data: &[u8]) -> Result<()> {
     };
 
     if !data.len().is_multiple_of(VTXT_ENTRY) {
-        return Err(DataError::WrongSize {
-            signature: VTXT,
-            size: data.len(),
-            expected: VTXT_ENTRY,
-        });
+        return Err(DataError::wrong_size(VTXT, data.len(), VTXT_ENTRY));
     }
 
     for entry in data.as_chunks::<VTXT_ENTRY>().0 {
@@ -334,10 +330,6 @@ pub(super) fn check_size(signature: Signature, data: &[u8], expected: usize) -> 
     if data.len() == expected {
         Ok(())
     } else {
-        Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected,
-        })
+        Err(DataError::wrong_size(signature, data.len(), expected))
     }
 }

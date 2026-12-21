@@ -12,7 +12,7 @@ fn body_offset_rotates_and_scales_its_translation() {
 
     assert!((matrix.first_row.w - 7.0).abs() < 1e-6);
 
-    let rotated = matrix.transform_point(Position::new(1.0, 0.0, 0.0));
+    let rotated = matrix.transform_point(Position::from_xz(1.0, 0.0));
     assert!((rotated.x - 7.0).abs() < 1e-6, "{rotated:?}");
     assert!((rotated.y - 1.0).abs() < 1e-6, "{rotated:?}");
 }
@@ -26,18 +26,17 @@ fn box_hulls_have_eight_corners() {
 fn place_shape_preserves_analytic_primitives() {
     use crate::collision::{ColliderShape, place_shape};
 
-    let matrix = TransformMatrix::new(
-        TransformRow::new(0.0, -2.0, 0.0, 10.0),
-        TransformRow::new(2.0, 0.0, 0.0, 20.0),
-        TransformRow::new(0.0, 0.0, 2.0, 30.0),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+    let matrix = TransformMatrix::from_rows(
+        TransformRow::y_row(-2.0, 10.0),
+        TransformRow::x_row(2.0, 20.0),
+        TransformRow::z_row(2.0, 30.0),
     );
     let owner = openfnv_core::FormId::from_raw(0x800);
 
     let sphere = place_shape(
         owner,
         &LocalShape::Sphere {
-            center: Position::new(1.0, 0.0, 0.0),
+            center: Position::from_xz(1.0, 0.0),
             radius: 0.5,
         },
         &matrix,
@@ -53,8 +52,8 @@ fn place_shape_preserves_analytic_primitives() {
     let capsule = place_shape(
         owner,
         &LocalShape::Capsule {
-            first: Position::new(0.0, 0.0, -1.0),
-            second: Position::new(0.0, 0.0, 1.0),
+            first: Position::from_xz(0.0, -1.0),
+            second: Position::from_xz(0.0, 1.0),
             radius: 0.25,
         },
         &matrix,

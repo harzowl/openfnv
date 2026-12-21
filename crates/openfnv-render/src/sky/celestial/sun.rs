@@ -132,9 +132,9 @@ impl SunLook {
     #[must_use]
     pub(crate) fn neutral() -> Self {
         Self {
-            light: Direction::new(0.0, 0.0, 1.0),
-            billboard: Position::new(0.0, 0.0, 1.0),
-            color: Rgb::new(0.75, 0.75, 0.75),
+            light: Direction::z_axis(),
+            billboard: Position::from_xz(0.0, 1.0),
+            color: crate::sky::Sky::neutral_sunlight(),
             disc_alpha: 0.0,
             glare_alpha: 0.0,
             base_texture: None,
@@ -335,7 +335,7 @@ impl SunWindow {
 fn sun_path(hour: f32, timing: Timing, settings: &SunSettings) -> SunPath {
     let Some(window) = SunWindow::new(timing, settings.alpha_transition) else {
         return SunPath {
-            light: Direction::new(0.0, 0.0, 1.0),
+            light: Direction::z_axis(),
             billboard: Position::new(0.0, settings.y_extreme, settings.x_extreme.abs()),
             disc_alpha: 0.0,
         };
@@ -361,7 +361,7 @@ fn toward_sun(aim: f32, y_extreme: f32, z_extreme: f32) -> Direction {
     let length = (to_sun.x * to_sun.x + to_sun.y * to_sun.y + to_sun.z * to_sun.z).sqrt();
 
     if length <= f32::EPSILON {
-        Direction::new(0.0, 0.0, 1.0)
+        Direction::z_axis()
     } else {
         to_sun.scaled(1.0 / length)
     }
@@ -392,7 +392,7 @@ pub(crate) fn interior_sun(lighting: Option<CellLighting>) -> Direction {
     let length = (light.x * light.x + light.y * light.y + light.z * light.z).sqrt();
 
     if length <= f32::EPSILON {
-        Direction::new(0.0, 0.0, 1.0)
+        Direction::z_axis()
     } else {
         light.scaled(-1.0 / length)
     }

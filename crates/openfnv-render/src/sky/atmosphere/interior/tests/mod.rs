@@ -48,7 +48,7 @@ fn interior_without_lighting_keeps_neutral_fallback() {
     let fog = InteriorFog::from_lighting(None);
 
     assert_eq!(sky.ambient, Rgb::new(0.25, 0.25, 0.25));
-    assert_eq!(sky.sunlight, Rgb::new(0.75, 0.75, 0.75));
+    assert_eq!(sky.sunlight, crate::sky::Sky::neutral_sunlight());
     assert_eq!(sky.fog, Rgb::new(0.0, 0.0, 0.0));
     assert_eq!(fog.color, Rgb::new(0.0, 0.0, 0.0));
     assert_eq!(fog.far, 163_840.0);

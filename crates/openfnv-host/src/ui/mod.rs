@@ -5,6 +5,56 @@ pub(crate) mod toast;
 
 use bevy::prelude::*;
 
+/// Returns absolute positioning for overlay nodes.
+pub(crate) fn absolute_position() -> PositionType {
+    PositionType::Absolute
+}
+
+/// Returns the hidden display mode for pooled or inactive nodes.
+pub(crate) fn hidden_display() -> Display {
+    Display::None
+}
+
+/// Returns zero logical pixels.
+pub(crate) fn zero_px() -> Val {
+    Val::Px(0.0)
+}
+
+/// Returns a full-width percentage value.
+pub(crate) fn full_percent() -> Val {
+    Val::Percent(100.0)
+}
+
+/// Returns column flex direction.
+pub(crate) fn column_flex() -> FlexDirection {
+    FlexDirection::Column
+}
+
+/// Returns row flex direction.
+pub(crate) fn row_flex() -> FlexDirection {
+    FlexDirection::Row
+}
+
+/// Returns centered cross-axis alignment.
+pub(crate) fn center_align() -> AlignItems {
+    AlignItems::Center
+}
+
+/// Returns centered main-axis justification.
+pub(crate) fn center_justify() -> JustifyContent {
+    JustifyContent::Center
+}
+
+/// Returns zero flex shrink.
+pub(crate) fn no_flex_shrink() -> f32 {
+    0.0
+}
+
+/// Returns full remaining-space growth for flex children.
+pub(crate) fn grow_flex() -> f32 {
+    1.0
+}
+
 /// Builds the default UI font at the given logical pixel size.
 pub(crate) fn font(size: f32) -> TextFont {
     TextFont {
@@ -21,10 +71,10 @@ pub(crate) fn text(content: impl Into<String>, size: f32) -> (Text, TextFont, Te
 /// Builds an absolute full-viewport node.
 pub(crate) fn fullscreen_overlay() -> Node {
     Node {
-        position_type: PositionType::Absolute,
-        left: Val::Px(0.0),
-        top: Val::Px(0.0),
-        width: Val::Percent(100.0),
+        position_type: absolute_position(),
+        left: zero_px(),
+        top: zero_px(),
+        width: full_percent(),
         height: Val::Percent(100.0),
         ..Node::default()
     }
@@ -33,8 +83,8 @@ pub(crate) fn fullscreen_overlay() -> Node {
 /// Builds a full-viewport node that centres its children.
 pub(crate) fn centered_overlay() -> Node {
     Node {
-        justify_content: JustifyContent::Center,
-        align_items: AlignItems::Center,
+        justify_content: center_justify(),
+        align_items: center_align(),
         ..fullscreen_overlay()
     }
 }

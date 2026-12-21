@@ -47,19 +47,19 @@ fn builds_quad_templates_and_particle_seeds() {
 
         for (offset, (position, uv)) in [
             (
-                Position::new(-1.5, 0.0, -1.5),
+                Position::from_xz(-1.5, -1.5),
                 TextureCoordinate::new(0.0, 1.0),
             ),
             (
-                Position::new(1.5, 0.0, -1.5),
+                Position::from_xz(1.5, -1.5),
                 TextureCoordinate::new(1.0, 1.0),
             ),
             (
-                Position::new(1.5, 0.0, 1.5),
+                Position::from_xz(1.5, 1.5),
                 TextureCoordinate::new(1.0, 0.0),
             ),
             (
-                Position::new(-1.5, 0.0, 1.5),
+                Position::from_xz(-1.5, 1.5),
                 TextureCoordinate::new(0.0, 0.0),
             ),
         ]
@@ -234,9 +234,9 @@ fn samples_mesh_emitter_modes_and_repeats_mesh_template() {
 
     let edge = build_system(&mesh_system(2));
     let expected = [
-        Position::new(11.0, 0.0, 0.0),
-        Position::new(11.0, 2.0, 0.0),
-        Position::new(10.0, 2.0, 0.0),
+        Position::from_xz(11.0, 0.0),
+        Position::from_xy(11.0, 2.0),
+        Position::from_xy(10.0, 2.0),
     ];
     assert!(expected.iter().any(|point| {
         let seed = edge.vertices[0].seed;

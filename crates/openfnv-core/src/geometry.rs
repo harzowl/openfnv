@@ -46,6 +46,36 @@ impl TransformRow {
     pub const fn new(x: f32, y: f32, z: f32, w: f32) -> Self {
         Self { x, y, z, w }
     }
+
+    /// Returns the homogeneous bottom row of an affine transform.
+    #[must_use]
+    pub const fn affine_bottom() -> Self {
+        Self::new(0.0, 0.0, 0.0, 1.0)
+    }
+
+    /// Returns the first row of a scaled affine matrix.
+    #[must_use]
+    pub const fn x_row(scale: f32, translation: f32) -> Self {
+        Self::new(scale, 0.0, 0.0, translation)
+    }
+
+    /// Returns the second row of a scaled affine matrix.
+    #[must_use]
+    pub const fn y_row(scale: f32, translation: f32) -> Self {
+        Self::new(0.0, scale, 0.0, translation)
+    }
+
+    /// Returns the third row of a scaled affine matrix.
+    #[must_use]
+    pub const fn z_row(scale: f32, translation: f32) -> Self {
+        Self::new(0.0, 0.0, scale, translation)
+    }
+
+    /// Returns a linear transform row with zero translation.
+    #[must_use]
+    pub const fn linear(x: f32, y: f32, z: f32) -> Self {
+        Self::new(x, y, z, 0.0)
+    }
 }
 
 /// A quaternion orientation in X, Y, Z, W order.
@@ -262,10 +292,10 @@ pub struct TransformMatrix {
 impl TransformMatrix {
     /// The identity matrix.
     pub const IDENTITY: Self = Self::new(
-        TransformRow::new(1.0, 0.0, 0.0, 0.0),
-        TransformRow::new(0.0, 1.0, 0.0, 0.0),
-        TransformRow::new(0.0, 0.0, 1.0, 0.0),
-        TransformRow::new(0.0, 0.0, 0.0, 1.0),
+        TransformRow::x_row(1.0, 0.0),
+        TransformRow::y_row(1.0, 0.0),
+        TransformRow::z_row(1.0, 0.0),
+        TransformRow::affine_bottom(),
     );
 
     /// Builds a matrix from its named rows.
@@ -281,6 +311,21 @@ impl TransformMatrix {
             third_row,
             second_row,
             first_row,
+        }
+    }
+
+    /// Builds an affine matrix from its first three rows.
+    #[must_use]
+    pub const fn from_rows(
+        first_row: TransformRow,
+        second_row: TransformRow,
+        third_row: TransformRow,
+    ) -> Self {
+        Self {
+            first_row,
+            second_row,
+            third_row,
+            fourth_row: TransformRow::affine_bottom(),
         }
     }
 

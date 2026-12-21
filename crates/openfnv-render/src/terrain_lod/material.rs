@@ -83,9 +83,9 @@ impl TerrainLodMaterial {
             uniform: TerrainLodUniform {
                 ambient: Vec4::ZERO,
                 sunlight: Vec4::ZERO,
-                sun_direction: Vec4::new(0.0, 0.0, 1.0, 0.0),
+                sun_direction: crate::math::vec4_z_axis(),
                 high_detail: Vec4::ZERO,
-                chunk: Vec4::new(1.0, 0.0, 0.0, 1.0),
+                chunk: Vec4::from_array([1.0, 0.0, 0.0, 1.0]),
             },
             diffuse,
             normal,
@@ -181,7 +181,7 @@ mod tests {
         let uniform = TerrainLodUniform {
             ambient: Vec4::new(0.1, 0.2, 0.3, 0.0),
             sunlight: Vec4::new(0.4, 0.5, 0.6, 0.0),
-            sun_direction: Vec4::new(0.0, 0.0, 1.0, 0.0),
+            sun_direction: crate::math::vec4_z_axis(),
             high_detail: Vec4::new(1.0, 2.0, 3.0, 230.0),
             chunk: Vec4::new(0.5, 0.5, 0.0, 0.25),
         };

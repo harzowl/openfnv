@@ -408,7 +408,7 @@ fn retail_head_skin_bind_pose_matches_scene_transform() {
 
     for (index, position) in mesh.geometry.positions.iter().enumerate() {
         let weights = &skin.weights[index];
-        let mut skinned = openfnv_core::Position::new(0.0, 0.0, 0.0);
+        let mut skinned = openfnv_core::Position::from_xz(0.0, 0.0);
         let mut total = 0.0;
 
         for weight in weights {

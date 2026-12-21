@@ -2,9 +2,8 @@
 
 use std::sync::Arc;
 
-use bevy::asset::RenderAssetUsages;
 use bevy::image::Image;
-use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use bevy::mesh::{Indices, Mesh};
 use bevy::prelude::*;
 use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, Position};
@@ -203,10 +202,7 @@ fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
                 .map_or([0.0, 0.0], |uv| [uv.x, uv.y])
         })
         .collect::<Vec<_>>();
-    let mut bevy_mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
+    let mut bevy_mesh = crate::scene::assets::triangle_mesh_shell();
     bevy_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     bevy_mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     bevy_mesh.insert_attribute(ATTRIBUTE_MORPH_HEIGHT, morphs);

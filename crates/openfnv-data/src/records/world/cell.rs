@@ -179,11 +179,7 @@ fn cell_regions(signature: Signature, data: &[u8]) -> Result<Vec<FormId>> {
 /// value for 44 bytes. The trailing value is not lighting.
 fn cell_lighting(signature: Signature, data: &[u8]) -> Result<CellLighting> {
     if data.len() < 40 {
-        return Err(DataError::WrongSize {
-            signature,
-            size: data.len(),
-            expected: 40,
-        });
+        return Err(DataError::wrong_size(signature, data.len(), 40));
     }
 
     let color = |offset: usize| ByteRgba {

@@ -274,13 +274,13 @@ impl ImageSpaceModifier {
     /// Evaluates the tint colour at `time`, defaulting to transparent white.
     #[must_use]
     pub fn tint_at(&self, time: Seconds) -> Rgba {
-        evaluate(&self.tint_keys, time.value(), Rgba::new(1.0, 1.0, 1.0, 0.0))
+        evaluate(&self.tint_keys, time.value(), Rgba::transparent_white())
     }
 
     /// Evaluates the fade colour at `time`, defaulting to transparent white.
     #[must_use]
     pub fn fade_at(&self, time: Seconds) -> Rgba {
-        evaluate(&self.fade_keys, time.value(), Rgba::new(1.0, 1.0, 1.0, 0.0))
+        evaluate(&self.fade_keys, time.value(), Rgba::transparent_white())
     }
 }
 

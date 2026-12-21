@@ -140,10 +140,10 @@ fn bitfields_reenable_layer_pairs() {
 #[test]
 fn drops_a_box_onto_the_floor() {
     let mut world = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -9.81));
-    world.add_static_box(Position::new(0.0, 0.0, 0.0), Extents::new(10.0, 10.0, 0.5));
+    world.add_static_box(Position::from_xz(0.0, 0.0), Extents::new(10.0, 10.0, 0.5));
 
     let body = world.add_dynamic_box(
-        Position::new(0.0, 0.0, 3.0),
+        Position::from_xz(0.0, 3.0),
         Extents::new(0.5, 0.5, 0.5),
         1.0,
     );
@@ -183,11 +183,11 @@ fn character_world() -> (PhysicsWorld, Character) {
     let mut world = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
 
     world.add_static_box(
-        Position::new(0.0, 0.0, 0.0),
+        Position::from_xz(0.0, 0.0),
         Extents::new(500.0, 500.0, 16.0),
     );
 
-    let character = world.add_character(Position::new(0.0, 0.0, 200.0), CharacterConfig::default());
+    let character = world.add_character(Position::from_xz(0.0, 200.0), CharacterConfig::default());
 
     (world, character)
 }
@@ -205,7 +205,7 @@ fn settle_character(world: &mut PhysicsWorld, character: &mut Character) {
 
 fn assert_static_height(world: &mut PhysicsWorld) {
     let mut character =
-        world.add_character(Position::new(0.0, 0.0, 200.0), CharacterConfig::default());
+        world.add_character(Position::from_xz(0.0, 200.0), CharacterConfig::default());
 
     settle_character(world, &mut character);
 
@@ -244,10 +244,10 @@ fn character_lands_on_flat_ground() {
 fn character_lands_on_a_convex_hull() {
     let mut world = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     let hull = [
-        Position::new(-50.0, -50.0, 0.0),
-        Position::new(50.0, -50.0, 0.0),
-        Position::new(50.0, 50.0, 0.0),
-        Position::new(-50.0, 50.0, 0.0),
+        Position::from_xy(-50.0, -50.0),
+        Position::from_xy(50.0, -50.0),
+        Position::from_xy(50.0, 50.0),
+        Position::from_xy(-50.0, 50.0),
         Position::new(-50.0, -50.0, 10.0),
         Position::new(50.0, -50.0, 10.0),
         Position::new(50.0, 50.0, 10.0),
@@ -330,13 +330,13 @@ fn ray_ignores_the_character_and_hits_static_geometry() {
     world.step(Seconds::new(1.0 / 60.0));
 
     assert!(!world.ray_intersects(
-        Position::new(0.0, 0.0, 200.0),
-        Direction::new(0.0, 0.0, 1.0),
+        Position::from_xz(0.0, 200.0),
+        Direction::z_axis(),
         &character
     ));
     assert!(world.ray_intersects(
-        Position::new(0.0, 0.0, 200.0),
-        Direction::new(0.0, 0.0, -1.0),
+        Position::from_xz(0.0, 200.0),
+        Direction::from_xz(0.0, -1.0),
         &character
     ));
 }

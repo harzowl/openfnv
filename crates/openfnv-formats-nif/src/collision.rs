@@ -146,7 +146,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let target = cursor.u32()?;
         let flags = cursor.u16()?;
         let body = cursor.u32()?;
@@ -169,7 +169,7 @@ impl Nif {
         }
 
         let transformed = self.block_type(block) == Some("bhkRigidBodyT");
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let shape = optional_ref(&mut cursor, self)?;
         let offset = if transformed {
             cursor.take(48)?;
@@ -209,7 +209,7 @@ impl Nif {
             Some("bhkCapsuleShape") => self.capsule_shape(block).map(Some),
             Some("bhkPackedNiTriStripsShape") => self.packed(block),
             Some("bhkMoppBvTreeShape") => {
-                let mut cursor = Cursor::new(self.block_body(block), 0);
+                let mut cursor = Cursor::start(self.block_body(block));
                 let Some(child) = optional_ref(&mut cursor, self)? else {
                     return Ok(None);
                 };
@@ -280,7 +280,7 @@ impl Nif {
 
     /// Reads a shape's surface and shell, then skips its padding.
     fn shape_cursor(&self, block: Block, padding: usize) -> Result<Cursor<'_>> {
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let _surface = cursor.u32()?;
         let _shell = cursor.f32()?;
 
@@ -305,7 +305,7 @@ impl Nif {
 
     /// Reads a sphere's radius.
     fn sphere_shape(&self, block: Block) -> Result<CollisionShape> {
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let _surface = cursor.u32()?;
         let radius = cursor.f32()?;
 
@@ -329,7 +329,7 @@ impl Nif {
 
     /// Reads a packed triangle shape and its data block.
     fn packed(&self, block: Block) -> Result<Option<CollisionShape>> {
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let _user = cursor.u32()?;
 
         cursor.take(4)?;
@@ -357,7 +357,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(*data), 0);
+        let mut cursor = Cursor::start(self.block_body(*data));
         let triangle_count = cursor.u32()? as usize;
         cursor.ensure_count(triangle_count, PACKED_TRIANGLE_BYTES)?;
 

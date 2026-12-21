@@ -85,7 +85,7 @@ fn reads_a_root_nodes_bound_extra_data() {
     let nif = Nif::from_bytes(bytes).expect("nif");
     let bound = nif.bound().expect("bound");
 
-    assert_eq!(bound.center, Position::new(0.0, 0.0, 66.0));
+    assert_eq!(bound.center, Position::from_xz(0.0, 66.0));
     assert_eq!(bound.half_extents, Extents::new(23.0, 17.5, 66.0));
     assert_eq!(nif.bound().map(|value| value.center), Some(bound.center));
 }

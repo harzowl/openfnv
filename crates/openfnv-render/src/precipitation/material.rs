@@ -134,7 +134,7 @@ impl PrecipitationMaterial {
         texture: Option<Handle<Image>>,
         snow: bool,
     ) -> Self {
-        let vec3 = |x: f32, y: f32, z: f32| Vec4::new(x, y, z, 0.0);
+        let vec3 = |x: f32, y: f32, z: f32| crate::math::vec4_xyz(x, y, z);
         let eye = geometry
             .placement
             .inverse()
@@ -172,12 +172,12 @@ impl PrecipitationMaterial {
                     geometry.bounds.max.y,
                     geometry.bounds.max.z,
                 ),
-                eye: Vec4::new(eye.x, eye.y, eye.z, 1.0),
-                params: Vec4::new(0.0, geometry.life_span, geometry.rotation_speed, 0.0),
-                cam_up: Vec4::new(0.0, 0.0, 1.0, 0.0),
-                cam_right: Vec4::new(1.0, 0.0, 0.0, 0.0),
+                eye: crate::math::vec4_point(eye.x, eye.y, eye.z),
+                params: Vec4::from_array([0.0, geometry.life_span, geometry.rotation_speed, 0.0]),
+                cam_up: crate::math::vec4_z_axis(),
+                cam_right: crate::math::vec4_x(1.0),
                 ambient: Vec4::from_array(ambient),
-                counts: Vec4::new(f32::from(geometry.particle_count), 0.0, 0.0, 0.0),
+                counts: crate::math::vec4_x(f32::from(geometry.particle_count)),
                 gravity: vec3(geometry.gravity.x, geometry.gravity.y, geometry.gravity.z),
                 spawn_origin: Vec4::new(
                     geometry.spawn_origin.x,
@@ -192,11 +192,10 @@ impl PrecipitationMaterial {
                     geometry.spawn_extent.y,
                     geometry.spawn_extent.z,
                 ),
-                grow_fade: Vec4::new(
+                grow_fade: crate::math::vec4_xyz(
                     grow_fade.grow_time,
                     grow_fade.fade_time,
                     grow_fade.base_scale,
-                    0.0,
                 ),
             },
             base_color_texture: texture,
@@ -213,7 +212,7 @@ impl PrecipitationMaterial {
             .inverse()
             .apply_point(openfnv_core::Position::ZERO);
         self.placement = placement;
-        self.uniform.eye = Vec4::new(eye.x, eye.y, eye.z, 1.0);
+        self.uniform.eye = crate::math::vec4_point(eye.x, eye.y, eye.z);
     }
 
     /// Sets the accumulated animation time in seconds.
@@ -239,8 +238,8 @@ impl PrecipitationMaterial {
         let inverse = self.placement.inverse();
         let right = inverse.apply_direction(camera.right);
         let up = inverse.apply_direction(camera.up);
-        self.uniform.cam_right = Vec4::new(right.x, right.y, right.z, 0.0);
-        self.uniform.cam_up = Vec4::new(up.x, up.y, up.z, 0.0);
+        self.uniform.cam_right = crate::math::vec4_xyz(right.x, right.y, right.z);
+        self.uniform.cam_up = crate::math::vec4_xyz(up.x, up.y, up.z);
     }
 
     /// Returns the uniform block for material tests.

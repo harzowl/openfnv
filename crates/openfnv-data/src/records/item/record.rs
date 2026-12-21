@@ -147,11 +147,7 @@ impl Item {
             ItemKind::Light => self.decode_light_data(data),
             ItemKind::Note => {
                 if data.is_empty() {
-                    return Err(DataError::WrongSize {
-                        signature: DATA,
-                        size: 0,
-                        expected: 1,
-                    });
+                    return Err(DataError::wrong_size(DATA, 0, 1));
                 }
 
                 Ok(())
@@ -168,11 +164,7 @@ impl Item {
         weight: usize,
     ) -> Result<()> {
         if data.len() < 4 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: 4,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), 4));
         }
 
         self.value = i32_value(DATA, data.get(..4).unwrap_or_default())?;
@@ -180,19 +172,19 @@ impl Item {
         if let Some(offset) = health {
             self.health = i32_value(
                 DATA,
-                data.get(offset..offset + 4).ok_or(DataError::WrongSize {
-                    signature: DATA,
-                    size: data.len(),
-                    expected: offset + 4,
-                })?,
+                data.get(offset..offset + 4).ok_or(DataError::wrong_size(
+                    DATA,
+                    data.len(),
+                    offset + 4,
+                ))?,
             )?;
         }
 
-        let bytes = data.get(weight..weight + 4).ok_or(DataError::WrongSize {
-            signature: DATA,
-            size: data.len(),
-            expected: weight + 4,
-        })?;
+        let bytes = data.get(weight..weight + 4).ok_or(DataError::wrong_size(
+            DATA,
+            data.len(),
+            weight + 4,
+        ))?;
         self.weight = f32_value(DATA, bytes)?;
 
         Ok(())
@@ -201,11 +193,7 @@ impl Item {
     /// Reads book value and weight after the flags and skill bytes.
     fn decode_book_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 10 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: 10,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), 10));
         }
 
         self.value = i32_value(DATA, data.get(2..6).unwrap_or_default())?;
@@ -218,11 +206,7 @@ impl Item {
     /// Reads ammo value from its `DATA` payload.
     fn decode_ammo_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 12 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: 12,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), 12));
         }
 
         self.value = i32_value(DATA, data.get(8..12).unwrap_or_default())?;
@@ -233,11 +217,7 @@ impl Item {
     /// Reads the leading value from an inventory `ENIT` payload.
     fn decode_enit_value(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 4 {
-            return Err(DataError::WrongSize {
-                signature: ENIT,
-                size: data.len(),
-                expected: 4,
-            });
+            return Err(DataError::wrong_size(ENIT, data.len(), 4));
         }
 
         self.value = i32_value(ENIT, data.get(..4).unwrap_or_default())?;
@@ -248,11 +228,7 @@ impl Item {
     /// Reads container flags and weight from its `DATA` payload.
     fn decode_container_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 5 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: 5,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), 5));
         }
 
         self.respawns = data[0] & 0x02 != 0;
@@ -266,11 +242,7 @@ impl Item {
     /// Reads light value and weight from its `DATA` payload.
     fn decode_light_data(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 32 {
-            return Err(DataError::WrongSize {
-                signature: DATA,
-                size: data.len(),
-                expected: 32,
-            });
+            return Err(DataError::wrong_size(DATA, data.len(), 32));
         }
 
         self.value = i32_value(DATA, data.get(24..28).unwrap_or_default())?;
@@ -285,11 +257,11 @@ impl Item {
         match self.kind {
             ItemKind::Armor => {
                 if data.len() < 4 || (data.len() > 4 && data.len() < 8) {
-                    return Err(DataError::WrongSize {
-                        signature: DNAM,
-                        size: data.len(),
-                        expected: if data.len() < 4 { 4 } else { 8 },
-                    });
+                    return Err(DataError::wrong_size(
+                        DNAM,
+                        data.len(),
+                        if data.len() < 4 { 4 } else { 8 },
+                    ));
                 }
 
                 let rating = i16::from_le_bytes([data[0], data[1]]);
@@ -312,11 +284,7 @@ impl Item {
     /// Decodes biped slots and armor class flags from `BMDT`.
     fn decode_biped(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 5 {
-            return Err(DataError::WrongSize {
-                signature: BMDT,
-                size: data.len(),
-                expected: 5,
-            });
+            return Err(DataError::wrong_size(BMDT, data.len(), 5));
         }
 
         self.biped_slots = u32_value(BMDT, data.get(..4).unwrap_or_default())?;
@@ -332,11 +300,7 @@ impl Item {
     /// Decodes ammunition weight from `DAT2`.
     fn decode_ammo_extra(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < 12 {
-            return Err(DataError::WrongSize {
-                signature: DAT2,
-                size: data.len(),
-                expected: 12,
-            });
+            return Err(DataError::wrong_size(DAT2, data.len(), 12));
         }
 
         self.weight = f32_value(DAT2, data.get(8..12).unwrap_or_default())?;
@@ -347,11 +311,7 @@ impl Item {
     /// Appends one `CNTO` container item entry.
     fn decode_container_item(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
         if data.len() < 8 {
-            return Err(DataError::WrongSize {
-                signature,
-                size: data.len(),
-                expected: 8,
-            });
+            return Err(DataError::wrong_size(signature, data.len(), 8));
         }
 
         let item = FormId::from_raw(u32_value(signature, data.get(..4).unwrap_or_default())?);

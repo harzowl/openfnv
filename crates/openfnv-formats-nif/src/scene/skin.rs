@@ -57,7 +57,7 @@ impl Nif {
             return Ok(None);
         }
 
-        let mut cursor = Cursor::new(self.block_body(block), 0);
+        let mut cursor = Cursor::start(self.block_body(block));
         let data_ref = optional_ref(&mut cursor, self)?;
         let _partition = optional_ref(&mut cursor, self)?;
         let _skeleton_root = optional_ref(&mut cursor, self)?;
@@ -95,7 +95,7 @@ impl Nif {
         }
 
         self.parse_skin_data(
-            Cursor::new(self.block_body(data_block), 0),
+            Cursor::start(self.block_body(data_block)),
             names,
             vertex_count,
         )

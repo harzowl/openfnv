@@ -96,13 +96,8 @@ impl ScriptRuntime {
         speaker: Option<FormId>,
         listener: Option<FormId>,
     ) -> bool {
-        let host = HostAdapter {
-            world,
-            view,
-            shared: &mut self.shared,
-            seconds_passed: 0.0,
-            processor_count: self.processor_count,
-        };
+        let host =
+            HostAdapter::with_default_timing(world, view, &mut self.shared, self.processor_count);
         let subject = match condition.run_on {
             1 => listener,
             2 | 3 => condition.reference,

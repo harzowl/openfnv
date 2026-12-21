@@ -140,12 +140,12 @@ pub(super) fn region_weather_world() -> (World, FormHandle, FormHandle) {
 fn region_weather_overrides_the_climate() {
     let (world, space, climate) = region_weather_world();
     let inside = world
-        .weather_at(climate, space, Position::new(5.0, 5.0, 0.0))
+        .weather_at(climate, space, Position::from_xy(5.0, 5.0))
         .expect("inside");
     assert_eq!(inside.editor_id.as_deref(), Some("Region"));
 
     let outside = world
-        .weather_at(climate, space, Position::new(20.0, 5.0, 0.0))
+        .weather_at(climate, space, Position::from_xy(20.0, 5.0))
         .expect("outside");
     assert_eq!(outside.editor_id.as_deref(), Some("Climate"));
 }

@@ -144,26 +144,16 @@ impl Plugin {
         let data_size = u32_le(&prefix, 4)?;
         let total = HEADER_SIZE
             .checked_add(
-                usize::try_from(data_size).map_err(|_| EsmError::RecordOverrun {
-                    offset: 0,
-                    size: data_size,
-                })?,
+                usize::try_from(data_size)
+                    .map_err(|_| EsmError::record_overrun_at_start(data_size))?,
             )
-            .ok_or(EsmError::RecordOverrun {
-                offset: 0,
-                size: data_size,
-            })?;
+            .ok_or(EsmError::record_overrun_at_start(data_size))?;
 
-        let total_len = u64::try_from(total).map_err(|_| EsmError::RecordOverrun {
-            offset: 0,
-            size: data_size,
-        })?;
+        let total_len =
+            u64::try_from(total).map_err(|_| EsmError::record_overrun_at_start(data_size))?;
 
         if total_len > file_len {
-            return Err(EsmError::RecordOverrun {
-                offset: 0,
-                size: data_size,
-            });
+            return Err(EsmError::record_overrun_at_start(data_size));
         }
 
         let mut header_bytes = vec![0u8; total];

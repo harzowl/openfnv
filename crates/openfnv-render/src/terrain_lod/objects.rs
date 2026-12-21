@@ -378,10 +378,10 @@ mod tests {
     fn test_mesh(segments: Vec<Segment>) -> Mesh {
         let mut geometry = crate::tests::geometry();
         geometry.positions = vec![
-            Position::new(0.0, 0.0, 0.0),
-            Position::new(1.0, 0.0, 0.0),
-            Position::new(0.0, 1.0, 0.0),
-            Position::new(1.0, 1.0, 0.0),
+            Position::from_xz(0.0, 0.0),
+            Position::from_xz(1.0, 0.0),
+            Position::from_xy(0.0, 1.0),
+            Position::from_xy(1.0, 1.0),
         ];
         geometry.indices = vec![0, 1, 2, 1, 3, 2];
         geometry.bound_radius = 1.0;

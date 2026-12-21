@@ -145,7 +145,7 @@ impl Nif {
             return Err(NifError::MissingFormatLine);
         }
 
-        let mut cursor = Cursor::new(&bytes[..], line_end + 1);
+        let mut cursor = Cursor::with_offset(&bytes[..], line_end + 1);
         let version = cursor.u32()?;
         let endian = cursor.u8()?;
         let user_version = cursor.u32()?;

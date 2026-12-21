@@ -39,7 +39,7 @@ impl SkyAtmosphereMaterial {
     pub(crate) fn new(depth_bias: f32) -> Self {
         Self {
             uniform: SkyAtmosphereUniform {
-                tint: Vec4::new(1.0, 1.0, 1.0, 1.0),
+                tint: crate::math::vec4_rgba(1.0, 1.0, 1.0, 1.0),
             },
             depth_bias,
         }
@@ -101,7 +101,10 @@ mod tests {
     fn carries_sort_bias_and_alpha_blending() {
         let material = SkyAtmosphereMaterial::new(-2_000_000.0);
 
-        assert_eq!(material.uniform.tint, Vec4::new(1.0, 1.0, 1.0, 1.0));
+        assert_eq!(
+            material.uniform.tint,
+            crate::math::vec4_rgba(1.0, 1.0, 1.0, 1.0)
+        );
         assert_eq!(material.alpha_mode(), AlphaMode::Blend);
         assert_eq!(material.depth_bias(), -2_000_000.0);
     }

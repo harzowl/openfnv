@@ -363,7 +363,7 @@ fn decodes_image_space_modifier_colour_keys() {
     assert!((middle.alpha - 0.25).abs() < 1e-6);
     assert_eq!(
         modifier.fade_at(Seconds::new(2.0)),
-        Rgba::new(1.0, 1.0, 1.0, 0.0)
+        Rgba::transparent_white()
     );
 }
 

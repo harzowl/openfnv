@@ -213,10 +213,9 @@ fn sample_volume(
     transform: &PrecipitationTransform,
 ) -> Option<Position> {
     let point = match volume {
-        PrecipitationVolume::Box { width, height, .. } => Position::new(
+        PrecipitationVolume::Box { width, height, .. } => Position::from_xy(
             width * (random.unit() - HALF_OFFSET),
             height * (random.unit() - HALF_OFFSET),
-            0.0,
         ),
         PrecipitationVolume::Sphere { radius, .. } => {
             let distance = radius * random.unit();

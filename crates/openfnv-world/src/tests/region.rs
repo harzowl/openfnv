@@ -61,7 +61,7 @@ fn selected_cell_region(world: &mut World, space: FormHandle, regions: Vec<u32>)
     let cell = cell_with_regions(world, space, regions);
 
     world
-        .cell_region_at(cell, space, Position::new(5.0, 5.0, 0.0))
+        .cell_region_at(cell, space, Position::from_xy(5.0, 5.0))
         .and_then(|region| region.editor_id.clone())
 }
 
@@ -83,13 +83,13 @@ fn finds_the_highest_weight_region_containing_a_point() {
         .expect("region");
 
     let region = world
-        .region_at(space, Position::new(5.0, 5.0, 0.0))
+        .region_at(space, Position::from_xy(5.0, 5.0))
         .expect("inside region");
 
     assert_eq!(region.editor_id.as_deref(), Some("TestRegion"));
     assert!(
         world
-            .region_at(space, Position::new(20.0, 5.0, 0.0))
+            .region_at(space, Position::from_xy(20.0, 5.0))
             .is_none()
     );
 }
@@ -152,10 +152,10 @@ fn region_selection_does_not_use_regions_outside_the_cell_list() {
 
     let cell = cell_with_regions(&mut world, space, vec![0x810]);
     let in_cell = world
-        .cell_region_at(cell, space, Position::new(5.0, 5.0, 0.0))
+        .cell_region_at(cell, space, Position::from_xy(5.0, 5.0))
         .and_then(|region| region.editor_id.as_deref());
     let geometric = world
-        .region_at(space, Position::new(5.0, 5.0, 0.0))
+        .region_at(space, Position::from_xy(5.0, 5.0))
         .and_then(|region| region.editor_id.as_deref());
 
     assert_eq!(in_cell, Some("Region820"));
@@ -181,8 +181,8 @@ fn active_regions_supply_imposter_references_from_the_cell_list() {
     world.set_region(other_space, other_data).expect("other");
 
     let cell = cell_with_regions(&mut world, space, vec![0x820, 0x822]);
-    let active = world.cell_imposter_refs_at(cell, space, Position::new(5.0, 5.0, 0.0));
-    let outside = world.cell_imposter_refs_at(cell, space, Position::new(20.0, 5.0, 0.0));
+    let active = world.cell_imposter_refs_at(cell, space, Position::from_xy(5.0, 5.0));
+    let outside = world.cell_imposter_refs_at(cell, space, Position::from_xy(20.0, 5.0));
 
     assert_eq!(active, [id(0xa00), id(0xa01)]);
     assert!(outside.is_empty());

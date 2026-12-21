@@ -200,11 +200,7 @@ impl Race {
     /// Decodes the male and female default voice links from `VTCK`.
     fn apply_voices(&mut self, data: &[u8]) -> Result<()> {
         if data.len() < VOICE_BYTES {
-            return Err(DataError::WrongSize {
-                signature: VTCK,
-                size: data.len(),
-                expected: VOICE_BYTES,
-            });
+            return Err(DataError::wrong_size(VTCK, data.len(), VOICE_BYTES));
         }
 
         let male = u32_value(VTCK, &data[..4])?;

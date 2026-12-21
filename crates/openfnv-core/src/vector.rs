@@ -25,6 +25,18 @@ impl Position {
         Self { x, y, z }
     }
 
+    /// Builds a position in the horizontal XZ plane at zero Y.
+    #[must_use]
+    pub const fn from_xz(x: f32, z: f32) -> Self {
+        Self { x, y: 0.0, z }
+    }
+
+    /// Builds a position in the vertical XY plane at zero Z.
+    #[must_use]
+    pub const fn from_xy(x: f32, y: f32) -> Self {
+        Self { x, y, z: 0.0 }
+    }
+
     /// Returns this position scaled about the origin.
     #[must_use]
     pub fn scaled(self, factor: f32) -> Self {
@@ -100,6 +112,30 @@ pub struct Direction {
 impl Direction {
     /// The zero direction.
     pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
+
+    /// Returns the unit direction along the Y axis.
+    #[must_use]
+    pub const fn y_axis() -> Self {
+        Self::new(0.0, 1.0, 0.0)
+    }
+
+    /// Returns the unit direction along the Z axis.
+    #[must_use]
+    pub const fn z_axis() -> Self {
+        Self::new(0.0, 0.0, 1.0)
+    }
+
+    /// Builds a direction in the horizontal XZ plane at zero Y.
+    #[must_use]
+    pub const fn from_xz(x: f32, z: f32) -> Self {
+        Self::new(x, 0.0, z)
+    }
+
+    /// Builds a direction in the vertical XY plane at zero Z.
+    #[must_use]
+    pub const fn from_xy(x: f32, y: f32) -> Self {
+        Self::new(x, y, 0.0)
+    }
 
     /// Builds a direction from its named components.
     #[must_use]

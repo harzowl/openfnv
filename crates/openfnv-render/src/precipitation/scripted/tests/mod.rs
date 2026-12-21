@@ -18,7 +18,7 @@ fn places_activator_relative_to_the_camera_eye() {
     assert_eq!(placement.translation, Offset::new(10.0, 20.0, 30.0));
     assert_eq!(placement.scale, 2.0);
 
-    let rotated = placement.apply_direction(Direction::new(1.0, 0.0, 0.0));
+    let rotated = placement.apply_direction(Direction::from_xy(1.0, 0.0));
     assert!((rotated.x - 0.0).abs() < 1e-5);
     assert!((rotated.y + 1.0).abs() < 1e-5);
 }

@@ -161,11 +161,11 @@ impl Reference {
                 XSRF => special_render_flags = u32_value(signature, data)?,
                 XESP => {
                     if data.len() < ENABLE_PARENT_BYTES {
-                        return Err(DataError::WrongSize {
+                        return Err(DataError::wrong_size(
                             signature,
-                            size: data.len(),
-                            expected: ENABLE_PARENT_BYTES,
-                        });
+                            data.len(),
+                            ENABLE_PARENT_BYTES,
+                        ));
                     }
 
                     enable_parent = Some(EnableParent {
@@ -182,11 +182,7 @@ impl Reference {
                 XRNK => faction_rank = i32_value(signature, data)?,
                 XLOC => {
                     if data.len() < 9 {
-                        return Err(DataError::WrongSize {
-                            signature,
-                            size: data.len(),
-                            expected: 9,
-                        });
+                        return Err(DataError::wrong_size(signature, data.len(), 9));
                     }
 
                     let key = u32_value(signature, &data[4..8])?;
@@ -204,11 +200,7 @@ impl Reference {
                 }
                 XTEL => {
                     if data.len() < 32 {
-                        return Err(DataError::WrongSize {
-                            signature,
-                            size: data.len(),
-                            expected: 32,
-                        });
+                        return Err(DataError::wrong_size(signature, data.len(), 32));
                     }
 
                     teleport = Some(Teleport {

@@ -1,5 +1,10 @@
 //! Generic linked slider controls for in-game settings pages.
 
+use crate::ui::{
+    absolute_position, center_align, center_justify, column_flex, full_percent, grow_flex,
+    no_flex_shrink, row_flex, zero_px,
+};
+
 use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
@@ -68,8 +73,8 @@ pub(crate) fn spawn(
 ) {
     parent
         .spawn(Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
+            width: full_percent(),
+            flex_direction: column_flex(),
             row_gap: Val::Px(4.0),
             ..Node::default()
         })
@@ -88,16 +93,16 @@ fn spawn_header(
 ) {
     parent
         .spawn(Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
+            width: full_percent(),
+            flex_direction: row_flex(),
             justify_content: JustifyContent::SpaceBetween,
-            align_items: AlignItems::Center,
+            align_items: center_align(),
             ..Node::default()
         })
         .with_children(|line| {
             line.spawn(crate::ui::text(&control.label, 16.0));
             line.spawn((
-                Text::new(""),
+                Text::default(),
                 crate::ui::font(14.0),
                 TextColor(Color::WHITE),
                 InGameSliderText {
@@ -113,16 +118,16 @@ fn spawn_header(
 fn spawn_track(parent: &mut ChildSpawnerCommands<'_>, setting: InGameSetting, range: SliderRange) {
     parent
         .spawn(Node {
-            width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
+            width: full_percent(),
+            flex_direction: row_flex(),
+            align_items: center_align(),
             column_gap: Val::Px(8.0),
             ..Node::default()
         })
         .with_children(|row| {
             row.spawn((
                 Node {
-                    flex_grow: 1.0,
+                    flex_grow: grow_flex(),
                     height: Val::Px(SLIDER_HEIGHT),
                     ..Node::default()
                 },
@@ -146,11 +151,11 @@ fn spawn_reset_button(parent: &mut ChildSpawnerCommands<'_>, setting: InGameSett
     parent
         .spawn((
             Node {
-                flex_shrink: 0.0,
+                flex_shrink: no_flex_shrink(),
                 height: Val::Px(SLIDER_HEIGHT),
                 padding: UiRect::horizontal(Val::Px(8.0)),
-                justify_content: JustifyContent::Center,
-                align_items: AlignItems::Center,
+                justify_content: center_justify(),
+                align_items: center_align(),
                 ..Node::default()
             },
             BackgroundColor(BUTTON_BACKGROUND),
@@ -167,9 +172,9 @@ fn slider_fill_node() -> Node {
     Node {
         height: Val::Percent(100.0),
         width: Val::Percent(0.0),
-        top: Val::Px(0.0),
-        left: Val::Px(0.0),
-        position_type: PositionType::Absolute,
+        top: zero_px(),
+        left: zero_px(),
+        position_type: absolute_position(),
         ..Node::default()
     }
 }

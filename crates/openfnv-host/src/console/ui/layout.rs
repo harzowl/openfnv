@@ -1,5 +1,10 @@
 //! Spawn helpers for console scrollbar and suggestion popup nodes.
 
+use crate::ui::{
+    absolute_position, column_flex, full_percent, grow_flex, hidden_display, no_flex_shrink,
+    zero_px,
+};
+
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -31,12 +36,12 @@ pub(super) fn spawn_scrollbar(viewport: &mut ChildSpawnerCommands<'_>) {
     viewport
         .spawn((
             Node {
-                position_type: PositionType::Absolute,
+                position_type: absolute_position(),
                 right: Val::Px(0.0),
-                top: Val::Px(0.0),
+                top: zero_px(),
                 bottom: Val::Px(0.0),
                 width: Val::Px(SCROLLBAR_HIT_WIDTH),
-                display: Display::None,
+                display: hidden_display(),
                 ..Node::default()
             },
             RelativeCursorPosition::default(),
@@ -49,7 +54,7 @@ pub(super) fn spawn_scrollbar(viewport: &mut ChildSpawnerCommands<'_>) {
                     right: Val::Px(SCROLLBAR_RIGHT_INSET),
                     width: Val::Px(SCROLLBAR_WIDTH),
                     height: Val::Percent(10.0),
-                    display: Display::None,
+                    display: hidden_display(),
                     ..absolute_node(Val::Px(0.0), Val::Px(0.0))
                 },
                 BackgroundColor(SCROLLBAR_IDLE),
@@ -64,11 +69,11 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
     root.spawn((
         Node {
             align_self: AlignSelf::FlexStart,
-            max_width: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
+            max_width: full_percent(),
+            flex_direction: column_flex(),
+            flex_shrink: no_flex_shrink(),
             row_gap: Val::Px(2.0),
-            display: Display::None,
+            display: hidden_display(),
             ..Node::default()
         },
         BackgroundColor(POPUP_BACKGROUND),
@@ -78,10 +83,10 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
         popup
             .spawn((
                 Node {
-                    width: Val::Percent(100.0),
+                    width: full_percent(),
                     height: Val::Px(0.0),
                     overflow: Overflow::clip(),
-                    display: Display::None,
+                    display: hidden_display(),
                     ..Node::default()
                 },
                 RelativeCursorPosition::default(),
@@ -121,9 +126,9 @@ pub(super) fn spawn_suggestions(root: &mut ChildSpawnerCommands<'_>) {
 /// Builds the hidden selected-row highlight inside the suggestion list.
 fn suggestion_highlight_node() -> Node {
     Node {
-        width: Val::Percent(100.0),
+        width: full_percent(),
         height: Val::Px(CONSOLE_LINE_HEIGHT),
-        display: Display::None,
+        display: hidden_display(),
         ..absolute_node(Val::Px(0.0), Val::Px(0.0))
     }
 }
@@ -168,8 +173,8 @@ pub(super) fn spawn_resize_handle(root: &mut ChildSpawnerCommands<'_>) {
 /// Builds an absolute full-width bar anchored to the top edge.
 fn top_bar_node(top: f32, height: f32) -> Node {
     Node {
-        position_type: PositionType::Absolute,
-        left: Val::Px(0.0),
+        position_type: absolute_position(),
+        left: zero_px(),
         right: Val::Px(0.0),
         top: Val::Px(top),
         height: Val::Px(height),
@@ -181,8 +186,8 @@ fn top_bar_node(top: f32, height: f32) -> Node {
 pub(super) fn spawn_output_viewport(root: &mut ChildSpawnerCommands<'_>) {
     root.spawn((
         Node {
-            width: Val::Percent(100.0),
-            flex_grow: 1.0,
+            width: full_percent(),
+            flex_grow: grow_flex(),
             min_height: Val::Px(0.0),
             overflow: Overflow::clip(),
             ..Node::default()
@@ -227,13 +232,13 @@ fn spawn_output_markers(viewport: &mut ChildSpawnerCommands<'_>) {
     for row in 0..OUTPUT_MARKER_POOL {
         viewport.spawn((
             Node {
-                position_type: PositionType::Absolute,
-                left: Val::Px(0.0),
-                top: Val::Px(0.0),
+                position_type: absolute_position(),
+                left: zero_px(),
+                top: zero_px(),
                 width: Val::Px(OUTPUT_MARKER_SIZE),
                 height: Val::Px(OUTPUT_MARKER_SIZE),
                 border_radius: BorderRadius::all(Val::Percent(50.0)),
-                display: Display::None,
+                display: hidden_display(),
                 ..Node::default()
             },
             BackgroundColor(Color::NONE),
@@ -247,7 +252,7 @@ fn spawn_input_prompt(row: &mut ChildSpawnerCommands<'_>) {
     for (top, rotation) in [(4.0, -0.65), (9.0, 0.65)] {
         row.spawn((
             Node {
-                position_type: PositionType::Absolute,
+                position_type: absolute_position(),
                 left: Val::Px(5.0),
                 top: Val::Px(top),
                 width: Val::Px(2.0),
