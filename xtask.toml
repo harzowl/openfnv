@@ -1,3 +1,13 @@
 # Shared repo-kit check configuration. Omitted keys keep strict defaults.
 roots = ["apps", "crates", "xtask"]
 scalability_exempt_prefixes = ["crates/openfnv-test-support", "xtask"]
+
+# Function ownership checks are enabled after the reviewed rollout.
+check_function_ownership = true
+
+# Bevy system entry points take framework SystemParam inputs whose generic lifetime
+# prevents registering an associated method as a system; these two modules keep module-level systems.
+ownership_exempt_prefixes = [
+  "crates/openfnv-render/src/precipitation/mod.rs",
+  "crates/openfnv-render/src/sky/dome/mod.rs",
+]
