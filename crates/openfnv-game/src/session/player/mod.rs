@@ -6,7 +6,7 @@ pub(crate) mod fly;
 mod physics;
 mod state;
 
+pub use access::MouseMotion;
 pub(crate) use access::player_rotation;
-pub use access::{MouseMotion, mouse_look};
 pub(crate) use character::character_config;
 pub(crate) use state::PlayerState;

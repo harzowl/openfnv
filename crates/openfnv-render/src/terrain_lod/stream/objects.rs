@@ -14,8 +14,7 @@ use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::fade::AlphaFade;
 use crate::settings::RenderSettings;
-use assets::{release_object_block, spawn_prepared_block};
-use cells::loaded_cells;
+use assets::release_object_block;
 
 /// Distant-object blocks spawned per frame after the first window.
 const OBJECT_BLOCK_SPAWN_PER_FRAME: usize = 1;
@@ -250,7 +249,7 @@ impl ObjectLodStream {
             }
 
             let spawned_block =
-                spawn_prepared_block(commands, meshes, materials, images, &block, coverage);
+                SpawnedObjectBlock::spawn(commands, meshes, materials, images, &block, coverage);
             self.staged.insert(block.key, spawned_block);
             spawned += 1;
         }
@@ -416,7 +415,7 @@ pub(crate) fn stream_object_lod(
     let coverage = settings
         .as_deref()
         .is_some_and(RenderSettings::transparency_coverage);
-    let loaded = loaded_cells(host.as_deref(), scene.as_deref());
+    let loaded = CellCoordinate::loaded(host.as_deref(), scene.as_deref());
 
     stream.spawn_pending(
         &mut commands,

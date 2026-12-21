@@ -4,8 +4,6 @@ use openfnv_core::{FormId, TransformMatrix};
 use openfnv_data::RecordKind;
 use openfnv_world::World;
 
-use crate::transform::{multiply, placement_transform, reference_transform};
-
 /// One model placement captured from a placed reference or collection part.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelPlacement {
@@ -26,6 +24,47 @@ pub struct ModelPlacement {
 
     /// Whether this placement belongs to a runtime actor rendered separately.
     pub actor: bool,
+}
+
+/// World-derived model placement helpers attached to the loaded world.
+pub trait WorldPlacementExt {
+    /// Appends one reference's static and collection model placements to `out`.
+    ///
+    /// Other record kinds and references without a model contribute nothing.
+    fn reference_placements(
+        &self,
+        reference: &openfnv_world::Reference,
+        out: &mut Vec<ModelPlacement>,
+    );
+
+    /// Returns the bind-pose race meshes for one humanoid sex.
+    #[must_use]
+    fn race_actor_models(&self, race: FormId, female: bool) -> Vec<String>;
+
+    /// Appends enabled reference placements of one cell in reference order.
+    ///
+    /// Returns `false` when `cancelled` stops collection before completion.
+    fn cell_reference_placements(
+        &self,
+        cell: &openfnv_world::Cell,
+        out: &mut Vec<ModelPlacement>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> bool;
+}
+
+/// Lookup helpers for assembled race actor render parts.
+pub trait RaceActorPartsExt {
+    /// Returns the head model path of a composed actor part list.
+    #[must_use]
+    fn head_model(&self) -> Option<&str>;
+}
+
+impl RaceActorPartsExt for [RaceActorPart] {
+    fn head_model(&self) -> Option<&str> {
+        self.iter()
+            .find(|part| part.kind == ActorPartKind::Head)
+            .map(|part| part.model.as_str())
+    }
 }
 
 /// Bone model and node name used to place an attached actor part.
@@ -67,33 +106,112 @@ pub struct RaceActorPart {
     pub bone_attachment: Option<BoneAttachment>,
 }
 
-/// Collects one reference's static and collection model placements.
-///
-/// Other record kinds and references without a model contribute nothing.
-pub fn reference_placements(
-    world: &World,
-    reference: &openfnv_world::Reference,
-    out: &mut Vec<ModelPlacement>,
-) {
-    let Some(form) = world.form_data(reference.base()) else {
-        return;
-    };
-    let Some(owner) = world.form_data(reference.form()).map(|value| value.id()) else {
-        return;
-    };
-    let imposter = reference.data().is_imposter();
+impl RaceActorPart {
+    /// Builds one actor hair part attached to the supplied head model.
+    #[must_use]
+    pub fn from_hair(world: &World, hair_style: FormId, head_model: &str) -> Option<Self> {
+        let model = world.hair_by_form(hair_style)?.model.as_deref()?;
 
-    match form.kind() {
-        RecordKind::Static | RecordKind::Door => {
-            push_static_placement(world, reference, owner, imposter, out);
+        if !is_renderable_actor_model(model) {
+            return None;
         }
-        RecordKind::StaticCollection => {
-            collection_placements(world, reference, owner, imposter, out);
+
+        Some(Self {
+            kind: ActorPartKind::Hair,
+            model: model.to_string(),
+            bone_attachment: Some(BoneAttachment {
+                model: head_model.to_string(),
+                bone: "Bip01 Head".to_string(),
+            }),
+        })
+    }
+
+    /// Returns the bind-pose race parts and bone attachments for one humanoid sex.
+    ///
+    /// The head mesh is the base. Remaining head slots (mouth, teeth, tongue and
+    /// eyes) attach to its `Bip01 Head` bone. The upper body and both hands are
+    /// placed directly. Non-mesh body texture bases are skipped.
+    #[must_use]
+    pub fn for_race(world: &World, race: FormId, female: bool) -> Vec<Self> {
+        let Some(race) = world.race_by_form(race) else {
+            return Vec::new();
+        };
+        let (head_parts, body_parts) = if female {
+            (&race.female_head_parts, &race.female_body_parts)
+        } else {
+            (&race.male_head_parts, &race.male_body_parts)
+        };
+        let head_model = head_parts
+            .iter()
+            .find(|part| part.index == 0)
+            .and_then(|part| part.model.as_deref())
+            .filter(|model| is_renderable_actor_model(model));
+        let mut parts = Vec::new();
+
+        push_head_part(&mut parts, head_model);
+        push_face_parts(&mut parts, head_parts, head_model);
+        push_body_parts(&mut parts, body_parts);
+
+        parts
+    }
+}
+
+impl WorldPlacementExt for World {
+    fn reference_placements(
+        &self,
+        reference: &openfnv_world::Reference,
+        out: &mut Vec<ModelPlacement>,
+    ) {
+        let Some(form) = self.form_data(reference.base()) else {
+            return;
+        };
+        let Some(owner) = self.form_data(reference.form()).map(|value| value.id()) else {
+            return;
+        };
+        let imposter = reference.data().is_imposter();
+
+        match form.kind() {
+            RecordKind::Static | RecordKind::Door => {
+                push_static_placement(self, reference, owner, imposter, out);
+            }
+            RecordKind::StaticCollection => {
+                collection_placements(self, reference, owner, imposter, out);
+            }
+            RecordKind::ActorBase => {
+                actor_placements(self, reference, owner, imposter, out);
+            }
+            _ => {}
         }
-        RecordKind::ActorBase => {
-            actor_placements(world, reference, owner, imposter, out);
+    }
+
+    fn race_actor_models(&self, race: FormId, female: bool) -> Vec<String> {
+        RaceActorPart::for_race(self, race, female)
+            .into_iter()
+            .map(|part| part.model)
+            .collect()
+    }
+
+    fn cell_reference_placements(
+        &self,
+        cell: &openfnv_world::Cell,
+        out: &mut Vec<ModelPlacement>,
+        cancelled: &dyn Fn() -> bool,
+    ) -> bool {
+        for reference_handle in cell.references() {
+            if cancelled() {
+                return false;
+            }
+
+            if !self.reference_enabled(*reference_handle) {
+                continue;
+            }
+
+            if let Some(reference) = self.reference(*reference_handle) {
+                self.reference_placements(reference, out);
+            }
         }
-        _ => {}
+
+        true
     }
 }
 
@@ -117,7 +235,7 @@ fn push_static_placement(
         owner,
         imposter,
         model: model.to_string(),
-        transform: reference_transform(reference.data()),
+        transform: reference.data().world_transform(),
         bone_attachment: None,
         actor: false,
     });
@@ -149,16 +267,16 @@ fn actor_placements(
     let Some(race) = actor.race else {
         return;
     };
-    let transform = reference_transform(reference.data());
-    let parts = race_actor_parts(world, race, actor.is_female());
-    let head = actor_head_model(&parts).map(str::to_string);
+    let transform = reference.data().world_transform();
+    let parts = RaceActorPart::for_race(world, race, actor.is_female());
+    let head = parts.head_model().map(str::to_string);
 
     for part in parts {
         push_actor_part(out, owner, imposter, transform, part);
     }
 
     if let (Some(head), Some(hair_style)) = (head, actor.hair)
-        && let Some(part) = hair_actor_part(world, hair_style, &head)
+        && let Some(part) = RaceActorPart::from_hair(world, hair_style, &head)
     {
         push_actor_part(out, owner, imposter, transform, part);
     }
@@ -180,76 +298,6 @@ fn push_actor_part(
         bone_attachment: part.bone_attachment,
         actor: true,
     });
-}
-
-/// Returns the head model path of a composed actor part list.
-#[must_use]
-pub fn actor_head_model(parts: &[RaceActorPart]) -> Option<&str> {
-    parts
-        .iter()
-        .find(|part| part.kind == ActorPartKind::Head)
-        .map(|part| part.model.as_str())
-}
-
-/// Builds one actor hair part attached to the supplied head model.
-#[must_use]
-pub fn hair_actor_part(
-    world: &World,
-    hair_style: FormId,
-    head_model: &str,
-) -> Option<RaceActorPart> {
-    let model = world.hair_by_form(hair_style)?.model.as_deref()?;
-
-    if !is_renderable_actor_model(model) {
-        return None;
-    }
-
-    Some(RaceActorPart {
-        kind: ActorPartKind::Hair,
-        model: model.to_string(),
-        bone_attachment: Some(BoneAttachment {
-            model: head_model.to_string(),
-            bone: "Bip01 Head".to_string(),
-        }),
-    })
-}
-
-/// Returns the bind-pose race meshes for one humanoid sex.
-#[must_use]
-pub fn race_actor_models(world: &World, race: FormId, female: bool) -> Vec<String> {
-    race_actor_parts(world, race, female)
-        .into_iter()
-        .map(|part| part.model)
-        .collect()
-}
-
-/// Returns the bind-pose race parts and bone attachments for one humanoid sex.
-///
-/// The head mesh is the base. Remaining head slots (mouth, teeth, tongue and
-/// eyes) attach to its `Bip01 Head` bone. The upper body and both hands are
-/// placed directly. Non-mesh body texture bases are skipped.
-#[must_use]
-pub fn race_actor_parts(world: &World, race: FormId, female: bool) -> Vec<RaceActorPart> {
-    let Some(race) = world.race_by_form(race) else {
-        return Vec::new();
-    };
-    let (head_parts, body_parts) = if female {
-        (&race.female_head_parts, &race.female_body_parts)
-    } else {
-        (&race.male_head_parts, &race.male_body_parts)
-    };
-    let head_model = head_parts
-        .iter()
-        .find(|part| part.index == 0)
-        .and_then(|part| part.model.as_deref())
-        .filter(|model| is_renderable_actor_model(model));
-    let mut parts = Vec::new();
-
-    push_head_part(&mut parts, head_model);
-    push_face_parts(&mut parts, head_parts, head_model);
-    push_body_parts(&mut parts, body_parts);
-
-    parts
 }
 
 /// Appends the base head mesh when it names a renderable model.
@@ -323,32 +371,6 @@ fn is_renderable_actor_model(model: &str) -> bool {
     !is_debug_model(model) && normalized.ends_with(".nif")
 }
 
-/// Appends enabled reference placements of one cell in reference order.
-///
-/// Returns `false` when `cancelled` stops collection before completion.
-pub fn cell_reference_placements(
-    world: &World,
-    cell: &openfnv_world::Cell,
-    out: &mut Vec<ModelPlacement>,
-    cancelled: &dyn Fn() -> bool,
-) -> bool {
-    for reference_handle in cell.references() {
-        if cancelled() {
-            return false;
-        }
-
-        if !world.reference_enabled(*reference_handle) {
-            continue;
-        }
-
-        if let Some(reference) = world.reference(*reference_handle) {
-            reference_placements(world, reference, out);
-        }
-    }
-
-    true
-}
-
 /// Appends every part placement of one static collection.
 fn collection_placements(
     world: &World,
@@ -360,7 +382,7 @@ fn collection_placements(
     let Some(collection) = world.static_collection_data(reference.base()) else {
         return;
     };
-    let base = reference_transform(reference.data());
+    let base = reference.data().world_transform();
 
     for part in &collection.parts {
         let Some(form) = world.form(part.base) else {
@@ -379,7 +401,7 @@ fn collection_placements(
                 owner,
                 imposter,
                 model: model.to_string(),
-                transform: multiply(&base, &placement_transform(placement)),
+                transform: base.multiply(&placement.local_transform()),
                 bone_attachment: None,
                 actor: false,
             });

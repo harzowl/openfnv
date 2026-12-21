@@ -212,15 +212,15 @@ pub(crate) struct ColliderCastHit {
     pub(crate) hit: ShapeCastHit,
 }
 
-/// Builds the query filter that skips the character capsule and sensors.
-pub(crate) fn character_query_filter(character: &Character) -> QueryFilter<'static> {
-    QueryFilter::default()
-        .exclude_collider(character.collider)
-        .exclude_rigid_body(character.body)
-        .exclude_sensors()
-}
-
 impl Character {
+    /// Builds the query filter that skips the character capsule and sensors.
+    pub(crate) fn query_filter(&self) -> QueryFilter<'static> {
+        QueryFilter::default()
+            .exclude_collider(self.collider)
+            .exclude_rigid_body(self.body)
+            .exclude_sensors()
+    }
+
     /// Returns the eye offset above the capsule centre.
     #[must_use]
     pub const fn eye_height(&self) -> f32 {
@@ -307,7 +307,7 @@ impl PhysicsWorld {
             self.narrow_phase.query_dispatcher(),
             &self.bodies,
             &self.colliders,
-            character_query_filter(character),
+            character.query_filter(),
         )
     }
 
@@ -322,7 +322,7 @@ impl PhysicsWorld {
         options: ShapeCastOptions,
     ) -> Option<ColliderCastHit> {
         let predicate = |handle: ColliderHandle, _: &Collider| !ignored.contains(&handle);
-        let filter = character_query_filter(character).predicate(&predicate);
+        let filter = character.query_filter().predicate(&predicate);
         let pipeline = self.broad_phase.as_query_pipeline(
             self.narrow_phase.query_dispatcher(),
             &self.bodies,

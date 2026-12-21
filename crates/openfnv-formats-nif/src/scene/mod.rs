@@ -54,13 +54,13 @@ impl Nif {
 
             let mut cursor = Cursor::start(self.block_body(extra));
             let _name = cursor.u32().ok()?;
-            let center_components = read_components(&mut cursor).ok()?;
+            let center_components = Components::read(&mut cursor).ok()?;
             let center = Position::new(
                 center_components.x,
                 center_components.y,
                 center_components.z,
             );
-            let extents_components = read_components(&mut cursor).ok()?;
+            let extents_components = Components::read(&mut cursor).ok()?;
             let half_extents = Extents::new(
                 extents_components.x,
                 extents_components.y,

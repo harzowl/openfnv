@@ -10,7 +10,7 @@ use openfnv_core::{FormId, Position};
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::{Nif, Scene};
 
-use super::model::load_lod_scene;
+use super::model::LodScene;
 
 use crate::scene::worker::ChunkCache;
 
@@ -85,7 +85,7 @@ fn load_lod_model(assets: &AssetSource, node: LodNodeKey, model_path: &str) -> P
         diffuse,
         normal,
     };
-    let Some(lod_scene) = load_lod_scene(assets, model_path, "terrain") else {
+    let Some(lod_scene) = LodScene::load(assets, model_path, "terrain") else {
         return empty(None, None);
     };
     let nif = lod_scene.nif;

@@ -418,7 +418,7 @@ fn prepares_collision_off_thread() {
     let set = openfnv_formats_esm::PluginSet::open([path]).expect("open FalloutNV.esm");
 
     let mut world = openfnv_world::World::default();
-    openfnv_loader::Loader::load_set(&set, &mut world).expect("load plugin set");
+    openfnv_loader::LoadStats::load_set(&set, &mut world).expect("load plugin set");
 
     let assets = openfnv_assets::AssetSource::open(data_dir).expect("game archives");
 

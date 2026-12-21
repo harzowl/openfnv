@@ -8,8 +8,8 @@ use super::super::adapter::effective_transform;
 use super::super::{HostAdapter, PLAYER_REFERENCE, ScriptAngles};
 use super::WorldQueryHost;
 use super::support::{
-    RecordDefaults, in_my_owned_cell, optional_reference_field, record_defaults, reference_base,
-    reference_cell, require_reference, require_target,
+    RecordDefaults, in_my_owned_cell, optional_reference_field, reference_base, reference_cell,
+    require_reference, require_target,
 };
 
 impl WorldQueryHost for HostAdapter<'_> {
@@ -208,7 +208,7 @@ impl WorldQueryHost for HostAdapter<'_> {
             return Ok(false);
         }
 
-        let defaults: RecordDefaults = record_defaults(self.world, form)?;
+        let defaults = RecordDefaults::read(self.world, form)?;
 
         Ok(defaults.open_by_default)
     }
@@ -227,7 +227,7 @@ impl WorldQueryHost for HostAdapter<'_> {
             return Ok(0);
         }
 
-        let open = record_defaults(self.world, form)?.open_by_default;
+        let open = RecordDefaults::read(self.world, form)?.open_by_default;
 
         Ok(if open { 2 } else { 0 })
     }

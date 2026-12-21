@@ -7,13 +7,13 @@ use openfnv::assets::{AssetError, AssetSource};
 #[cfg(test)]
 use openfnv::core::FormId;
 use openfnv::formats::bsa::BsaError;
-use openfnv::formats::esm::{EsmError, Plugin, PluginLibrary, installed_plugin_paths};
+use openfnv::formats::esm::{EsmError, PluginHeader, PluginLibrary, installed_plugin_paths};
 use openfnv::formats::nif::Nif;
 use openfnv::game::StartupWorld;
 
 #[cfg(test)]
 use openfnv::game::{Session, SessionError};
-use openfnv::loader::{LoadError, Loader};
+use openfnv::loader::{DeferredLoad, LoadError};
 use openfnv::world::World;
 use openfnv_settings::Settings;
 
@@ -146,35 +146,38 @@ pub(crate) struct LoadedWorld {
     pub(crate) assets: AssetSource,
 }
 
-/// Opens the startup plugin set and game archives, deferring session start.
-pub(crate) fn load_world(settings: &Settings) -> Result<LoadedWorld, StartupError> {
-    let data_dir = settings.paths.game_data_dir.clone();
-    let base_path = data_dir.join(BASE_PLUGIN);
-    Plugin::open_header(&base_path).map_err(|source| StartupError::Plugin {
-        name: BASE_PLUGIN,
-        source,
-    })?;
-
-    let paths =
-        installed_plugin_paths(&data_dir).map_err(|source| StartupError::Plugins { source })?;
-    let library = PluginLibrary::open(paths).map_err(|source| StartupError::Plugins { source })?;
-    let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
-    let mut world = World::new();
-
-    let loaded = Loader::load_library_deferred(library, &mut world).map_err(|source| {
-        StartupError::Load {
-            plugins: "the installed plugin set",
+impl LoadedWorld {
+    /// Opens the startup plugin set and game archives, deferring session start.
+    pub(crate) fn load(settings: &Settings) -> Result<Self, StartupError> {
+        let data_dir = settings.paths.game_data_dir.clone();
+        let base_path = data_dir.join(BASE_PLUGIN);
+        PluginHeader::open(&base_path).map_err(|source| StartupError::Plugin {
+            name: BASE_PLUGIN,
             source,
-        }
-    })?;
-    let cells = loaded.cells;
+        })?;
 
-    let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
-        .map_err(|source| StartupError::Assets { source })?;
-    let half_extents = player_bound(&assets);
-    let startup = StartupWorld::new(world, cells, plugin_names, half_extents);
+        let paths =
+            installed_plugin_paths(&data_dir).map_err(|source| StartupError::Plugins { source })?;
+        let library =
+            PluginLibrary::open(paths).map_err(|source| StartupError::Plugins { source })?;
+        let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
+        let mut world = World::new();
 
-    Ok(LoadedWorld { startup, assets })
+        let loaded = DeferredLoad::load_library(library, &mut world).map_err(|source| {
+            StartupError::Load {
+                plugins: "the installed plugin set",
+                source,
+            }
+        })?;
+        let cells = loaded.cells;
+
+        let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
+            .map_err(|source| StartupError::Assets { source })?;
+        let half_extents = player_bound(&assets);
+        let startup = StartupWorld::new(world, cells, plugin_names, half_extents);
+
+        Ok(Self { startup, assets })
+    }
 }
 
 /// Opens the startup plugin set, world session and game archives.
@@ -184,7 +187,7 @@ pub(crate) fn open(
     cell: FormId,
     cell_radius: i32,
 ) -> Result<(Session, AssetSource), StartupError> {
-    let loaded = load_world(settings)?;
+    let loaded = LoadedWorld::load(settings)?;
     let session = loaded
         .startup
         .start_session(cell, cell_radius)

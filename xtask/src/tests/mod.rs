@@ -3,7 +3,8 @@ use super::*;
 fn api_messages(source: &str) -> Vec<String> {
     let file: syn::File = syn::parse_str(source).expect("parse");
 
-    api::failures(&file, false)
+    api::ApiVisitor::collect(&file, false)
+        .into_violations()
         .into_iter()
         .map(|violation| violation.message)
         .collect()
@@ -50,7 +51,8 @@ fn api_rules_reject_role_copies_and_bare_unit_parameters() {
 fn boundary_messages(source: &str) -> Vec<String> {
     let file: syn::File = syn::parse_str(source).expect("parse");
 
-    boundaries::failures(&file, false)
+    boundaries::BoundaryVisitor::collect(&file, false)
+        .into_violations()
         .into_iter()
         .map(|violation| violation.message)
         .collect()

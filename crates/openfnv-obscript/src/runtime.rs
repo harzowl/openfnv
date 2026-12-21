@@ -283,7 +283,7 @@ impl ScriptRuntime {
 
             quest.started = true;
 
-            if !delay_elapsed(quest, elapsed) {
+            if !quest.delay_elapsed(elapsed) {
                 continue;
             }
 
@@ -301,7 +301,7 @@ impl ScriptRuntime {
             }
 
             match result {
-                Ok(()) => reload_delay(quest, shared),
+                Ok(()) => quest.reload_delay(shared),
                 Err(error) => {
                     tracing::warn!(
                         quest = quest.quest.raw(),

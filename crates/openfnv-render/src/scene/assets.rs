@@ -21,46 +21,48 @@ use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, Face, TextureDimension, TextureFormat};
 use openfnv_formats_dds::{Dds, PixelFormat};
 
-/// Builds one Bevy mesh from extracted vertices.
-///
-/// Returns `None` when the mesh has no vertices or no triangles.
-pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
-    let mut mesh = mesh_from_vertices(&scene.vertices, &scene.indices, |color| color)?;
+impl SceneMesh {
+    /// Builds one Bevy mesh from extracted vertices.
+    ///
+    /// Returns `None` when the mesh has no vertices or no triangles.
+    pub(crate) fn bevy_mesh(&self) -> Option<Mesh> {
+        let mut mesh = mesh_from_vertices(&self.vertices, &self.indices, |color| color)?;
 
-    if let Some(terrain) = &scene.terrain {
-        let vertex_count = scene.vertices.len();
+        if let Some(terrain) = &self.terrain {
+            let vertex_count = self.vertices.len();
 
-        insert_terrain_weight_channel(
-            &mut mesh,
-            ATTRIBUTE_TERRAIN_WEIGHTS_0,
-            terrain,
-            vertex_count,
-            0,
-        );
-        insert_terrain_weight_channel(
-            &mut mesh,
-            ATTRIBUTE_TERRAIN_WEIGHTS_1,
-            terrain,
-            vertex_count,
-            4,
-        );
-        insert_terrain_weight_channel(
-            &mut mesh,
-            ATTRIBUTE_TERRAIN_WEIGHTS_2,
-            terrain,
-            vertex_count,
-            8,
-        );
-        insert_terrain_weight_channel(
-            &mut mesh,
-            ATTRIBUTE_TERRAIN_WEIGHTS_3,
-            terrain,
-            vertex_count,
-            12,
-        );
+            insert_terrain_weight_channel(
+                &mut mesh,
+                ATTRIBUTE_TERRAIN_WEIGHTS_0,
+                terrain,
+                vertex_count,
+                0,
+            );
+            insert_terrain_weight_channel(
+                &mut mesh,
+                ATTRIBUTE_TERRAIN_WEIGHTS_1,
+                terrain,
+                vertex_count,
+                4,
+            );
+            insert_terrain_weight_channel(
+                &mut mesh,
+                ATTRIBUTE_TERRAIN_WEIGHTS_2,
+                terrain,
+                vertex_count,
+                8,
+            );
+            insert_terrain_weight_channel(
+                &mut mesh,
+                ATTRIBUTE_TERRAIN_WEIGHTS_3,
+                terrain,
+                vertex_count,
+                12,
+            );
+        }
+
+        Some(mesh)
     }
-
-    Some(mesh)
 }
 
 /// Inserts one packed four-layer terrain weight channel into a mesh.
@@ -150,9 +152,11 @@ pub(crate) fn triangle_mesh_shell() -> Mesh {
     crate::scene::mesh::triangle_list_mesh()
 }
 
-/// Builds an empty scene mesh carrying one NIF material for asset conversion.
-pub(crate) fn source_scene_mesh(material: RenderMaterial, textured: bool) -> SceneMesh {
-    SceneMesh::without_terrain(Vec::new(), Vec::new(), material, textured.then_some(0))
+impl SceneMesh {
+    /// Builds an empty scene mesh carrying one NIF material for asset conversion.
+    pub(crate) fn from_material(material: RenderMaterial, textured: bool) -> Self {
+        Self::without_terrain(Vec::new(), Vec::new(), material, textured.then_some(0))
+    }
 }
 
 /// Resolves one actor mesh texture path, honouring an eye-colour override.
@@ -193,82 +197,83 @@ pub(crate) fn load_texture_handle(
     Some(images.add(image))
 }
 
-/// Builds a world material from extracted render state.
-///
-/// Texture handles are passed separately so a prepared mesh can name its
-/// texture by index before the images are uploaded. The returned material
-/// starts with coverage off; the scene streamer applies the live renderer
-/// setting before adding it to the assets.
-pub(crate) fn material_from_scene(
-    scene: &SceneMesh,
-    textures: &[Option<Handle<Image>>],
-) -> WorldMaterial {
-    let state = &scene.material.state;
-    let base_color = if scene.texture.is_none() && scene.material.has_texture_path() {
-        let color = scene.material.missing_texture_color;
+impl SceneMesh {
+    /// Builds a world material from extracted render state.
+    ///
+    /// Texture handles are passed separately so a prepared mesh can name its
+    /// texture by index before the images are uploaded. The returned material
+    /// starts with coverage off; the scene streamer applies the live renderer
+    /// setting before adding it to the assets.
+    pub(crate) fn world_material(&self, textures: &[Option<Handle<Image>>]) -> WorldMaterial {
+        let state = &self.material.state;
+        let base_color = if self.texture.is_none() && self.material.has_texture_path() {
+            let color = self.material.missing_texture_color;
 
-        Color::srgba_u8(color.red, color.green, color.blue, color.alpha)
-    } else {
-        Color::WHITE
-    };
-    let mut material = StandardMaterial {
-        base_color,
-        base_color_texture: scene.texture.and_then(|index| textures.get(index)?.clone()),
-        unlit: matches!(state.shader, ShaderModel::Unlit),
-        perceptual_roughness: 1.0,
-        metallic: 0.0,
-        reflectance: 0.0,
-        cull_mode: cull_mode(&scene.material),
-        double_sided: matches!(state.cull, CullMode::None),
-        ..StandardMaterial::default()
-    };
-    material.alpha_mode = alpha_mode(&scene.material);
+            Color::srgba_u8(color.red, color.green, color.blue, color.alpha)
+        } else {
+            Color::WHITE
+        };
+        let mut material = StandardMaterial {
+            base_color,
+            base_color_texture: self.texture.and_then(|index| textures.get(index)?.clone()),
+            unlit: matches!(state.shader, ShaderModel::Unlit),
+            perceptual_roughness: 1.0,
+            metallic: 0.0,
+            reflectance: 0.0,
+            cull_mode: cull_mode(&self.material),
+            double_sided: matches!(state.cull, CullMode::None),
+            ..StandardMaterial::default()
+        };
+        material.alpha_mode = self.material.alpha_mode();
 
-    let policy = WorldAlphaPolicy {
-        blend: !matches!(scene.material.state.blend, BlendMode::Opaque),
-        alpha_test: scene.material.state.alpha_test.map(|test| test.function),
-        coverage: coverage_mode(&scene.material),
-    };
+        let policy = WorldAlphaPolicy {
+            blend: !matches!(self.material.state.blend, BlendMode::Opaque),
+            alpha_test: self.material.state.alpha_test.map(|test| test.function),
+            coverage: self.material.coverage_mode(),
+        };
 
-    WorldMaterial::new(material, policy)
-}
-
-/// Maps NIF alpha state onto the inner standard material uniform.
-///
-/// An alpha test keeps `AlphaMode::Mask` so its cutoff reaches the shader.
-/// `WorldMaterial` chooses the actual blend or mask pipeline from the NIF
-/// flags; a tested, blended material keeps both the cutoff and the blend.
-pub(crate) fn alpha_mode(material: &RenderMaterial) -> AlphaMode {
-    if let Some(test) = material.state.alpha_test {
-        return AlphaMode::Mask(f32::from(test.threshold) / 255.0);
-    }
-
-    if matches!(material.state.blend, BlendMode::Opaque) {
-        AlphaMode::Opaque
-    } else {
-        AlphaMode::Blend
+        WorldMaterial::new(material, policy)
     }
 }
 
-/// Selects the retail alpha-to-coverage behavior for one material.
-///
-/// The retail path applies coverage to alpha-tested materials unless the NIF
-/// sets `No_Transparency_Multisampling`. With coverage active, comparisons
-/// that pass in the retail test draw coverage from fragment alpha, while the
-/// remaining comparisons draw nothing.
-pub(crate) fn coverage_mode(material: &RenderMaterial) -> CoverageMode {
-    let Some(test) = material.state.alpha_test else {
-        return CoverageMode::Off;
-    };
+impl RenderMaterial {
+    /// Maps NIF alpha state onto the inner standard material uniform.
+    ///
+    /// An alpha test keeps `AlphaMode::Mask` so its cutoff reaches the shader.
+    /// `WorldMaterial` chooses the actual blend or mask pipeline from the NIF
+    /// flags; a tested, blended material keeps both the cutoff and the blend.
+    pub(crate) fn alpha_mode(&self) -> AlphaMode {
+        if let Some(test) = self.state.alpha_test {
+            return AlphaMode::Mask(f32::from(test.threshold) / 255.0);
+        }
 
-    if material.no_transparency_multisampling {
-        return CoverageMode::Off;
+        if matches!(self.state.blend, BlendMode::Opaque) {
+            AlphaMode::Opaque
+        } else {
+            AlphaMode::Blend
+        }
     }
 
-    if coverage_passes(test.function) {
-        CoverageMode::Alpha
-    } else {
-        CoverageMode::Discard
+    /// Selects the retail alpha-to-coverage behavior for one material.
+    ///
+    /// The retail path applies coverage to alpha-tested materials unless the NIF
+    /// sets `No_Transparency_Multisampling`. With coverage active, comparisons
+    /// that pass in the retail test draw coverage from fragment alpha, while the
+    /// remaining comparisons draw nothing.
+    pub(crate) fn coverage_mode(&self) -> CoverageMode {
+        let Some(test) = self.state.alpha_test else {
+            return CoverageMode::Off;
+        };
+
+        if self.no_transparency_multisampling {
+            return CoverageMode::Off;
+        }
+
+        if coverage_passes(test.function) {
+            CoverageMode::Alpha
+        } else {
+            CoverageMode::Discard
+        }
     }
 }
 

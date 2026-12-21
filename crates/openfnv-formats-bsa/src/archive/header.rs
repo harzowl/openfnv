@@ -4,7 +4,7 @@ use std::io::Read;
 use std::path::Path;
 
 use crate::archive::read::{fill, read_u16, read_u32};
-use crate::error::{BsaError, invalid};
+use crate::error::BsaError;
 
 /// ASCII `BSA\0`, little-endian.
 const SIGNATURE: [u8; 4] = *b"BSA\0";
@@ -89,49 +89,51 @@ impl Header {
     }
 }
 
-/// Reads and validates the fixed header.
-pub(crate) fn read_header(reader: &mut impl Read, path: &Path) -> Result<Header, BsaError> {
-    let mut signature = [0u8; 4];
-    fill(reader, path, &mut signature)?;
+impl Header {
+    /// Reads and validates the fixed header from the archive start.
+    pub(crate) fn read(reader: &mut impl Read, path: &Path) -> Result<Self, BsaError> {
+        let mut signature = [0u8; 4];
+        fill(reader, path, &mut signature)?;
 
-    if signature != SIGNATURE {
-        return Err(invalid(path, "bad signature"));
-    }
+        if signature != SIGNATURE {
+            return Err(BsaError::invalid(path, "bad signature"));
+        }
 
-    let version = read_u32(reader, path)?;
-    let folder_offset = read_u32(reader, path)?;
-    let archive_flags = read_u32(reader, path)?;
-    let folder_count = read_u32(reader, path)?;
-    let file_count = read_u32(reader, path)?;
-    let folder_name_bytes = read_u32(reader, path)?;
-    let file_name_bytes = read_u32(reader, path)?;
-    let content_flags = read_u16(reader, path)?;
-    let _padding = read_u16(reader, path)?;
+        let version = read_u32(reader, path)?;
+        let folder_offset = read_u32(reader, path)?;
+        let archive_flags = read_u32(reader, path)?;
+        let folder_count = read_u32(reader, path)?;
+        let file_count = read_u32(reader, path)?;
+        let folder_name_bytes = read_u32(reader, path)?;
+        let file_name_bytes = read_u32(reader, path)?;
+        let content_flags = read_u16(reader, path)?;
+        let _padding = read_u16(reader, path)?;
 
-    if folder_offset != HEADER_SIZE {
-        return Err(invalid(path, "bad folder-record offset"));
-    }
+        if folder_offset != HEADER_SIZE {
+            return Err(BsaError::invalid(path, "bad folder-record offset"));
+        }
 
-    if version > MAX_VERSION {
-        return Err(BsaError::UnsupportedVersion {
-            path: path.to_path_buf(),
+        if version > MAX_VERSION {
+            return Err(BsaError::UnsupportedVersion {
+                path: path.to_path_buf(),
+                version,
+            });
+        }
+
+        if archive_flags & FLAG_XBOX != 0 {
+            return Err(BsaError::Xbox {
+                path: path.to_path_buf(),
+            });
+        }
+
+        Ok(Self {
             version,
-        });
+            archive_flags,
+            content_flags,
+            folder_count,
+            file_count,
+            folder_name_bytes,
+            file_name_bytes,
+        })
     }
-
-    if archive_flags & FLAG_XBOX != 0 {
-        return Err(BsaError::Xbox {
-            path: path.to_path_buf(),
-        });
-    }
-
-    Ok(Header {
-        version,
-        archive_flags,
-        content_flags,
-        folder_count,
-        file_count,
-        folder_name_bytes,
-        file_name_bytes,
-    })
 }

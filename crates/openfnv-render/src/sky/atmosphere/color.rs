@@ -291,39 +291,41 @@ pub(crate) fn finish_color(color: Rgb, flash: f32, limits: Rgb) -> Rgb {
 /// the wind speed byte and elapsed seconds. Both bytes are normalized over 255.
 const MAX_CLOUD_SPEED: f32 = 0.1;
 
-/// Resolves one cloud layer from the current and previous weather records.
-///
-/// Layers past the weather's layer count reuse layer zero for colour and
-/// speed, matching the retail weather accessors. Weathers with no cloud
-/// layers use the built-in per-slot colours. During a weather transition a
-/// black slot colour takes the other weather's colour. The texture stays
-/// indexed by the model layer so a missing weather texture keeps the model
-/// default.
-pub(crate) fn cloud_layer(
-    weather: &Weather,
-    previous: Option<&Weather>,
-    percent: f32,
-    index: usize,
-    blend: WeatherBlend,
-) -> CloudLayer {
-    let wind = f32::from(weather.weather_data.wind_speed()) / 255.0;
-    let source = cloud_source(weather, index);
-    let previous_source = previous.map(|previous| cloud_source(previous, index));
-    let previous_speed = previous.zip(previous_source).map(|(previous, source)| {
-        f32::from(layer_speed(previous.cloud_layer_speeds, source)) / 255.0
-    });
-    let current_speed = f32::from(layer_speed(weather.cloud_layer_speeds, source)) / 255.0;
-    let speed = previous_speed.map_or(current_speed, |previous| {
-        current_speed * percent + previous * (1.0 - percent)
-    });
+impl CloudLayer {
+    /// Resolves one cloud layer from the current and previous weather records.
+    ///
+    /// Layers past the weather's layer count reuse layer zero for colour and
+    /// speed, matching the retail weather accessors. Weathers with no cloud
+    /// layers use the built-in per-slot colours. During a weather transition a
+    /// black slot colour takes the other weather's colour. The texture stays
+    /// indexed by the model layer so a missing weather texture keeps the model
+    /// default.
+    pub(crate) fn from_weather(
+        weather: &Weather,
+        previous: Option<&Weather>,
+        percent: f32,
+        index: usize,
+        blend: WeatherBlend,
+    ) -> Self {
+        let wind = f32::from(weather.weather_data.wind_speed()) / 255.0;
+        let source = cloud_source(weather, index);
+        let previous_source = previous.map(|previous| cloud_source(previous, index));
+        let previous_speed = previous.zip(previous_source).map(|(previous, source)| {
+            f32::from(layer_speed(previous.cloud_layer_speeds, source)) / 255.0
+        });
+        let current_speed = f32::from(layer_speed(weather.cloud_layer_speeds, source)) / 255.0;
+        let speed = previous_speed.map_or(current_speed, |previous| {
+            current_speed * percent + previous * (1.0 - percent)
+        });
 
-    CloudLayer {
-        texture: layer_texture(&weather.cloud_textures, index)
-            .clone()
-            .filter(|path| !path.is_empty()),
-        texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
-        color: cloud_color(weather, previous, percent, index, blend),
-        speed: speed * MAX_CLOUD_SPEED * wind,
+        Self {
+            texture: layer_texture(&weather.cloud_textures, index)
+                .clone()
+                .filter(|path| !path.is_empty()),
+            texture_blend: previous.map(|_| percent.clamp(0.0, 1.0)),
+            color: cloud_color(weather, previous, percent, index, blend),
+            speed: speed * MAX_CLOUD_SPEED * wind,
+        }
     }
 }
 

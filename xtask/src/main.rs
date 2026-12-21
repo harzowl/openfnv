@@ -108,10 +108,11 @@ fn check_file(path: &Path, failures: &mut Vec<String>) {
 
     let test_support = is_test_support(path);
 
-    for violation in api::failures(&parsed, test_support)
-        .into_iter()
-        .chain(boundaries::failures(&parsed, test_support))
-    {
+    let api_violations = api::ApiVisitor::collect(&parsed, test_support).into_violations();
+    let boundary_violations =
+        boundaries::BoundaryVisitor::collect(&parsed, test_support).into_violations();
+
+    for violation in api_violations.into_iter().chain(boundary_violations) {
         failures.push(format!(
             "{}:{}: {}",
             path.display(),

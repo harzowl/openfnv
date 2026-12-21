@@ -5,8 +5,8 @@ use openfnv_data::{ClimateWeather, RecordKind};
 use openfnv_formats_esm::{Group, GroupKind, GroupLabel, PluginSet};
 use openfnv_world::World;
 
+use crate::LoadStats;
 use crate::loader::group;
-use crate::{LoadStats, Loader};
 
 mod deferred;
 mod deferred_spawn;
@@ -61,7 +61,7 @@ fn load_set(names: &[&str]) -> Option<(World, LoadStats)> {
 
     let set = PluginSet::open(paths).expect("open plugin set");
     let mut world = World::new();
-    let stats = Loader::load_set(&set, &mut world).expect("load plugin set");
+    let stats = LoadStats::load_set(&set, &mut world).expect("load plugin set");
 
     Some((world, stats))
 }
@@ -413,7 +413,7 @@ fn loads_script_quest_and_activator_from_addon() {
     };
     let set = PluginSet::open([base, addon]).expect("open add-on set");
     let mut world = World::new();
-    Loader::load_set(&set, &mut world).expect("load add-on set");
+    LoadStats::load_set(&set, &mut world).expect("load add-on set");
 
     let script_form = world.form(id(0x0100_ede5)).expect("rain script form");
     let script = world.script_data(script_form).expect("rain script");

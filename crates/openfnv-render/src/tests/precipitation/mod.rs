@@ -8,8 +8,6 @@ use openfnv_formats_nif::{
     PrecipitationSystem, PrecipitationTemplate, PrecipitationTransform, PrecipitationVolume,
 };
 
-use crate::precipitation::root::geometry_mesh;
-
 mod support;
 
 use self::support::*;
@@ -284,7 +282,7 @@ fn encodes_template_seed_uv_and_particle_index_in_the_mesh() {
     system.emitter.birth_rate = 2.0;
 
     let geometry = build_system(&system);
-    let mesh = geometry_mesh(&geometry);
+    let mesh = geometry.bevy_mesh();
 
     let Some(VertexAttributeValues::Float32x3(positions)) =
         mesh.attribute(Mesh::ATTRIBUTE_POSITION)

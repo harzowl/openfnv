@@ -9,7 +9,7 @@ mod walk;
 use std::collections::HashSet;
 
 use crate::Material;
-use crate::precipitation::{PrecipitationModel, PrecipitationTransform};
+use crate::precipitation::{PrecipitationModel, PrecipitationSystem, PrecipitationTransform};
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
 
@@ -28,19 +28,21 @@ pub(super) struct SystemCandidate {
     pub(super) material: Material,
 }
 
-/// Parses every renderable precipitation system from the NIF roots.
-pub(crate) fn parse_model(nif: &Nif) -> Result<PrecipitationModel> {
-    let graph = walk::Graph::build(nif)?;
-    let candidates = select_candidates(nif, &graph)?;
-    let mut systems = Vec::new();
+impl PrecipitationModel {
+    /// Parses every renderable precipitation system from the NIF roots.
+    pub(crate) fn parse(nif: &Nif) -> Result<Self> {
+        let graph = walk::Graph::build(nif)?;
+        let candidates = select_candidates(nif, &graph)?;
+        let mut systems = Vec::new();
 
-    for candidate in candidates {
-        if let Some(system) = system::parse_system(nif, &graph, candidate)? {
-            systems.push(system);
+        for candidate in candidates {
+            if let Some(system) = PrecipitationSystem::parse(nif, &graph, candidate)? {
+                systems.push(system);
+            }
         }
-    }
 
-    Ok(PrecipitationModel { systems })
+        Ok(Self { systems })
+    }
 }
 
 /// Selects root particle systems and the first particle system under a root
@@ -161,20 +163,22 @@ pub(super) struct BlockCursor<'a> {
     pub(super) kind: Option<BlockKind>,
 }
 
-/// Opens a block body with its known kind, when the type table resolves it.
-///
-/// The kind is `None` for a type name outside the canonical taxonomy so
-/// callers can distinguish unknown blocks from known kinds they ignore.
-pub(super) fn cursor_for_block<'a>(nif: &'a Nif, index: u32) -> Result<Option<BlockCursor<'a>>> {
-    let block = block_at(nif, index)?;
-    let Some(type_name) = nif.block_type(block) else {
-        return Ok(None);
-    };
+impl<'a> BlockCursor<'a> {
+    /// Opens a block body with its known kind, when the type table resolves it.
+    ///
+    /// The kind is `None` for a type name outside the canonical taxonomy so
+    /// callers can distinguish unknown blocks from known kinds they ignore.
+    pub(super) fn for_block(nif: &'a Nif, index: u32) -> Result<Option<Self>> {
+        let block = block_at(nif, index)?;
+        let Some(type_name) = nif.block_type(block) else {
+            return Ok(None);
+        };
 
-    Ok(Some(BlockCursor {
-        cursor: Cursor::start(nif.block_body(block)),
-        kind: BlockKind::from_name(type_name),
-    }))
+        Ok(Some(Self {
+            cursor: Cursor::start(nif.block_body(block)),
+            kind: BlockKind::from_name(type_name),
+        }))
+    }
 }
 
 /// Resolves a nullable string-table index.

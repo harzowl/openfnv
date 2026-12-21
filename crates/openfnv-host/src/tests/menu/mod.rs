@@ -39,7 +39,10 @@ fn menu_submenu_buttons_work_with_stale_hidden_hover() {
 
     assert!(!app.world().resource::<StartMenu>().is_open());
     assert_eq!(menu_root_visibility(&mut app), Visibility::Hidden);
-    assert_eq!(openfnv_save::list_saves(&saves).expect("saves").len(), 1);
+    assert_eq!(
+        openfnv_save::SaveEntry::list(&saves).expect("saves").len(),
+        1
+    );
 }
 
 #[test]
@@ -138,7 +141,7 @@ fn menu_saves_a_new_numbered_save_and_loads_it() {
 
     assert!(!app.world().resource::<StartMenu>().is_open());
 
-    let entries = openfnv_save::list_saves(&saves).expect("saves");
+    let entries = openfnv_save::SaveEntry::list(&saves).expect("saves");
     assert_eq!(entries.len(), 1);
 
     let header = entries[0].header.as_ref().expect("header");
@@ -279,7 +282,7 @@ fn pending_doc_world() -> PendingWorld {
     let library = openfnv_formats_esm::PluginLibrary::open(std::iter::empty::<&str>())
         .expect("empty plugin library");
     let loaded =
-        openfnv_loader::Loader::load_library_deferred(library, &mut world).expect("deferred cells");
+        openfnv_loader::DeferredLoad::load_library(library, &mut world).expect("deferred cells");
 
     let startup = openfnv_game::StartupWorld::new(world, loaded.cells, Vec::new(), None);
 

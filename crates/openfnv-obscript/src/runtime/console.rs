@@ -21,6 +21,6 @@ impl ScriptRuntime {
     ) -> Option<Result<ConsoleCommandOutput, crate::error::ScriptError>> {
         let mut host = self.host_adapter(world, view);
 
-        crate::vm::command::execute_console_command(name, args, owner, &mut host)
+        ConsoleCommandOutput::execute_console_command(name, args, owner, &mut host)
     }
 }

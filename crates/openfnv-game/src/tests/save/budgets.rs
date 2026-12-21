@@ -8,9 +8,7 @@ use openfnv_physics::PhysicsWorld;
 
 use super::super::{add_landscape_cell, settle};
 use super::persistence::save_document;
-use crate::{
-    Input, Session, TerrainAddStats, add_window_terrain_snapshot, snapshot_window_terrain,
-};
+use crate::{Input, Session, TerrainAddStats, TerrainWindowSnapshot};
 
 /// Builds a 5 by 5 exterior grid with landscapes and a centre start cell.
 fn budget_world() -> (openfnv_world::World, FormId, FormId) {
@@ -114,12 +112,12 @@ fn frame_steps_stay_within_budget() {
 fn terrain_window_snapshot_reports_deterministic_collider_counts() {
     let (world, _space, start) = budget_world();
     let cell = world.cell_by_id(start).expect("start cell");
-    let snapshot = snapshot_window_terrain(&world, cell, 2);
+    let snapshot = TerrainWindowSnapshot::from_world(&world, cell, 2);
 
     assert_eq!(snapshot.cells.len(), 25);
 
     let mut physics = PhysicsWorld::new(openfnv_core::Acceleration::new(0.0, 0.0, -800.0));
-    let stats = add_window_terrain_snapshot(&mut physics, &snapshot);
+    let stats = TerrainAddStats::add_to(&mut physics, &snapshot);
 
     assert_eq!(
         stats,

@@ -413,27 +413,35 @@ impl StartMenu {
     }
 }
 
-/// Returns a save entry's list prefix: `#0001`, `QUICK` or `AUTO`.
-#[must_use]
-pub fn entry_prefix(entry: &SaveEntry) -> String {
-    if let Some(header) = &entry.header {
-        return format!("#{:04}", header.save_number);
-    }
+/// Save-list display helpers attached to loaded save entries.
+pub trait SaveEntryExt {
+    /// Returns the save entry's list prefix: `#0001`, `QUICK` or `AUTO`.
+    #[must_use]
+    fn entry_prefix(&self) -> String;
 
-    if is_quick_or_auto(entry) {
-        return "QUICK".to_string();
-    }
-
-    "---".to_string()
+    /// Returns the save entry's location or `Corrupt` for an unreadable header.
+    #[must_use]
+    fn entry_place(&self) -> String;
 }
 
-/// Returns a save entry's location or `Corrupt` for an unreadable header.
-#[must_use]
-pub fn entry_place(entry: &SaveEntry) -> String {
-    entry
-        .header
-        .as_ref()
-        .map_or_else(|| "Corrupt".to_string(), |header| header.location.clone())
+impl SaveEntryExt for SaveEntry {
+    fn entry_prefix(&self) -> String {
+        if let Some(header) = &self.header {
+            return format!("#{:04}", header.save_number);
+        }
+
+        if is_quick_or_auto(self) {
+            return "QUICK".to_string();
+        }
+
+        "---".to_string()
+    }
+
+    fn entry_place(&self) -> String {
+        self.header
+            .as_ref()
+            .map_or_else(|| "Corrupt".to_string(), |header| header.location.clone())
+    }
 }
 
 /// Returns whether a save entry is a quicksave or autosave by its path.

@@ -71,17 +71,17 @@ pub enum LegacySettingChange {
     Unsupported,
 }
 
-impl Settings {
+impl LegacyField {
     /// Finds the settings section and field recording one original INI name.
     #[must_use]
-    pub fn legacy_field(name: &str) -> Option<LegacyField> {
+    pub fn find(name: &str) -> Option<Self> {
         let key = legacy_key(name);
 
         if key.is_empty() {
             return None;
         }
 
-        Self::SECTIONS.iter().find_map(|section| {
+        Settings::SECTIONS.iter().find_map(|section| {
             section
                 .fields
                 .iter()
@@ -90,14 +90,16 @@ impl Settings {
                         .legacy_field
                         .is_some_and(|legacy| legacy.eq_ignore_ascii_case(key))
                 })
-                .map(|field| LegacyField { section, field })
+                .map(|field| Self { section, field })
         })
     }
+}
 
+impl Settings {
     /// Reads the current value for one original INI setting name.
     #[must_use]
     pub fn legacy_value(&self, name: &str) -> Option<LegacySettingValue> {
-        let matched = Self::legacy_field(name)?;
+        let matched = LegacyField::find(name)?;
         let value = self.in_ui_value(matched.section.key, matched.field.key)?;
 
         legacy_value_from_ui(matched.field, value)
@@ -105,7 +107,7 @@ impl Settings {
 
     /// Assigns text to the schema field recording one original INI setting name.
     pub fn set_legacy_value(&mut self, name: &str, text: &str) -> LegacySettingChange {
-        let Some(matched) = Self::legacy_field(name) else {
+        let Some(matched) = LegacyField::find(name) else {
             return LegacySettingChange::NotFound;
         };
         let Some(current) = self.in_ui_value(matched.section.key, matched.field.key) else {
@@ -227,12 +229,12 @@ mod tests {
 
     #[test]
     fn looks_up_schema_fields_by_original_name_and_optional_section() {
-        let matched = Settings::legacy_field("fquestscriptdelaytime:MAIN").expect("delay field");
+        let matched = LegacyField::find("fquestscriptdelaytime:MAIN").expect("delay field");
 
         assert_eq!(matched.section.key, "gameplay");
         assert_eq!(matched.field.key, "quest_script_delay");
-        assert!(Settings::legacy_field("missingSetting").is_none());
-        assert!(Settings::legacy_field(":MAIN").is_none());
+        assert!(LegacyField::find("missingSetting").is_none());
+        assert!(LegacyField::find(":MAIN").is_none());
     }
 
     #[test]

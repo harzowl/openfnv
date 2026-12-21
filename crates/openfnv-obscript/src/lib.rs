@@ -34,7 +34,7 @@ pub use command::parameter::{
     CommandArgument, CommandParameter, CommandParameterDescriptor, CommandParameterKind,
 };
 pub use command::status::{CommandBlocker, CommandStatus};
-pub use command::table::{CommandInfo, CommandScope, CommandTable, command_table};
+pub use command::table::{CommandInfo, CommandScope, CommandTable};
 
 /// Returns the canonical names of all registered ObScript runtime commands.
 #[must_use]
@@ -69,7 +69,7 @@ pub fn script_command_arguments(name: &str) -> Option<&'static [CommandArgument]
 /// Returns the derived argument schema for any runnable declared command.
 #[must_use]
 pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
-    let table = command_table();
+    let table = CommandTable::global();
     let definition = table
         .script_definition(name)
         .or_else(|| table.console_definition(name))?;
@@ -81,33 +81,17 @@ pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
     Some(definition.arguments)
 }
 
-/// Returns one declared command definition by canonical name.
-#[must_use]
-pub fn command_definition(name: &str) -> Option<CommandDefinition> {
-    let table = command_table();
-
-    table
-        .script_definition(name)
-        .or_else(|| table.console_definition(name))
-        .or_else(|| table.parser_definition(name))
-        .copied()
-}
-
-/// Returns every declared script, console and parser command definition.
-#[must_use]
-pub fn command_definitions() -> Vec<CommandDefinition> {
-    command_table().definitions().to_vec()
-}
-
-/// Executes one implemented console-scope command definition.
-#[must_use]
-pub fn execute_console_command(
-    name: &str,
-    args: &[ConsoleArgument],
-    owner: Option<openfnv_core::FormId>,
-    host: &mut dyn ConsoleHost,
-) -> Option<Result<ConsoleOutcome, ScriptError>> {
-    command::console::execute(name, args, owner, host)
+impl ConsoleOutcome {
+    /// Executes one implemented console-scope command definition.
+    #[must_use]
+    pub fn execute_console_command(
+        name: &str,
+        args: &[ConsoleArgument],
+        owner: Option<openfnv_core::FormId>,
+        host: &mut dyn ConsoleHost,
+    ) -> Option<Result<Self, ScriptError>> {
+        Self::execute_definition(name, args, owner, host)
+    }
 }
 
 pub use error::ScriptError;

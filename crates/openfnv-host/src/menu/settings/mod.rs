@@ -131,7 +131,7 @@ fn spawn_options(
     options: &[crate::in_game::InGameOption],
 ) {
     parent.spawn((
-        crate::ui::text(&control.label, 16.0),
+        crate::ui::UiText::body(&control.label),
         InGameControlLabel {
             setting: control.setting,
             conflicts: control.conflicts,
@@ -165,7 +165,7 @@ fn spawn_options(
                     },
                 ))
                 .with_children(|button| {
-                    button.spawn(crate::ui::text(&option.label, 14.0));
+                    button.spawn(crate::ui::UiText::new(&option.label, 14.0));
                 });
             }
         });
@@ -270,8 +270,8 @@ pub(crate) struct ToggleKnobQuery {
 
 /// Applies clicks and drags on linked in-game settings controls.
 pub(crate) fn interact(
-    context: SettingsContext<'_>,
     mouse: Res<ButtonInput<MouseButton>>,
+    context: SettingsContext<'_>,
     buttons: Query<InGameButtonView>,
     resets: Query<InGameResetView>,
     tracks: Query<slider::SliderTrackView>,

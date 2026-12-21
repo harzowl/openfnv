@@ -8,7 +8,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureFormat;
 use openfnv_core::FormId;
 use openfnv_game::{Appearance, OpeningModal};
-use openfnv_models::{RaceActorPart, actor_head_model, hair_actor_part, race_actor_parts};
+use openfnv_models::{RaceActorPart, RaceActorPartsExt};
 
 use crate::material::world::WorldMaterial;
 use crate::render::sun_light;
@@ -247,11 +247,11 @@ fn preview_actor(host: &SessionHost, identity: PreviewIdentity) -> PreviewActor 
     let world = world
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let mut parts = race_actor_parts(&world, identity.race, identity.female);
-    let head = actor_head_model(&parts).map(str::to_string);
+    let mut parts = RaceActorPart::for_race(&world, identity.race, identity.female);
+    let head = parts.head_model().map(str::to_string);
 
     if let (Some(head), Some(hair_style)) = (head, identity.appearance.hair_style)
-        && let Some(part) = hair_actor_part(&world, hair_style, &head)
+        && let Some(part) = RaceActorPart::from_hair(&world, hair_style, &head)
     {
         parts.push(part);
     }

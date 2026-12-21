@@ -35,11 +35,13 @@ pub(crate) fn f32_le(bytes: &[u8], offset: usize) -> Result<f32> {
     Ok(f32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]))
 }
 
-/// Reads the four-byte signature at `offset`; comparison is byte-exact.
-pub(crate) fn signature(bytes: &[u8], offset: usize) -> Result<Signature> {
-    let raw = slice(bytes, offset, 4)?;
+impl Signature {
+    /// Reads the four-byte signature at `offset`; comparison is byte-exact.
+    pub(crate) fn read(bytes: &[u8], offset: usize) -> Result<Self> {
+        let raw = slice(bytes, offset, 4)?;
 
-    Ok(Signature::new(raw[0], raw[1], raw[2], raw[3]))
+        Ok(Self::new(raw[0], raw[1], raw[2], raw[3]))
+    }
 }
 
 /// Checked range; overflow and short buffers both become

@@ -33,6 +33,18 @@ pub(super) struct RecordDefaults {
     pub(super) lock: Option<LockData>,
 }
 
+impl RecordDefaults {
+    /// Reads default open and lock fields from a placed reference record.
+    pub(super) fn read(world: &World, form: FormId) -> Result<Self, ScriptError> {
+        require_reference(world, form)?;
+
+        Ok(Self {
+            open_by_default: world.reference_open_by_default(form).unwrap_or(false),
+            lock: world.reference_lock_data(form),
+        })
+    }
+}
+
 impl HostAdapter<'_> {
     /// Returns the effective placement and cell of a spawn owner.
     pub(super) fn owner_placement(
@@ -76,7 +88,7 @@ impl HostAdapter<'_> {
             return Ok(None);
         }
 
-        let defaults = record_defaults(self.world, form)?;
+        let defaults = RecordDefaults::read(self.world, form)?;
 
         Ok(defaults.lock.map(|lock| LockState {
             level: lock.level,
@@ -151,16 +163,6 @@ pub(super) fn reference_base(world: &World, form: FormId) -> Result<Option<FormI
     require_reference(world, form)?;
 
     Ok(world.reference_base(form))
-}
-
-/// Reads default open and lock fields from a placed reference record.
-pub(super) fn record_defaults(world: &World, form: FormId) -> Result<RecordDefaults, ScriptError> {
-    require_reference(world, form)?;
-
-    Ok(RecordDefaults {
-        open_by_default: world.reference_open_by_default(form).unwrap_or(false),
-        lock: world.reference_lock_data(form),
-    })
 }
 
 /// Returns whether an actor's parent cell recognizes that actor as its owner.

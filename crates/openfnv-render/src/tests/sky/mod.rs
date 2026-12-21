@@ -104,11 +104,9 @@ fn resolves_goodsprings_default_masser_and_moon_textures() {
     assert!(assets.read_archive_path(masser.shadow_texture).is_some());
 
     for phase in [0, 1, 2, 3, 5, 6, 7] {
-        let path = crate::sky::celestial::moons::phase_texture(
-            crate::sky::celestial::moons::MoonKind::Masser,
-            phase,
-        )
-        .expect("phase texture");
+        let path = crate::sky::celestial::moons::MoonKind::Masser
+            .phase_texture(phase)
+            .expect("phase texture");
         assert!(assets.read_archive_path(path).is_some(), "missing {path}");
     }
 }

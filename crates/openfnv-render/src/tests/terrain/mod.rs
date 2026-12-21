@@ -103,7 +103,7 @@ fn texture_paths(ids: &[u32]) -> BTreeMap<FormId, String> {
 #[test]
 fn builds_four_terrain_quadrants() {
     let landscape = terrain_landscape();
-    let meshes = crate::terrain_meshes(&landscape, 2, 3);
+    let meshes = crate::terrain::TerrainMesh::for_landscape(&landscape, 2, 3);
 
     assert_eq!(meshes.len(), 4);
     assert_eq!(meshes[0].quadrant, Quadrant::BottomLeft);
@@ -146,7 +146,7 @@ fn builds_four_terrain_quadrants() {
 #[test]
 fn terrain_triangles_face_up() {
     let landscape = terrain_landscape();
-    let mesh = &crate::terrain_meshes(&landscape, 0, 0)[0];
+    let mesh = &crate::terrain::TerrainMesh::for_landscape(&landscape, 0, 0)[0];
     let first = mesh.vertices[0].position;
     let second = mesh.vertices[1].position;
     let third = mesh.vertices[17].position;
@@ -159,7 +159,7 @@ fn terrain_triangles_face_up() {
 
 #[test]
 fn a_landscape_without_heights_has_no_meshes() {
-    assert!(crate::terrain_meshes(&Landscape::default(), 0, 0).is_empty());
+    assert!(crate::terrain::TerrainMesh::for_landscape(&Landscape::default(), 0, 0).is_empty());
 }
 
 #[test]
@@ -184,7 +184,8 @@ fn merges_duplicate_texture_paths_and_drops_base_alpha_layers() {
         ),
         (FormId::from_raw(0x13), "textures\\base.dds".to_string()),
     ]);
-    let meshes = crate::terrain::terrain_meshes_resolved(&landscape, 0, 0, &paths, None);
+    let meshes =
+        crate::terrain::TerrainMesh::for_landscape_resolved(&landscape, 0, 0, &paths, None);
     let mesh = &meshes[0];
 
     assert_eq!(
@@ -208,10 +209,20 @@ fn shared_cell_edges_sample_the_southwest_owner() {
     ]);
     let west_boundary = west_boundary_snapshot(&south);
     let east_boundary = east_boundary_snapshot(&west, &south);
-    let west_meshes =
-        crate::terrain::terrain_meshes_resolved(&west, 0, 0, &paths, Some(&west_boundary));
-    let east_meshes =
-        crate::terrain::terrain_meshes_resolved(&east, 1, 0, &paths, Some(&east_boundary));
+    let west_meshes = crate::terrain::TerrainMesh::for_landscape_resolved(
+        &west,
+        0,
+        0,
+        &paths,
+        Some(&west_boundary),
+    );
+    let east_meshes = crate::terrain::TerrainMesh::for_landscape_resolved(
+        &east,
+        1,
+        0,
+        &paths,
+        Some(&east_boundary),
+    );
 
     compare_edge(&west_meshes[1], 16, &east_meshes[0], 0);
     compare_edge(&west_meshes[3], 16, &east_meshes[2], 0);
@@ -373,7 +384,7 @@ fn converts_terrain_surface_weights_to_vertex_attributes() {
             weights: vec![0.25, 0.75, 0.5, 0.5, 1.0, 0.0],
         }),
     };
-    let mesh = crate::scene::assets::mesh_from_scene(&scene).expect("terrain mesh");
+    let mesh = scene.bevy_mesh().expect("terrain mesh");
 
     let Some(VertexAttributeValues::Float32x4(first)) =
         mesh.attribute(crate::terrain::material::ATTRIBUTE_TERRAIN_WEIGHTS_0)

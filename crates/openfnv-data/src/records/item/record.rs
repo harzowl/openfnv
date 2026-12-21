@@ -6,7 +6,7 @@ use openfnv_formats_esm::Signature;
 
 use crate::bytes::{f32_value, i32_value, text, u32_value};
 use crate::error::{DataError, Result};
-use crate::records::item_extra::decode as decode_extra;
+use crate::records::item_extra::ItemExtra;
 use crate::signature::{BIPL, BMDT, CNTO, COED, DAT2, DATA, DNAM, EDID, ENIT, ETYP, FULL, SCRI};
 
 /// One item stack stored in a container's base record.
@@ -330,7 +330,7 @@ impl Item {
 
     /// Attaches `COED` extra data to the latest container item entry.
     fn decode_container_extra(&mut self, signature: Signature, data: &[u8]) -> Result<()> {
-        let decoded = decode_extra(signature, data)?;
+        let decoded = ItemExtra::decode(signature, data)?;
 
         if let Some(entry) = self.contained_items.last_mut() {
             decoded.apply(&mut entry.owner, &mut entry.extra, &mut entry.condition);

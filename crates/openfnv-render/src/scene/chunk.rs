@@ -6,8 +6,8 @@ use openfnv_core::FormId;
 use openfnv_formats_dds::Dds;
 use openfnv_world::{CellHandle, ReferenceHandle, World};
 
-pub(crate) use super::chunk_snapshot::{ChunkSnapshot, build_chunk_snapshot, snapshot_window};
-pub(in crate::scene) use super::chunk_static::{build_statics, default_material};
+pub(crate) use super::chunk_snapshot::ChunkSnapshot;
+pub(in crate::scene) use super::chunk_static::default_material;
 use super::fade::ModelFade;
 use super::world::SceneMesh;
 
@@ -99,33 +99,31 @@ impl SceneChunk {
     }
 }
 
-/// Lists the chunks needed by one window in center-out deterministic order.
-///
-/// Cell chunks are ordered from the centre cell outward by squared grid
-/// distance, followed by persistent references that fall inside the window but
-/// belong outside its cells, also ordered from the centre outward. The worker
-/// prepares and the stream spawns chunks in this order so the cell under the
-/// player arrives before distant cells in the same window.
-#[must_use]
-pub(crate) fn window_chunk_sources(
-    world: &World,
-    cell: FormId,
-    radius: i32,
-) -> Option<Vec<ChunkSource>> {
-    let center = world.cell_by_id(cell)?;
-    let center_grid = world.cell(center).and_then(openfnv_world::Cell::grid);
-    let ordered = ordered_cell_sources(world, center, radius, center_grid);
-    let mut sources = ordered.sources;
+impl ChunkSource {
+    /// Lists the chunks needed by one window in center-out deterministic order.
+    ///
+    /// Cell chunks are ordered from the centre cell outward by squared grid
+    /// distance, followed by persistent references that fall inside the window
+    /// but belong outside its cells, also ordered from the centre outward. The
+    /// worker prepares and the stream spawns chunks in this order so the cell
+    /// under the player arrives before distant cells in the same window.
+    #[must_use]
+    pub(crate) fn window(world: &World, cell: FormId, radius: i32) -> Option<Vec<Self>> {
+        let center = world.cell_by_id(cell)?;
+        let center_grid = world.cell(center).and_then(openfnv_world::Cell::grid);
+        let ordered = ordered_cell_sources(world, center, radius, center_grid);
+        let mut sources = ordered.sources;
 
-    sources.extend(ordered_reference_sources(
-        world,
-        center,
-        radius,
-        center_grid,
-        &ordered.in_cells,
-    ));
+        sources.extend(ordered_reference_sources(
+            world,
+            center,
+            radius,
+            center_grid,
+            &ordered.in_cells,
+        ));
 
-    Some(sources)
+        Some(sources)
+    }
 }
 
 /// Returns squared grid distance between two cell coordinates.
@@ -342,7 +340,7 @@ mod tests {
             .expect("east landscape");
 
         let key = |world: &World| {
-            snapshot_window(world, FormId::from_raw(0x901), 0)
+            ChunkSnapshot::window(world, FormId::from_raw(0x901), 0)
                 .expect("snapshot")
                 .first()
                 .map(|snapshot| snapshot.key)
@@ -386,8 +384,8 @@ mod tests {
         let (mut world, space) = cell_world();
         add_persistent_reference(&mut world, space);
 
-        let sources = window_chunk_sources(&world, FormId::from_raw(0x900), 1).expect("sources");
-        let keys: Vec<ChunkKey> = snapshot_window(&world, FormId::from_raw(0x900), 1)
+        let sources = ChunkSource::window(&world, FormId::from_raw(0x900), 1).expect("sources");
+        let keys: Vec<ChunkKey> = ChunkSnapshot::window(&world, FormId::from_raw(0x900), 1)
             .expect("snapshots")
             .into_iter()
             .map(|snapshot| snapshot.key)
@@ -426,7 +424,7 @@ mod tests {
             add_cell(&mut world, space, raw, x, y);
         }
 
-        let keys: Vec<ChunkKey> = snapshot_window(&world, FormId::from_raw(0x902), 2)
+        let keys: Vec<ChunkKey> = ChunkSnapshot::window(&world, FormId::from_raw(0x902), 2)
             .expect("snapshots")
             .into_iter()
             .map(|snapshot| snapshot.key)

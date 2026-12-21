@@ -49,7 +49,7 @@ pub(crate) fn spawn_row<B: Component, T: Component, K: Component, L: Component>(
             button,
         ))
         .with_children(|row| {
-            row.spawn((crate::ui::text(label, 16.0), label_marker));
+            row.spawn((crate::ui::UiText::body(label), label_marker));
             row.spawn((
                 switch_track_node(),
                 BackgroundColor(TRACK_BACKGROUND),

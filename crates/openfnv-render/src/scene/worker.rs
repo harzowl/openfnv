@@ -21,10 +21,8 @@ use openfnv_world::World;
 use crate::GameAssets;
 use crate::SessionHost;
 use crate::material::world::WorldMaterial;
-use crate::scene::assets::{image_from_dds, material_from_scene, mesh_from_scene};
-use crate::scene::chunk::{
-    ChunkKey, ChunkSnapshot, SceneChunk, build_chunk_snapshot, snapshot_window,
-};
+use crate::scene::assets::image_from_dds;
+use crate::scene::chunk::{ChunkKey, ChunkSnapshot, SceneChunk};
 use crate::scene::fade::ModelFade;
 
 /// Maximum prepared chunks retained by one scene worker.
@@ -183,7 +181,7 @@ impl SceneService {
                 let snapshots = {
                     let world = world.read().unwrap_or_else(PoisonError::into_inner);
 
-                    snapshot_window(&world, key.cell, key.radius)
+                    ChunkSnapshot::window(&world, key.cell, key.radius)
                 };
                 let Some(snapshots) = snapshots else {
                     return JobOutcome::Failed {
@@ -308,7 +306,7 @@ fn build_window(
         meshes,
         textures,
     } = built;
-    openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
+    models.trace_window_cache_metrics(assets, cache.metrics());
     tracing::info!(
         cell = key.cell.raw(),
         radius = key.radius,
@@ -384,67 +382,69 @@ fn prepared_chunk(
     }
 
     let cancelled = || cancel.is_cancelled();
-    let scene_chunk = build_chunk_snapshot(snapshot, assets, models, &cancelled)?;
-    let prepared = Arc::new(prepare_chunk(scene_chunk, cancel)?);
+    let scene_chunk = snapshot.build(assets, models, &cancelled)?;
+    let prepared = Arc::new(PreparedChunk::from_scene(scene_chunk, cancel)?);
     cache.insert(key, Arc::clone(&prepared));
 
     Some(prepared)
 }
 
-/// Converts one extracted chunk into Bevy assets, stopping on cancellation.
-pub(crate) fn prepare_chunk(scene: SceneChunk, cancel: &CancelToken) -> Option<PreparedChunk> {
-    let _span = tracing::trace_span!("prepare_scene_chunk").entered();
-    let images = scene
-        .textures
-        .iter()
-        .map(image_from_dds)
-        .collect::<Vec<_>>();
+impl PreparedChunk {
+    /// Converts one extracted chunk into Bevy assets, stopping on cancellation.
+    pub(crate) fn from_scene(scene: SceneChunk, cancel: &CancelToken) -> Option<Self> {
+        let _span = tracing::trace_span!("prepare_scene_chunk").entered();
+        let images = scene
+            .textures
+            .iter()
+            .map(image_from_dds)
+            .collect::<Vec<_>>();
 
-    if cancel.is_cancelled() {
-        return None;
-    }
-
-    let mut meshes = VecDeque::with_capacity(scene.meshes.len());
-
-    for ((scene_mesh, fade), imposter) in
-        scene.meshes.iter().zip(&scene.fades).zip(&scene.imposters)
-    {
         if cancel.is_cancelled() {
             return None;
         }
 
-        let Some(mesh) = mesh_from_scene(scene_mesh) else {
-            continue;
-        };
+        let mut meshes = VecDeque::with_capacity(scene.meshes.len());
 
-        let material = if let Some(terrain) = &scene_mesh.terrain {
-            PreparedMaterial::Terrain {
-                layers: terrain.layers.clone(),
+        for ((scene_mesh, fade), imposter) in
+            scene.meshes.iter().zip(&scene.fades).zip(&scene.imposters)
+        {
+            if cancel.is_cancelled() {
+                return None;
             }
-        } else {
-            PreparedMaterial::World {
-                material: Box::new(material_from_scene(scene_mesh, &[])),
-                texture: scene_mesh.texture,
-                fallback_color: scene_mesh
-                    .material
-                    .has_texture_path()
-                    .then_some(scene_mesh.material.missing_texture_color),
-            }
-        };
 
-        meshes.push_back(PreparedMesh {
-            mesh,
-            material,
-            fade: *fade,
-            imposter: *imposter,
-        });
+            let Some(mesh) = scene_mesh.bevy_mesh() else {
+                continue;
+            };
+
+            let material = if let Some(terrain) = &scene_mesh.terrain {
+                PreparedMaterial::Terrain {
+                    layers: terrain.layers.clone(),
+                }
+            } else {
+                PreparedMaterial::World {
+                    material: Box::new(scene_mesh.world_material(&[])),
+                    texture: scene_mesh.texture,
+                    fallback_color: scene_mesh
+                        .material
+                        .has_texture_path()
+                        .then_some(scene_mesh.material.missing_texture_color),
+                }
+            };
+
+            meshes.push_back(PreparedMesh {
+                mesh,
+                material,
+                fade: *fade,
+                imposter: *imposter,
+            });
+        }
+
+        Some(Self {
+            key: scene.key,
+            meshes,
+            images,
+        })
     }
-
-    Some(PreparedChunk {
-        key: scene.key,
-        meshes,
-        images,
-    })
 }
 
 #[cfg(test)]

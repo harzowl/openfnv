@@ -12,7 +12,7 @@ use super::super::Session;
 use super::super::player::access::player_rotation;
 use super::character::{restore_character, save_character};
 use super::inventory::{restore_inventory, save_inventory};
-use super::script::{SavedScript, restore_script, save_script};
+use super::script::SavedScript;
 
 /// Editor ID of the clock hour global.
 const GAME_HOUR: &str = "GameHour";
@@ -67,7 +67,7 @@ impl Session {
 
     /// Loads a save, switching cells and restoring the pose and clock globals.
     pub fn load(&mut self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let loaded = openfnv_save::read_save(path)?;
+        let loaded = LoadedSave::read(path)?;
 
         let play_time = parse_play_time(&loaded.header.play_time).unwrap_or(0);
         self.restore(&loaded)?;
@@ -135,7 +135,7 @@ impl Session {
 
         self.enter_imposter_cell(cell, feet);
         self.set_global_time_multiplier(1.0, false);
-        restore_script(self, &loaded.state.script, &loaded.state.opening);
+        self.restore_script(&loaded.state.script, &loaded.state.opening);
         self.update_weather();
         self.apply_script_results();
 
@@ -197,7 +197,7 @@ impl Session {
             });
         }
 
-        let SavedScript { script, opening } = save_script(self);
+        let SavedScript { script, opening } = SavedScript::from_session(self);
 
         Ok(SaveState {
             place,

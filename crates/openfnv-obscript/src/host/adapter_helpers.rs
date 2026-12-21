@@ -91,34 +91,6 @@ pub(super) fn effective_scale(
     Ok(reference.data().scale)
 }
 
-/// Updates a reference transform while preserving its other components.
-pub(super) fn update_transform(
-    host: &mut HostAdapter<'_>,
-    form: FormId,
-    update: impl FnOnce(&mut Transform),
-) -> Result<(), ScriptError> {
-    if form == PLAYER_REFERENCE {
-        let mut transform = host
-            .shared
-            .player_transform
-            .unwrap_or_else(|| Transform::new(host.view.feet, host.view.rotation));
-        update(&mut transform);
-        host.shared.player_transform = Some(transform);
-
-        return Ok(());
-    }
-
-    host.require_reference(form)?;
-
-    let mut transform = host
-        .effective_transform(form)
-        .ok_or(ScriptError::MissingReference)?;
-    update(&mut transform);
-    host.shared.references.entry(form).or_default().transform = Some(transform);
-
-    Ok(())
-}
-
 /// Requires one loaded quest form.
 pub(super) fn require_quest(world: &World, quest: FormId) -> Result<(), ScriptError> {
     let exists = world
@@ -134,6 +106,34 @@ pub(super) fn require_quest(world: &World, quest: FormId) -> Result<(), ScriptEr
 }
 
 impl HostAdapter<'_> {
+    /// Updates a reference transform while preserving its other components.
+    pub(super) fn update_transform(
+        &mut self,
+        form: FormId,
+        update: impl FnOnce(&mut Transform),
+    ) -> Result<(), ScriptError> {
+        if form == PLAYER_REFERENCE {
+            let mut transform = self
+                .shared
+                .player_transform
+                .unwrap_or_else(|| Transform::new(self.view.feet, self.view.rotation));
+            update(&mut transform);
+            self.shared.player_transform = Some(transform);
+
+            return Ok(());
+        }
+
+        self.require_reference(form)?;
+
+        let mut transform = self
+            .effective_transform(form)
+            .ok_or(ScriptError::MissingReference)?;
+        update(&mut transform);
+        self.shared.references.entry(form).or_default().transform = Some(transform);
+
+        Ok(())
+    }
+
     /// Validates that a quest form exists in the loaded world.
     pub(super) fn check_quest(&self, quest: FormId) -> Result<(), ScriptError> {
         require_quest(self.world, quest)

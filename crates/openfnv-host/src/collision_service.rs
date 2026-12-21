@@ -9,10 +9,7 @@ use openfnv_core::{
     Acceleration, CancelToken, FormId, GameUnits, JobOutcome, JobPolicy, KeyedService, WindowError,
     WindowKey,
 };
-use openfnv_models::{
-    ColliderShape, CollisionCache, CollisionWindowSnapshot, ModelCache,
-    snapshot_colliders_in_window,
-};
+use openfnv_models::{ColliderShape, CollisionCache, CollisionWindowSnapshot, ModelCache};
 use openfnv_physics::PhysicsWorld;
 use openfnv_world::World;
 
@@ -122,9 +119,10 @@ fn snapshot_collision_window(
         return Err(SnapshotError::Cancelled);
     }
 
-    let terrain = openfnv_game::snapshot_window_terrain(world, cell, key.radius);
+    let terrain = openfnv_game::TerrainWindowSnapshot::from_world(world, cell, key.radius);
     let cancelled = || cancel.is_cancelled();
-    let Some(colliders) = snapshot_colliders_in_window(world, cell, key.radius, &cancelled) else {
+    let Some(colliders) = CollisionWindowSnapshot::from_world(world, cell, key.radius, &cancelled)
+    else {
         return Err(SnapshotError::Cancelled);
     };
 
@@ -168,7 +166,7 @@ fn build_physics(
         return JobOutcome::Cancelled;
     }
 
-    openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics().into());
+    models.trace_window_cache_metrics(assets, cache.metrics().into());
 
     if terrain.rejected > 0 || collider_stats.rejected > 0 {
         tracing::warn!(
@@ -199,7 +197,7 @@ fn terrain_physics(snapshot: &CollisionSnapshot, cancel: &CancelToken) -> Option
     }
 
     let mut physics = PhysicsWorld::new(GRAVITY);
-    let terrain = openfnv_game::add_window_terrain_snapshot(&mut physics, &snapshot.terrain);
+    let terrain = openfnv_game::TerrainAddStats::add_to(&mut physics, &snapshot.terrain);
 
     if cancel.is_cancelled() {
         return None;

@@ -1,6 +1,3 @@
-//! Reference transforms re-exported from shared model placement.
+//! Shared model placement re-exported for renderer callers.
 
-pub use openfnv_models::{
-    PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
-    pose_rotation, reference_transform,
-};
+pub use openfnv_models::PlacedMesh;

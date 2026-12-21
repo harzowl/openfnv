@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use openfnv_formats_bsa::{Archive, ArchivePath};
 
-use crate::{AudioFormat, AudioFormatError, PcmBuffer, decode};
+use crate::{AudioFormat, AudioFormatError, PcmBuffer};
 
 fn spec(
     channels: u16,
@@ -50,7 +50,7 @@ fn decodes_sixteen_bit_pcm_wav_to_normalized_samples() {
     let bytes = wav_fixture(spec(1, 22_050, 16, hound::SampleFormat::Int), |writer| {
         write_samples(writer, &[0i16, i16::MAX / 2, i16::MIN, i16::MAX]);
     });
-    let pcm = decode(&bytes).expect("decode wav");
+    let pcm = PcmBuffer::decode(&bytes).expect("decode wav");
 
     assert_eq!(pcm.format(), AudioFormat::new(22_050, 1).expect("format"));
     assert_eq!(pcm.frames(), 4);
@@ -64,7 +64,7 @@ fn decodes_float_wav_without_rescaling() {
     let bytes = wav_fixture(spec(2, 48_000, 32, hound::SampleFormat::Float), |writer| {
         write_samples(writer, &[0.25f32, -0.5, 0.75, -1.0]);
     });
-    let pcm = decode(&bytes).expect("decode wav");
+    let pcm = PcmBuffer::decode(&bytes).expect("decode wav");
 
     assert_eq!(pcm.format().channels(), 2);
     assert_eq!(pcm.frames(), 2);
@@ -95,16 +95,19 @@ fn rejects_zero_sample_rate_and_zero_channels() {
 #[test]
 fn rejects_unknown_and_truncated_containers_without_panicking() {
     assert!(matches!(
-        decode(b"not audio"),
+        PcmBuffer::decode(b"not audio"),
         Err(AudioFormatError::UnrecognisedFormat)
     ));
-    assert!(matches!(decode(b"OggS"), Err(AudioFormatError::Ogg { .. })));
     assert!(matches!(
-        decode(b"RIFF\x04\x00\x00\x00WAVE"),
+        PcmBuffer::decode(b"OggS"),
+        Err(AudioFormatError::Ogg { .. })
+    ));
+    assert!(matches!(
+        PcmBuffer::decode(b"RIFF\x04\x00\x00\x00WAVE"),
         Err(AudioFormatError::Wav { .. })
     ));
     assert!(matches!(
-        decode(b"ID3\x04"),
+        PcmBuffer::decode(b"ID3\x04"),
         Err(AudioFormatError::Mp3 { .. })
     ));
 }
@@ -121,7 +124,7 @@ fn decodes_retail_voice_ogg_when_available() {
     )
     .expect("voice path");
     let bytes = archive.read(&path).expect("voice bytes");
-    let pcm = decode(&bytes).expect("decode voice");
+    let pcm = PcmBuffer::decode(&bytes).expect("decode voice");
 
     assert!(pcm.format().sample_rate_hz() >= 22_050);
     assert!(pcm.format().channels() >= 1);
@@ -136,7 +139,7 @@ fn decodes_retail_mp3_track_when_available() {
         return;
     };
     let bytes = fs::read(path).expect("read track");
-    let pcm = decode(&bytes).expect("decode mp3");
+    let pcm = PcmBuffer::decode(&bytes).expect("decode mp3");
 
     assert_eq!(pcm.format().sample_rate_hz(), 44_100);
     assert_eq!(pcm.format().channels(), 2);

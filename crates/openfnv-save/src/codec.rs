@@ -22,19 +22,21 @@ const HEADER_LEN: usize = MAGIC.len() + 4;
 /// Largest accepted save file.
 const MAX_SAVE_BYTES: usize = 64 * 1024 * 1024;
 
-/// Encodes one complete save document.
-pub(crate) fn encode_document(document: &SaveDocument) -> Result<Vec<u8>> {
-    validate_document(document)?;
+impl SaveDocument {
+    /// Encodes one complete save document.
+    pub(crate) fn encode(&self) -> Result<Vec<u8>> {
+        self.validate()?;
 
-    let payload = rmp_serde::to_vec_named(document)
-        .map_err(|error| SaveError::malformed(format!("encode failed: {error}")))?;
-    let mut bytes = Vec::with_capacity(HEADER_LEN + payload.len());
+        let payload = rmp_serde::to_vec_named(self)
+            .map_err(|error| SaveError::malformed(format!("encode failed: {error}")))?;
+        let mut bytes = Vec::with_capacity(HEADER_LEN + payload.len());
 
-    bytes.extend_from_slice(MAGIC);
-    bytes.extend_from_slice(&VERSION.to_le_bytes());
-    bytes.extend_from_slice(&payload);
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&VERSION.to_le_bytes());
+        bytes.extend_from_slice(&payload);
 
-    Ok(bytes)
+        Ok(bytes)
+    }
 }
 
 /// Format detected from a save file's magic bytes.
@@ -63,33 +65,37 @@ fn format(bytes: &[u8]) -> Result<Format> {
     Err(SaveError::BadMagic)
 }
 
-/// Decodes one complete save document, migrating legacy wire versions.
-pub(crate) fn decode_document(bytes: &[u8]) -> Result<SaveDocument> {
-    match format(bytes)? {
-        Format::Current => {
-            let document: SaveDocument = decode_named(payload(bytes)?)?;
-            validate_document(&document)?;
+impl SaveDocument {
+    /// Decodes one complete save document, migrating legacy wire versions.
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self> {
+        match format(bytes)? {
+            Format::Current => {
+                let document: Self = decode_named(payload(bytes)?)?;
+                document.validate()?;
 
-            Ok(document)
+                Ok(document)
+            }
+            Format::Legacy => Self::decode_legacy(bytes),
         }
-        Format::Legacy => crate::legacy::decode_document(bytes),
     }
 }
 
-/// Decodes only the header fields from a bounded prefix of a save file.
-///
-/// `file_len` is the full on-disk length, so size limits still apply even
-/// though only the prefix is read.
-pub(crate) fn decode_header_prefix(bytes: &[u8], file_len: u64) -> Result<Header> {
-    if file_len > MAX_SAVE_BYTES as u64 {
-        return Err(SaveError::TooLarge {
-            size: usize::try_from(file_len).unwrap_or(usize::MAX),
-        });
-    }
+impl Header {
+    /// Decodes only the header fields from a bounded prefix of a save file.
+    ///
+    /// `file_len` is the full on-disk length, so size limits still apply even
+    /// though only the prefix is read.
+    pub(crate) fn decode_prefix(bytes: &[u8], file_len: u64) -> Result<Self> {
+        if file_len > MAX_SAVE_BYTES as u64 {
+            return Err(SaveError::TooLarge {
+                size: usize::try_from(file_len).unwrap_or(usize::MAX),
+            });
+        }
 
-    match format(bytes)? {
-        Format::Current => decode_header_payload(payload(bytes)?),
-        Format::Legacy => crate::legacy::decode_header(bytes),
+        match format(bytes)? {
+            Format::Current => decode_header_payload(payload(bytes)?),
+            Format::Legacy => Self::decode_legacy(bytes),
+        }
     }
 }
 
@@ -253,41 +259,43 @@ fn payload(bytes: &[u8]) -> Result<&[u8]> {
     Ok(&bytes[HEADER_LEN..])
 }
 
-/// Validates save metadata and finite state values.
-pub(crate) fn validate_document(document: &SaveDocument) -> Result<()> {
-    document.header.validate()?;
+impl SaveDocument {
+    /// Validates save metadata and finite state values.
+    pub(crate) fn validate(&self) -> Result<()> {
+        self.header.validate()?;
 
-    let transform = document.state.transform;
+        let transform = self.state.transform;
 
-    if !transform.position.x.is_finite()
-        || !transform.position.y.is_finite()
-        || !transform.position.z.is_finite()
-    {
-        return Err(SaveError::malformed("save contains a non-finite position"));
-    }
-
-    if !transform.rotation.pitch.is_finite()
-        || !transform.rotation.roll.is_finite()
-        || !transform.rotation.yaw.is_finite()
-    {
-        return Err(SaveError::malformed("save contains a non-finite rotation"));
-    }
-
-    for global in &document.state.globals {
-        if !global.value.is_finite() {
-            return Err(SaveError::malformed("save contains a non-finite global"));
+        if !transform.position.x.is_finite()
+            || !transform.position.y.is_finite()
+            || !transform.position.z.is_finite()
+        {
+            return Err(SaveError::malformed("save contains a non-finite position"));
         }
-    }
 
-    for inventory in &document.state.inventory.inventories {
-        for stack in &inventory.stacks {
-            if !stack.condition.is_finite() {
-                return Err(SaveError::malformed(
-                    "save contains a non-finite item condition",
-                ));
+        if !transform.rotation.pitch.is_finite()
+            || !transform.rotation.roll.is_finite()
+            || !transform.rotation.yaw.is_finite()
+        {
+            return Err(SaveError::malformed("save contains a non-finite rotation"));
+        }
+
+        for global in &self.state.globals {
+            if !global.value.is_finite() {
+                return Err(SaveError::malformed("save contains a non-finite global"));
             }
         }
-    }
 
-    Ok(())
+        for inventory in &self.state.inventory.inventories {
+            for stack in &inventory.stacks {
+                if !stack.condition.is_finite() {
+                    return Err(SaveError::malformed(
+                        "save contains a non-finite item condition",
+                    ));
+                }
+            }
+        }
+
+        Ok(())
+    }
 }

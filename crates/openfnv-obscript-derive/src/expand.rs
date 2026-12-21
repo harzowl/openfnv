@@ -4,15 +4,16 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Ident;
 
-use crate::metadata::metadata_impl;
 use crate::model::{ArgKind, Command, CommandScope, ConsoleResultKind, Field};
 
-/// Expands one parsed command into an implementation and registration.
-pub(crate) fn expand(command: Command) -> syn::Result<TokenStream> {
-    match command.scope {
-        CommandScope::Script => expand_script(command),
-        CommandScope::Console => expand_console(command),
-        CommandScope::Parser => expand_parser(command),
+impl Command {
+    /// Expands one parsed command into an implementation and registration.
+    pub(crate) fn expand(self) -> syn::Result<TokenStream> {
+        match self.scope {
+            CommandScope::Script => expand_script(self),
+            CommandScope::Console => expand_console(self),
+            CommandScope::Parser => expand_parser(self),
+        }
     }
 }
 
@@ -44,7 +45,7 @@ fn expand_console(command: Command) -> syn::Result<TokenStream> {
 fn expand_parser(command: Command) -> syn::Result<TokenStream> {
     let name = &command.name;
     let opcode = command.opcode;
-    let metadata = metadata_impl(&command);
+    let metadata = command.metadata_impl();
 
     Ok(quote! {
         #metadata
@@ -79,7 +80,7 @@ fn inventory_registration(command: &Command, kind: TokenStream) -> TokenStream {
 fn command_impl(command: &Command) -> syn::Result<TokenStream> {
     let name = &command.name;
     let index = command.index;
-    let metadata = metadata_impl(command);
+    let metadata = command.metadata_impl();
     let decode = decode_body(command)?;
     let console_decode = decode_console_body(command)?;
     let console_display = console_display_body(command)?;
@@ -114,7 +115,7 @@ fn command_impl(command: &Command) -> syn::Result<TokenStream> {
 fn console_command_impl(command: &Command) -> syn::Result<TokenStream> {
     let name = &command.name;
     let opcode = command.opcode;
-    let metadata = metadata_impl(command);
+    let metadata = command.metadata_impl();
     let console_decode = decode_console_body(command)?;
 
     Ok(quote! {

@@ -10,7 +10,6 @@ use super::super::super::error::ScriptError;
 use super::super::super::state::SharedState;
 use super::support::{
     actor_pair, disposition, faction_map, faction_target_ok, friend_threshold, require_actor,
-    store_disposition,
 };
 use super::{ActorFactionEditHost, ActorFactionQueryHost, HostAdapter, PLAYER_REFERENCE};
 
@@ -84,7 +83,7 @@ impl ActorFactionEditHost for HostAdapter<'_> {
             return Ok(0);
         }
 
-        store_disposition(self.shared, form, target, value);
+        self.shared.store_disposition(form, target, value);
 
         Ok(value)
     }
@@ -101,7 +100,7 @@ impl ActorFactionEditHost for HostAdapter<'_> {
 
         let current = disposition(self.world, self.shared, form, target);
         let next = current.saturating_add(delta);
-        store_disposition(self.shared, form, target, next);
+        self.shared.store_disposition(form, target, next);
 
         Ok(next)
     }
@@ -115,7 +114,8 @@ impl ActorFactionEditHost for HostAdapter<'_> {
         let current = disposition(self.world, self.shared, form, PLAYER_REFERENCE);
 
         if current < threshold {
-            store_disposition(self.shared, form, PLAYER_REFERENCE, threshold);
+            self.shared
+                .store_disposition(form, PLAYER_REFERENCE, threshold);
         }
 
         Ok(())

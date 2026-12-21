@@ -6,7 +6,6 @@ use openfnv_formats_nif::{
 
 use super::*;
 use crate::precipitation::geometry::{Random, build_geometry};
-use crate::precipitation::root::geometry_mesh;
 
 fn system(life_span: f32) -> PrecipitationSystem {
     PrecipitationSystem {
@@ -105,7 +104,7 @@ fn spawns_box_particles_in_the_retail_draw_order() {
 fn base_simulation(count: usize) -> (StandardSimulation, Mesh) {
     let system = system(10.0);
     let (mut simulation, geometry) = simulation_with(&system);
-    let mesh = geometry_mesh(&geometry);
+    let mesh = geometry.bevy_mesh();
     simulation.particles.truncate(count);
 
     (simulation, mesh)

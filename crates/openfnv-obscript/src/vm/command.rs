@@ -247,32 +247,36 @@ fn command_registration(name: &str) -> Option<&'static CommandRegistration> {
         .find(|registration| registration.definition.name.eq_ignore_ascii_case(name))
 }
 
-/// Executes one script command from pre-resolved console arguments.
-pub(crate) fn execute_console_command(
-    name: &str,
-    args: &[ConsoleArgument],
-    owner: Option<FormId>,
-    host: &mut dyn ScriptHost,
-) -> Option<Result<ConsoleCommandOutput, ScriptError>> {
-    let registration = command_registration(name)?;
+impl ConsoleCommandOutput {
+    /// Executes one script command from pre-resolved console arguments.
+    pub(crate) fn execute_console_command(
+        name: &str,
+        args: &[ConsoleArgument],
+        owner: Option<FormId>,
+        host: &mut dyn ScriptHost,
+    ) -> Option<Result<Self, ScriptError>> {
+        let registration = command_registration(name)?;
 
-    if registration.definition.unimplemented {
-        return Some(Err(ScriptError::UnsupportedCommand {
-            code: registration.definition.opcode,
-        }));
+        if registration.definition.unimplemented {
+            return Some(Err(ScriptError::UnsupportedCommand {
+                code: registration.definition.opcode,
+            }));
+        }
+
+        let run = registration.run_console?;
+
+        Some(run(args, owner, host))
     }
-
-    let run = registration.run_console?;
-
-    Some(run(args, owner, host))
 }
 
-/// Returns every declared script command definition.
-pub(crate) fn script_command_definitions() -> Vec<CommandDefinition> {
-    inventory::iter::<CommandRegistration>
-        .into_iter()
-        .map(|registration| registration.definition)
-        .collect()
+impl CommandDefinition {
+    /// Returns every declared script command definition.
+    pub(crate) fn script_declarations() -> Vec<Self> {
+        inventory::iter::<CommandRegistration>
+            .into_iter()
+            .map(|registration| registration.definition)
+            .collect()
+    }
 }
 
 /// Returns whether a gameplay function index has a registered command.

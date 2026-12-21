@@ -1,6 +1,6 @@
 //! Sky shader property fields used by the atmosphere, cloud and star models.
 
-use crate::materials::read_shader_block;
+use crate::materials::ShaderBlock;
 use crate::prelude::*;
 
 /// Fields serialized in a `SkyShaderProperty` block.
@@ -42,7 +42,7 @@ pub struct SkyShader {
 impl Nif {
     /// Parses a `SkyShaderProperty`; returns `None` for another block type.
     pub fn parse_sky_shader(&self, block: Block) -> Result<Option<SkyShader>> {
-        let Some(shader_block) = read_shader_block(self, block, BlockKind::SkyShaderProperty)?
+        let Some(shader_block) = ShaderBlock::read(self, block, BlockKind::SkyShaderProperty)?
         else {
             return Ok(None);
         };

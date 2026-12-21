@@ -90,7 +90,7 @@ impl Nif {
         } else {
             (Vec::new(), Vec::new())
         };
-        let center = read_components(&mut cursor)?;
+        let center = Components::read(&mut cursor)?;
         let bound_center = Position::new(center.x, center.y, center.z);
         let bound_radius = cursor.f32()?;
         let has_colors = cursor.u8()? != 0;
@@ -130,7 +130,7 @@ impl Nif {
 /// Reads `count` object-space positions from the cursor.
 ///
 /// Each position consumes three little-endian floats; truncation reports the
-/// cursor offset through `read_components`.
+/// cursor offset through `Components::read`.
 fn read_positions(cursor: &mut Cursor<'_>, count: usize) -> Result<Vec<Position>> {
     read_named(cursor, count, Position::new)
 }
@@ -154,7 +154,7 @@ fn read_named<T>(
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let components = read_components(cursor)?;
+        let components = Components::read(cursor)?;
         out.push(build(components.x, components.y, components.z));
     }
 

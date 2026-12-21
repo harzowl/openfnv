@@ -8,7 +8,7 @@ pub(crate) mod reference;
 
 use openfnv_data::Script;
 
-use self::bytecode::{Cursor, FIRST_FUNCTION, FlowOpcode, Line, line_at};
+use self::bytecode::{Cursor, FIRST_FUNCTION, FlowOpcode, Line};
 use self::locals::Locals;
 use crate::ScriptHost;
 use crate::error::ScriptError;
@@ -52,7 +52,7 @@ fn next_line<'a>(
     end: usize,
 ) -> Result<Option<Line<'a>>, ScriptError> {
     while *offset < end && *offset < script.bytecode.len() {
-        let line = line_at(&script.bytecode, *offset)?;
+        let line = Line::at(&script.bytecode, *offset)?;
         *offset = line.next;
 
         if state.skip_lines > 0 {
@@ -181,7 +181,7 @@ fn read_operand(
 ) -> Result<expression::Value, ScriptError> {
     let expression = expression_bytes(cursor)?;
 
-    expression::evaluate(script, locals, host, expression)
+    expression::Value::evaluate(script, locals, host, expression)
 }
 
 /// Converts an evaluated operand into the stored float or integer representation.
@@ -242,7 +242,7 @@ fn execute_conditional(
         return Ok(());
     }
 
-    let passed = expression::evaluate(script, locals, host, parts.expression)?.truthy();
+    let passed = expression::Value::evaluate(script, locals, host, parts.expression)?.truthy();
     update_branch(state, passed, parts.skip);
 
     Ok(())
@@ -350,7 +350,7 @@ pub(crate) fn run_event_block_owned(
     let mut found = false;
 
     while offset < script.bytecode.len() {
-        let line = line_at(&script.bytecode, offset)?;
+        let line = Line::at(&script.bytecode, offset)?;
         offset = line.next;
 
         if line.code != FlowOpcode::Begin.index() {

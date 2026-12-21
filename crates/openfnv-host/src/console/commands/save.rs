@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use openfnv_save::{SaveDocument, list_saves, next_save_number, scrubbed_name};
+use openfnv_save::{SaveDocument, SaveEntry, next_save_number, scrubbed_name};
 
 use super::CommandResult;
 use crate::{DataDirectory, SessionHost};
@@ -22,7 +22,7 @@ pub(super) fn run_save(
     }
 
     let directory = data.saves_directory();
-    let entries = match list_saves(&directory) {
+    let entries = match SaveEntry::list(&directory) {
         Ok(entries) => entries,
         Err(error) => {
             tracing::warn!(%error, "could not list saves");
@@ -37,7 +37,7 @@ pub(super) fn run_save(
     };
     let path = match name {
         Some(name) => named_save_path(&directory, name),
-        None => directory.join(openfnv_save::file_name(&document.header)),
+        None => directory.join(document.header.file_name()),
     };
 
     if crate::save::write_document(&path, &document).is_err() {
@@ -90,7 +90,7 @@ pub(super) fn run_load(
 /// Resolves a named save path or the newest readable save.
 fn resolve_load_path(directory: &Path, name: Option<&str>) -> Result<PathBuf, String> {
     let Some(name) = name else {
-        return list_saves(directory)
+        return SaveEntry::list(directory)
             .ok()
             .and_then(|entries| entries.into_iter().find(|entry| entry.header.is_some()))
             .map(|entry| entry.path)
@@ -116,9 +116,12 @@ fn find_save(directory: &Path, name: &str) -> Option<PathBuf> {
         format!("{wanted}.{extension}")
     };
 
-    list_saves(directory).ok()?.into_iter().find_map(|entry| {
-        let filename = entry.path.file_name()?.to_str()?.to_ascii_lowercase();
+    SaveEntry::list(directory)
+        .ok()?
+        .into_iter()
+        .find_map(|entry| {
+            let filename = entry.path.file_name()?.to_str()?.to_ascii_lowercase();
 
-        (filename == wanted_file).then_some(entry.path)
-    })
+            (filename == wanted_file).then_some(entry.path)
+        })
 }

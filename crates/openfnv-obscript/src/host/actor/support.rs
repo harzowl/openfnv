@@ -9,7 +9,6 @@ use openfnv_world::World;
 use super::super::super::error::ScriptError;
 use super::super::super::state::SharedState;
 use super::PLAYER_REFERENCE;
-use crate::actor_state::ActorValueLayers;
 
 /// Actor form ID of the player base record in the retail master file.
 pub(crate) const PLAYER_BASE: FormId = FormId::from_raw(0x0000_0007);
@@ -50,14 +49,6 @@ pub(crate) fn both_actors(world: &World, left: FormId, right: FormId) -> bool {
     target_is_actor(world, left) && target_is_actor(world, right)
 }
 
-/// Returns one reference's stored essential override when it has been set.
-pub(crate) fn essential_override(shared: &SharedState, form: FormId) -> Option<bool> {
-    shared
-        .actors
-        .get(&form)
-        .and_then(|state| state.essential_override)
-}
-
 /// Validates two targets and reports whether both are actor references.
 pub(crate) fn actor_pair(world: &World, left: FormId, right: FormId) -> Result<bool, ScriptError> {
     Ok(require_actor(world, left)? && require_actor(world, right)?)
@@ -70,21 +61,6 @@ pub(crate) fn faction_target_ok(
     faction: FormId,
 ) -> Result<bool, ScriptError> {
     Ok(require_actor(world, form)? && faction.raw() != 0)
-}
-
-/// Stores one disposition override on an actor.
-pub(crate) fn store_disposition(
-    shared: &mut SharedState,
-    form: FormId,
-    target: FormId,
-    value: i32,
-) {
-    shared
-        .actors
-        .entry(form)
-        .or_default()
-        .dispositions
-        .insert(target, value);
 }
 
 /// Validates a target reference and returns whether it has an actor base.
@@ -138,29 +114,9 @@ pub(crate) fn base_value(world: &World, form: FormId, value: ActorValue) -> f32 
     actor_base(world, form).map_or(0.0, |base| base.base_actor_value(value))
 }
 
-/// Returns current actor-value layers for one actor value.
-pub(crate) fn layers(shared: &SharedState, form: FormId, value: ActorValue) -> ActorValueLayers {
-    let state = shared.actors.get(&form);
-    let base = state
-        .and_then(|state| state.values.get(&value.index()))
-        .and_then(|layers| layers.base);
-    let permanent = state
-        .map(|state| state.existing_layers(value).permanent)
-        .unwrap_or(0.0);
-    let damage = state
-        .map(|state| state.existing_layers(value).damage)
-        .unwrap_or(0.0);
-
-    ActorValueLayers {
-        base,
-        permanent,
-        damage,
-    }
-}
-
 /// Resolves the base layer, applying a runtime base override when present.
 fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: ActorValue) -> f32 {
-    if let Some(base_override) = layers(shared, form, value).base
+    if let Some(base_override) = shared.value_layers(form, value).base
         && !base_override.is_nan()
     {
         return base_override;
@@ -177,7 +133,7 @@ fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: Actor
 
 /// Returns the current value after layers without applying the death rule.
 fn raw_current(world: &World, shared: &SharedState, form: FormId, value: ActorValue) -> f32 {
-    let layers = layers(shared, form, value);
+    let layers = shared.value_layers(form, value);
 
     (resolved_base(world, shared, form, value) + layers.permanent - layers.damage).max(0.0)
 }
@@ -205,7 +161,7 @@ pub(crate) fn permanent_value(
     form: FormId,
     value: ActorValue,
 ) -> f32 {
-    let layers = layers(shared, form, value);
+    let layers = shared.value_layers(form, value);
 
     resolved_base(world, shared, form, value) + layers.permanent
 }

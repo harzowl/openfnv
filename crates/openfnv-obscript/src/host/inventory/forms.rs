@@ -47,63 +47,65 @@ fn push_item_forms(
     }
 }
 
-/// Seeds a holder's inventory from its base container record.
-pub(crate) fn seed_base_inventory(
-    world: &World,
-    form: FormId,
-    level: u32,
-    random: &mut RandomGenerator,
-    globals: &BTreeMap<FormId, f32>,
-) -> InventoryState {
-    let Some(handle) = world.form(form) else {
-        return InventoryState::default();
-    };
-    let base = world
-        .reference_by_form(handle)
-        .and_then(|reference| world.reference(reference))
-        .map_or(form, |reference| reference.data().base);
-    let Some(item) = world.item_by_form(base) else {
-        return InventoryState::default();
-    };
+impl InventoryState {
+    /// Seeds a holder's inventory from its base container record.
+    pub(crate) fn seed_base(
+        world: &World,
+        form: FormId,
+        level: u32,
+        random: &mut RandomGenerator,
+        globals: &BTreeMap<FormId, f32>,
+    ) -> Self {
+        let Some(handle) = world.form(form) else {
+            return Self::default();
+        };
+        let base = world
+            .reference_by_form(handle)
+            .and_then(|reference| world.reference(reference))
+            .map_or(form, |reference| reference.data().base);
+        let Some(item) = world.item_by_form(base) else {
+            return Self::default();
+        };
 
-    if item.kind != ItemKind::Container {
-        return InventoryState::default();
-    }
-
-    let entries = item.contained_items.clone();
-    let mut stacks = Vec::new();
-    let mut context = LeveledContext {
-        world,
-        globals,
-        random,
-    };
-
-    for entry in entries {
-        if entry.count <= 0 {
-            continue;
+        if item.kind != ItemKind::Container {
+            return Self::default();
         }
 
-        if world.leveled_item_by_form(entry.item).is_some() {
-            let mut resolved = context.resolve(entry.item, level, entry.count, entry.item);
-            apply_base_entry(&mut resolved, &entry);
-            stacks.extend(resolved);
-        } else if world.item_by_form(entry.item).is_some() {
-            stacks.push(InventoryStack::from_parts(
-                entry.item,
-                entry.count,
-                entry.condition.unwrap_or(1.0),
-                false,
-                entry.owner,
-                None,
-            ));
+        let entries = item.contained_items.clone();
+        let mut stacks = Vec::new();
+        let mut context = LeveledContext {
+            world,
+            globals,
+            random,
+        };
+
+        for entry in entries {
+            if entry.count <= 0 {
+                continue;
+            }
+
+            if world.leveled_item_by_form(entry.item).is_some() {
+                let mut resolved = context.resolve(entry.item, level, entry.count, entry.item);
+                apply_base_entry(&mut resolved, &entry);
+                stacks.extend(resolved);
+            } else if world.item_by_form(entry.item).is_some() {
+                stacks.push(InventoryStack::from_parts(
+                    entry.item,
+                    entry.count,
+                    entry.condition.unwrap_or(1.0),
+                    false,
+                    entry.owner,
+                    None,
+                ));
+            }
         }
-    }
 
-    for stack in &mut stacks {
-        stack.ensure_script_locals(world);
-    }
+        for stack in &mut stacks {
+            stack.ensure_script_locals(world);
+        }
 
-    InventoryState::from_stacks(stacks)
+        Self::from_stacks(stacks)
+    }
 }
 
 /// Applies a base container entry's condition and ownership to resolved stacks.
@@ -132,7 +134,7 @@ pub(crate) fn ensure_inventory(world: &World, shared: &mut SharedState, form: Fo
         return;
     }
 
-    let base = seed_base_inventory(world, form, level, random, globals);
+    let base = InventoryState::seed_base(world, form, level, random, globals);
     inventories.insert(form, base);
 }
 

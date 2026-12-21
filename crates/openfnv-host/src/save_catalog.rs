@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use openfnv_core::{CancelToken, JobOutcome, JobPolicy, JobService};
-use openfnv_save::{Header, SaveEntry, list_saves};
+use openfnv_save::{Header, SaveEntry};
 
 use crate::menu::StartMenu;
 
@@ -98,7 +98,7 @@ impl SaveCatalog {
             .thread_name("openfnv-save-scan")
             .policy(policy.job_policy())
             .worker(
-                |directory: &PathBuf, _cancel: &CancelToken| match list_saves(directory) {
+                |directory: &PathBuf, _cancel: &CancelToken| match SaveEntry::list(directory) {
                     Ok(entries) => JobOutcome::Completed { value: entries },
                     Err(error) => JobOutcome::Failed {
                         error: SaveCatalogError {

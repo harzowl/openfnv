@@ -30,35 +30,39 @@ pub(crate) fn is_legacy(bytes: &[u8]) -> bool {
     bytes.starts_with(LEGACY_MAGIC)
 }
 
-/// Decodes only a legacy save header for save-list metadata.
-pub(crate) fn decode_header(bytes: &[u8]) -> Result<Header> {
-    let mut reader = LegacyReader::open(bytes)?;
-    let version = reader.version;
+impl Header {
+    /// Decodes only a legacy save header for save-list metadata.
+    pub(crate) fn decode_legacy(bytes: &[u8]) -> Result<Self> {
+        let mut reader = LegacyReader::open(bytes)?;
+        let version = reader.version;
 
-    match version {
-        LEGACY_V1_VERSION => {
-            let document = decode_v1(bytes)?;
+        match version {
+            LEGACY_V1_VERSION => {
+                let document = decode_v1(bytes)?;
 
-            Ok(document.header)
+                Ok(document.header)
+            }
+            LEGACY_V2_VERSION => {
+                let header = decode_header_after_envelope(&mut reader)?;
+                header.validate()?;
+
+                Ok(header)
+            }
+            _ => Err(SaveError::UnsupportedVersion { version }),
         }
-        LEGACY_V2_VERSION => {
-            let header = decode_header_after_envelope(&mut reader)?;
-            header.validate()?;
-
-            Ok(header)
-        }
-        _ => Err(SaveError::UnsupportedVersion { version }),
     }
 }
 
-/// Decodes a legacy OFNVSV save and migrates it to the current document type.
-pub(crate) fn decode_document(bytes: &[u8]) -> Result<SaveDocument> {
-    let version = version_at(bytes)?;
+impl SaveDocument {
+    /// Decodes a legacy OFNVSV save and migrates it to the current document type.
+    pub(crate) fn decode_legacy(bytes: &[u8]) -> Result<Self> {
+        let version = version_at(bytes)?;
 
-    match version {
-        LEGACY_V1_VERSION => decode_v1(bytes),
-        LEGACY_V2_VERSION => decode_v2(bytes),
-        _ => Err(SaveError::UnsupportedVersion { version }),
+        match version {
+            LEGACY_V1_VERSION => decode_v1(bytes),
+            LEGACY_V2_VERSION => decode_v2(bytes),
+            _ => Err(SaveError::UnsupportedVersion { version }),
+        }
     }
 }
 
@@ -112,7 +116,7 @@ fn decode_v1(bytes: &[u8]) -> Result<SaveDocument> {
         ),
     };
 
-    crate::codec::validate_document(&document)?;
+    document.validate()?;
 
     Ok(document)
 }
@@ -164,7 +168,7 @@ fn decode_v2(bytes: &[u8]) -> Result<SaveDocument> {
         state: empty_state(place, transform, globals),
     };
 
-    crate::codec::validate_document(&document)?;
+    document.validate()?;
 
     Ok(document)
 }

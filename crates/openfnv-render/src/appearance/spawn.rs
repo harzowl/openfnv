@@ -3,13 +3,11 @@
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use openfnv_game::Appearance;
-use openfnv_models::{ActorPartKind, multiply};
+use openfnv_models::ActorPartKind;
 
 use super::{AppearancePreviewState, PREVIEW_LAYER, PreviewActor, PreviewStores};
 use crate::material::world::WorldMaterial;
-use crate::scene::assets::{
-    load_texture_handle, material_from_scene, mesh_from_scene, resolve_actor_texture_path,
-};
+use crate::scene::assets::{load_texture_handle, resolve_actor_texture_path};
 use crate::scene::world::SceneMesh;
 use crate::{GameAssets, RenderMaterial, Vertex};
 
@@ -54,13 +52,13 @@ pub(super) fn spawn_actor(
             let texture_slots = [texture];
             let world = attachment
                 .as_ref()
-                .map_or(source_mesh.world, |bone| multiply(bone, &source_mesh.world));
+                .map_or(source_mesh.world, |bone| bone.multiply(&source_mesh.world));
             let scene_mesh = preview_scene_mesh(source_mesh, &world, has_texture);
-            let Some(mesh) = mesh_from_scene(&scene_mesh) else {
+            let Some(mesh) = scene_mesh.bevy_mesh() else {
                 continue;
             };
             let mesh_handle = stores.meshes.add(mesh);
-            let mut material = material_from_scene(&scene_mesh, &texture_slots);
+            let mut material = scene_mesh.world_material(&texture_slots);
 
             apply_preview_tint(&mut material, part.kind, appearance);
 

@@ -43,22 +43,24 @@ pub(super) struct Template {
     pub(super) count_cap: u16,
 }
 
-/// Builds the template positions, UVs, indices and particle count cap.
-pub(super) fn build_template(
-    template: &PrecipitationTemplate,
-    initial_radius: f32,
-) -> Option<Template> {
-    match template {
-        PrecipitationTemplate::Quad => Some(Template {
-            positions: QUAD_CORNERS
-                .iter()
-                .map(|corner| corner.scaled(initial_radius))
-                .collect(),
-            uvs: QUAD_UVS.to_vec(),
-            indices: QUAD_INDICES.to_vec(),
-            count_cap: QUAD_COUNT_CAP,
-        }),
-        PrecipitationTemplate::Mesh { geometry } => mesh_template(geometry),
+impl Template {
+    /// Builds the template positions, UVs, indices and particle count cap.
+    pub(super) fn from_template(
+        template: &PrecipitationTemplate,
+        initial_radius: f32,
+    ) -> Option<Self> {
+        match template {
+            PrecipitationTemplate::Quad => Some(Self {
+                positions: QUAD_CORNERS
+                    .iter()
+                    .map(|corner| corner.scaled(initial_radius))
+                    .collect(),
+                uvs: QUAD_UVS.to_vec(),
+                indices: QUAD_INDICES.to_vec(),
+                count_cap: QUAD_COUNT_CAP,
+            }),
+            PrecipitationTemplate::Mesh { geometry } => mesh_template(geometry),
+        }
     }
 }
 
@@ -97,18 +99,20 @@ fn mesh_template(geometry: &PrecipitationMesh) -> Option<Template> {
     })
 }
 
-/// Builds repeated flat triangle indices for all particles.
-pub(super) fn repeat_indices(template: &Template, count: u16) -> Vec<u32> {
-    let verts = template.positions.len() as u32;
-    let mut indices = Vec::with_capacity(template.indices.len() * usize::from(count));
+impl Template {
+    /// Builds repeated flat triangle indices for all particles.
+    pub(super) fn repeated_indices(&self, count: u16) -> Vec<u32> {
+        let verts = self.positions.len() as u32;
+        let mut indices = Vec::with_capacity(self.indices.len() * usize::from(count));
 
-    for particle in 0..u32::from(count) {
-        let base = particle * verts;
+        for particle in 0..u32::from(count) {
+            let base = particle * verts;
 
-        for index in &template.indices {
-            indices.push(index + base);
+            for index in &self.indices {
+                indices.push(index + base);
+            }
         }
-    }
 
-    indices
+        indices
+    }
 }

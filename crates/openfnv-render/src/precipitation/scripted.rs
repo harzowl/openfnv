@@ -11,8 +11,8 @@ use openfnv_game::ActiveActivator;
 
 use super::geometry::Random;
 use super::root::{
-    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, despawn_root,
-    spawn_root, system_transform, update_root_simulations,
+    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, system_transform,
+    update_root_simulations,
 };
 use super::set_root_visibility;
 use super::simulation::FrameHistory;
@@ -121,7 +121,7 @@ impl ScriptedPrecipitation {
                 history: frame.history,
             };
 
-            if let Some(root) = spawn_root(assets, source, frame.weather_root, textures, spawn) {
+            if let Some(root) = assets.spawn_root(source, frame.weather_root, textures, spawn) {
                 self.entries.push(ScriptedRoot {
                     key,
                     root,
@@ -176,7 +176,7 @@ impl ScriptedPrecipitation {
     /// Despawns all scripted roots, including cached hidden bindings.
     pub(crate) fn clear(&mut self, assets: &mut PrecipitationAssets<'_, '_>) {
         for entry in self.entries.drain(..) {
-            despawn_root(assets, entry.root);
+            assets.despawn_root(entry.root);
         }
     }
 }
@@ -186,7 +186,7 @@ fn activator_placement(activator: &ActiveActivator, eye: Position) -> Precipitat
     let position = activator.transform.position;
 
     PrecipitationTransform {
-        rotation: crate::transform::pose_rotation(activator.transform.rotation),
+        rotation: activator.transform.rotation.rotation_matrix(),
         translation: Offset::new(position.x - eye.x, position.y - eye.y, position.z - eye.z),
         scale: activator.scale,
     }

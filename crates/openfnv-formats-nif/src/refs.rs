@@ -32,13 +32,15 @@ pub(crate) struct Components {
     pub(crate) z: f32,
 }
 
-/// Reads three little-endian floats as named components.
-pub(crate) fn read_components(cursor: &mut Cursor<'_>) -> Result<Components> {
-    Ok(Components {
-        x: cursor.f32()?,
-        y: cursor.f32()?,
-        z: cursor.f32()?,
-    })
+impl Components {
+    /// Reads three little-endian floats as named components.
+    pub(crate) fn read(cursor: &mut Cursor<'_>) -> Result<Self> {
+        Ok(Self {
+            x: cursor.f32()?,
+            y: cursor.f32()?,
+            z: cursor.f32()?,
+        })
+    }
 }
 
 /// Reads a block reference; `u32::MAX` and out-of-range indices are rejected.

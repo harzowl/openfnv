@@ -141,10 +141,7 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
     let flags = 0x0001 | (6 << 1) | (7 << 5) | 0x0200 | (4 << 10);
     let material = alpha_material(flags, 128);
 
-    assert_eq!(
-        crate::scene::assets::alpha_mode(&material),
-        AlphaMode::Mask(128.0 / 255.0)
-    );
+    assert_eq!(material.alpha_mode(), AlphaMode::Mask(128.0 / 255.0));
 
     let scene = crate::SceneMesh {
         vertices: Vec::new(),
@@ -153,7 +150,7 @@ fn blended_alpha_test_keeps_blending_and_its_cutoff() {
         texture: None,
         terrain: None,
     };
-    let mut converted = crate::scene::assets::material_from_scene(&scene, &[]);
+    let mut converted = scene.world_material(&[]);
 
     assert_eq!(converted.base().alpha_mode, AlphaMode::Mask(128.0 / 255.0));
     assert_eq!(converted.alpha_mode(), AlphaMode::Blend);
@@ -175,15 +172,15 @@ fn transparency_multisampling_follows_the_retail_alpha_test() {
     let alpha = |function: u16| alpha_material(0x0200 | (function << 10), 128);
 
     assert_eq!(
-        crate::scene::assets::coverage_mode(&alpha(4)),
+        alpha(4).coverage_mode(),
         crate::material::world::CoverageMode::Alpha
     );
     assert_eq!(
-        crate::scene::assets::coverage_mode(&alpha(6)),
+        alpha(6).coverage_mode(),
         crate::material::world::CoverageMode::Alpha
     );
     assert_eq!(
-        crate::scene::assets::coverage_mode(&alpha(3)),
+        alpha(3).coverage_mode(),
         crate::material::world::CoverageMode::Discard
     );
 
@@ -196,7 +193,7 @@ fn transparency_multisampling_follows_the_retail_alpha_test() {
         ..Material::default()
     });
     assert_eq!(
-        crate::scene::assets::coverage_mode(&flagged),
+        flagged.coverage_mode(),
         crate::material::world::CoverageMode::Off
     );
 }
@@ -215,7 +212,7 @@ fn coverage_material_uses_bevy_alpha_to_coverage_pipeline() {
             terrain: None,
         };
 
-        crate::scene::assets::material_from_scene(&scene, &[])
+        scene.world_material(&[])
     };
     let mut pass = material(4);
     let mut fail = material(3);

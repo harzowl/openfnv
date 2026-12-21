@@ -9,7 +9,7 @@ use openfnv_save::{Header, LoadedSave, Place, SaveState};
 use super::{GOODSPRINGS, goodsprings_world};
 use crate::SessionHost;
 use crate::scene::chunk::ChunkKey;
-use crate::scene::chunk_snapshot::{build_chunk_snapshot, snapshot_window};
+use crate::scene::chunk_snapshot::ChunkSnapshot;
 use crate::scene::imposter::{SceneImposter, update_scene_imposters};
 
 /// Freeside cell FormID from the report.
@@ -120,14 +120,16 @@ fn freeside_window_prepares_inactive_imposter_without_fade() {
         return;
     };
     let strip = ImposterRef::Strip.form();
-    let snapshots = snapshot_window(&world, FormId::from_raw(FREESIDE), 1).expect("snapshots");
+    let snapshots =
+        ChunkSnapshot::window(&world, FormId::from_raw(FREESIDE), 1).expect("snapshots");
     let snapshot = snapshots
         .into_iter()
         .find(|snapshot| snapshot.key == ChunkKey::Reference { reference: strip })
         .expect("Strip imposter chunk in Freeside window");
     let models = openfnv_models::ModelCache::default();
-    let chunk =
-        build_chunk_snapshot(snapshot, &assets, &models, &|| false).expect("Strip imposter chunk");
+    let chunk = snapshot
+        .build(&assets, &models, &|| false)
+        .expect("Strip imposter chunk");
 
     assert!(!chunk.meshes.is_empty());
     assert!(

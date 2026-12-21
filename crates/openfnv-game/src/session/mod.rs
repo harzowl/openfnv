@@ -40,14 +40,11 @@ mod save;
 mod time;
 mod world;
 
-pub use player::{MouseMotion, mouse_look};
+pub use player::MouseMotion;
 use player::{PlayerState, character_config, player_rotation};
 use time::SessionTime;
 use world::terrain;
-pub use world::terrain::{
-    TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
-    add_window_terrain_snapshot, snapshot_window_terrain,
-};
+pub use world::terrain::{TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot};
 
 /// The retail default for `fMouseSensitivity`.
 const MOUSE_SENSITIVITY: f32 = 0.002;

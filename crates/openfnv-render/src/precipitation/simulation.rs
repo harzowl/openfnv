@@ -13,7 +13,7 @@ use openfnv_formats_nif::{
     PrecipitationEmitter, PrecipitationSystem, PrecipitationTransform, PrecipitationVolume,
 };
 
-use super::geometry::{PrecipitationGeometry, Random, table_sin_cos};
+use super::geometry::{PrecipitationGeometry, Random, SinCos};
 
 /// Retail frame-step upper bound in seconds.
 const MAX_FRAME_SECONDS: f32 = 0.166;
@@ -253,8 +253,8 @@ impl StandardSimulation {
             emitter.declination + emitter.declination_variation * self.random.symmetric();
         let planar =
             emitter.planar_angle + emitter.planar_angle_variation * self.random.symmetric();
-        let planar_angle = table_sin_cos(planar);
-        let declination_angle = table_sin_cos(declination);
+        let planar_angle = SinCos::from_angle(planar);
+        let declination_angle = SinCos::from_angle(declination);
         let direction = Velocity::new(
             declination_angle.sin * planar_angle.cos * speed,
             declination_angle.sin * planar_angle.sin * speed,

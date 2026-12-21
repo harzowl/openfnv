@@ -287,7 +287,7 @@ impl OpeningUi {
                     })
                     .collect();
                 let race = crate::character::CharacterSheet::default_race();
-                let choices = appearance_options(world, race);
+                let choices = AppearanceChoices::from_world(world, race);
                 self.modal = Some(OpeningModal::Appearance {
                     modal: AppearanceModal {
                         draft: Appearance::default(),
@@ -369,43 +369,45 @@ pub(crate) struct AppearanceChoices {
     pub(crate) eye_colors: AppearanceOptions,
 }
 
-/// Resolves the selectable hair styles and eye colours for one race.
-#[must_use]
-pub(crate) fn appearance_options(world: &World, race: FormId) -> AppearanceChoices {
-    let Some(race) = world.race_by_form(race) else {
-        return AppearanceChoices {
-            hair_styles: Vec::new(),
-            eye_colors: Vec::new(),
+impl AppearanceChoices {
+    /// Resolves the selectable hair styles and eye colours for one race.
+    #[must_use]
+    pub(crate) fn from_world(world: &World, race: FormId) -> Self {
+        let Some(race) = world.race_by_form(race) else {
+            return Self {
+                hair_styles: Vec::new(),
+                eye_colors: Vec::new(),
+            };
         };
-    };
-    let hair_styles = race
-        .hair_styles
-        .iter()
-        .map(|form| {
-            let label = world
-                .hair_by_form(*form)
-                .and_then(|hair| hair.name.clone().or_else(|| hair.editor_id.clone()))
-                .unwrap_or_else(|| "Hair".to_string());
+        let hair_styles = race
+            .hair_styles
+            .iter()
+            .map(|form| {
+                let label = world
+                    .hair_by_form(*form)
+                    .and_then(|hair| hair.name.clone().or_else(|| hair.editor_id.clone()))
+                    .unwrap_or_else(|| "Hair".to_string());
 
-            FormOption { form: *form, label }
-        })
-        .collect();
-    let eye_colors = race
-        .eye_colors
-        .iter()
-        .map(|form| {
-            let label = world
-                .eyes_by_form(*form)
-                .and_then(|eyes| eyes.name.clone().or_else(|| eyes.editor_id.clone()))
-                .unwrap_or_else(|| "Eyes".to_string());
+                FormOption { form: *form, label }
+            })
+            .collect();
+        let eye_colors = race
+            .eye_colors
+            .iter()
+            .map(|form| {
+                let label = world
+                    .eyes_by_form(*form)
+                    .and_then(|eyes| eyes.name.clone().or_else(|| eyes.editor_id.clone()))
+                    .unwrap_or_else(|| "Eyes".to_string());
 
-            FormOption { form: *form, label }
-        })
-        .collect();
+                FormOption { form: *form, label }
+            })
+            .collect();
 
-    AppearanceChoices {
-        hair_styles,
-        eye_colors,
+        Self {
+            hair_styles,
+            eye_colors,
+        }
     }
 }
 

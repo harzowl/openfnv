@@ -34,71 +34,68 @@ pub struct TerrainAddStats {
     pub rejected: usize,
 }
 
-/// Captures terrain inputs for every cell within `radius` of `cell`.
-///
-/// Cells without a landscape, heights or grid are skipped. The snapshot can be
-/// built under a short read lock and turned into Rapier colliders after the
-/// lock is released.
-#[must_use]
-pub fn snapshot_window_terrain(
-    world: &World,
-    cell: CellHandle,
-    radius: i32,
-) -> TerrainWindowSnapshot {
-    let mut cells = Vec::new();
+impl TerrainWindowSnapshot {
+    /// Captures terrain inputs for every cell within `radius` of `cell`.
+    ///
+    /// Cells without a landscape, heights or grid are skipped. The snapshot can be
+    /// built under a short read lock and turned into Rapier colliders after the
+    /// lock is released.
+    #[must_use]
+    pub fn from_world(world: &World, cell: CellHandle, radius: i32) -> Self {
+        let mut cells = Vec::new();
 
-    for handle in world.cells_around(cell, radius) {
-        let Some(landscape) = world.landscape(handle) else {
-            continue;
-        };
-        let Some(heights) = landscape.heights.as_ref() else {
-            continue;
-        };
-        let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
-            continue;
-        };
+        for handle in world.cells_around(cell, radius) {
+            let Some(landscape) = world.landscape(handle) else {
+                continue;
+            };
+            let Some(heights) = landscape.heights.as_ref() else {
+                continue;
+            };
+            let Some(grid) = world.cell(handle).and_then(|cell| cell.grid()) else {
+                continue;
+            };
 
-        cells.push(TerrainCellSnapshot {
-            grid_x: grid.x,
-            grid_y: grid.y,
-            heights: heights.clone(),
-        });
-    }
-
-    TerrainWindowSnapshot { cells }
-}
-
-/// Adds terrain colliders for an already-captured window snapshot.
-pub fn add_window_terrain_snapshot(
-    physics: &mut PhysicsWorld,
-    terrain: &TerrainWindowSnapshot,
-) -> TerrainAddStats {
-    let mut stats = TerrainAddStats::default();
-
-    for cell in &terrain.cells {
-        if physics
-            .add_terrain(cell.grid_x, cell.grid_y, &cell.heights)
-            .is_some()
-        {
-            stats.added += 1;
-        } else {
-            stats.rejected += 1;
+            cells.push(TerrainCellSnapshot {
+                grid_x: grid.x,
+                grid_y: grid.y,
+                heights: heights.clone(),
+            });
         }
-    }
 
-    stats
+        Self { cells }
+    }
 }
 
-/// Adds terrain colliders for every cell within `radius` of `cell`.
-///
-/// Cells without a landscape, heights or grid are skipped.
-pub fn add_window_terrain(
-    physics: &mut PhysicsWorld,
-    world: &World,
-    cell: CellHandle,
-    radius: i32,
-) -> TerrainAddStats {
-    let snapshot = snapshot_window_terrain(world, cell, radius);
+impl TerrainAddStats {
+    /// Adds terrain colliders for an already-captured window snapshot.
+    pub fn add_to(physics: &mut PhysicsWorld, terrain: &TerrainWindowSnapshot) -> Self {
+        let mut stats = Self::default();
 
-    add_window_terrain_snapshot(physics, &snapshot)
+        for cell in &terrain.cells {
+            if physics
+                .add_terrain(cell.grid_x, cell.grid_y, &cell.heights)
+                .is_some()
+            {
+                stats.added += 1;
+            } else {
+                stats.rejected += 1;
+            }
+        }
+
+        stats
+    }
+
+    /// Adds terrain colliders for every cell within `radius` of `cell`.
+    ///
+    /// Cells without a landscape, heights or grid are skipped.
+    pub fn add_window(
+        physics: &mut PhysicsWorld,
+        world: &World,
+        cell: CellHandle,
+        radius: i32,
+    ) -> Self {
+        let snapshot = TerrainWindowSnapshot::from_world(world, cell, radius);
+
+        Self::add_to(physics, &snapshot)
+    }
 }

@@ -9,11 +9,11 @@ use openfnv_formats_nif::{Nif, Scene};
 use openfnv_models::ModelCache;
 use openfnv_world::World;
 
-use crate::terrain::terrain_meshes_resolved;
+use crate::terrain::TerrainMesh;
 use crate::{RenderMaterial, Vertex};
 
-use super::chunk::{build_statics, default_material};
-use super::chunk_static::{terrain_boundary_snapshot, terrain_surface, terrain_texture_paths};
+use super::chunk::default_material;
+use super::chunk_static::{Statics, terrain_boundary_snapshot, terrain_texture_paths};
 
 /// One mesh ready for a host asset.
 #[derive(Debug, Clone, PartialEq)]
@@ -125,9 +125,13 @@ impl WorldScene {
             let boundary = terrain_boundary_snapshot(world, cell_data);
             let texture_paths = terrain_texture_paths(world, landscape, &boundary);
 
-            for mesh in
-                terrain_meshes_resolved(landscape, grid.x, grid.y, &texture_paths, Some(&boundary))
-            {
+            for mesh in TerrainMesh::for_landscape_resolved(
+                landscape,
+                grid.x,
+                grid.y,
+                &texture_paths,
+                Some(&boundary),
+            ) {
                 let crate::terrain::TerrainMesh {
                     vertices,
                     indices,
@@ -135,7 +139,7 @@ impl WorldScene {
                     weights,
                     ..
                 } = mesh;
-                let surface = terrain_surface(
+                let surface = TerrainSurface::from_layers(
                     &layers,
                     weights,
                     &texture_paths,
@@ -174,7 +178,7 @@ impl WorldScene {
             .into_iter()
             .filter(|handle| !in_cells.contains(handle))
             .collect();
-        let statics = build_statics(world, assets, &cells, &outside_cells, models);
+        let statics = Statics::from_world(world, assets, &cells, &outside_cells, models);
         scene.textured += statics.textured;
         scene.skipped = statics.skipped;
 

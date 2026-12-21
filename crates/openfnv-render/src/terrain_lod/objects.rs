@@ -12,15 +12,13 @@ use openfnv_settings::Lod;
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::material::world::WorldMaterial;
-use crate::scene::assets::{
-    image_from_dds, material_from_scene, mesh_from_vertices, source_scene_mesh,
-};
+use crate::scene::assets::{image_from_dds, mesh_from_vertices};
 use crate::scene::worker::ChunkCache;
 use crate::state::{AlphaTest, Compare};
 
-use super::model::load_lod_scene;
+use super::model::LodScene;
 use super::settings::{DlodSettings, object_block_model_path};
-use super::tree::{LodNodeKey, nodes_at};
+use super::tree::LodNodeKey;
 
 /// Shader flag 2 bit 2 marking a distant-object LOD building material.
 const LOD_BUILDING_FLAG2: u32 = 0x4;
@@ -38,44 +36,47 @@ pub(crate) struct ObjectBlockRequest {
     pub(crate) high: bool,
 }
 
-/// Selects the distant-object blocks the retail terrain manager keeps.
-///
-/// Blocks are returned nearest-first so the worker prepares and the stream
-/// spawns the visible surroundings before distant horizon blocks. Ties keep the
-/// quadtree traversal order.
-#[must_use]
-pub(crate) fn select_object_blocks(
-    settings: &DlodSettings,
-    lod: &Lod,
-    x: f32,
-    y: f32,
-) -> Vec<ObjectBlockRequest> {
-    if settings.block_level == 0 || !lod.use_distant_object_blocks || !lod.display_lod_buildings {
-        return Vec::new();
+impl DlodSettings {
+    /// Selects the distant-object blocks the retail terrain manager keeps.
+    ///
+    /// Blocks are returned nearest-first so the worker prepares and the stream
+    /// spawns the visible surroundings before distant horizon blocks. Ties keep the
+    /// quadtree traversal order.
+    #[must_use]
+    pub(crate) fn select_object_blocks(
+        &self,
+        lod: &Lod,
+        x: f32,
+        y: f32,
+    ) -> Vec<ObjectBlockRequest> {
+        if self.block_level == 0 || !lod.use_distant_object_blocks || !lod.display_lod_buildings {
+            return Vec::new();
+        }
+
+        let mut selected: Vec<(f32, ObjectBlockRequest)> = self
+            .nodes_at(self.block_level)
+            .into_iter()
+            .filter_map(|node| {
+                let distance = node.distance(x, y);
+
+                (distance < lod.block_load_distance).then_some((
+                    distance,
+                    ObjectBlockRequest {
+                        node,
+                        high: distance >= lod.block_load_distance_low,
+                    },
+                ))
+            })
+            .collect();
+
+        selected.sort_by(|left, right| {
+            left.0
+                .total_cmp(&right.0)
+                .then_with(|| left.1.node.cmp(&right.1.node))
+        });
+
+        selected.into_iter().map(|(_, request)| request).collect()
     }
-
-    let mut selected: Vec<(f32, ObjectBlockRequest)> = nodes_at(settings, settings.block_level)
-        .into_iter()
-        .filter_map(|node| {
-            let distance = node.distance(x, y);
-
-            (distance < lod.block_load_distance).then_some((
-                distance,
-                ObjectBlockRequest {
-                    node,
-                    high: distance >= lod.block_load_distance_low,
-                },
-            ))
-        })
-        .collect();
-
-    selected.sort_by(|left, right| {
-        left.0
-            .total_cmp(&right.0)
-            .then_with(|| left.1.node.cmp(&right.1.node))
-    });
-
-    selected.into_iter().map(|(_, request)| request).collect()
 }
 
 /// Cache key combining the owning worldspace and one distant-object block.
@@ -193,7 +194,7 @@ fn load_object_block(
     key: ObjectBlockKey,
     model_path: &str,
 ) -> PreparedObjectBlock {
-    let Some(lod_scene) = load_lod_scene(assets, model_path, "object") else {
+    let Some(lod_scene) = LodScene::load(assets, model_path, "object") else {
         return empty_object_block(key);
     };
     let scene = lod_scene.scene;
@@ -310,8 +311,8 @@ fn object_material(
     let image = texture_path
         .as_deref()
         .and_then(|path| load_object_texture(assets, path, model_path));
-    let scene_mesh = source_scene_mesh(render_material, image.is_some());
-    let material = material_from_scene(&scene_mesh, &[]);
+    let scene_mesh = crate::SceneMesh::from_material(render_material, image.is_some());
+    let material = scene_mesh.world_material(&[]);
 
     PreparedObjectMaterial { material, image }
 }

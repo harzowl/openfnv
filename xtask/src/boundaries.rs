@@ -15,24 +15,29 @@ const SIGNATURE_TYPE: &str = "Signature";
 const BOUNDED_SERVICE_SUFFIXES: &[&str] =
     &["Service", "Worker", "Queue", "Scanner", "Catalog", "Cache"];
 
-/// Checks every item for public constants and raw service constructors.
-pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
-    if test_support {
-        return Vec::new();
+impl BoundaryVisitor {
+    /// Collects public constant and service-constructor violations from one file.
+    pub(crate) fn collect(file: &syn::File, test_support: bool) -> Self {
+        let mut visitor = Self {
+            owner: None,
+            violations: Vec::new(),
+        };
+
+        if !test_support {
+            visitor.visit_file(file);
+        }
+
+        visitor
     }
 
-    let mut visitor = BoundaryVisitor {
-        owner: None,
-        violations: Vec::new(),
-    };
-
-    visitor.visit_file(file);
-
-    visitor.violations
+    /// Returns the collected violations.
+    pub(crate) fn into_violations(self) -> Vec<Violation> {
+        self.violations
+    }
 }
 
 /// Syntax visitor carrying the current impl owner.
-struct BoundaryVisitor {
+pub(crate) struct BoundaryVisitor {
     /// Current impl's owner type name, saved across nested impls.
     owner: Option<String>,
 

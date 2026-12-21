@@ -208,7 +208,7 @@ fn spawn_menu(root: &mut ChildSpawnerCommands<'_>) {
         PanelKind::Menu,
     ))
     .with_children(|menu| {
-        let mut title = crate::ui::text("Choose a response", 18.0);
+        let mut title = crate::ui::UiText::new("Choose a response", 18.0);
         title.color = TextColor(ACCENT);
         menu.spawn(title);
         menu.spawn(text_node("", 17.0, Color::WHITE, TextKind::MenuText));

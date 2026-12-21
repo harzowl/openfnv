@@ -140,12 +140,14 @@ pub(crate) fn file_hash(file_name: &str) -> Option<u64> {
     hash_file(file_name).map(ArchiveHash::to_u64)
 }
 
-/// Returns the folder and file hashes for a canonical path.
-pub(super) fn path_hashes(path: &ArchivePath) -> Option<PathKey> {
-    Some(PathKey {
-        folder: folder_hash(path.folder()),
-        file: file_hash(path.file_name())?,
-    })
+impl PathKey {
+    /// Hashes the folder and root file name of one canonical archive path.
+    pub(super) fn from_path(path: &ArchivePath) -> Option<Self> {
+        Some(Self {
+            folder: folder_hash(path.folder()),
+            file: file_hash(path.file_name())?,
+        })
+    }
 }
 
 /// Hashes a folder name or file stem with the prefix bytes and rolling hash.

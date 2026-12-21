@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use openfnv_obscript::{CommandInfo, CommandScope, command_table};
+use openfnv_obscript::{CommandInfo, CommandScope, CommandTable};
 
 /// Metadata source for one completable console command.
 #[derive(Clone, Copy)]
@@ -34,6 +34,15 @@ impl CommandSpec {
     pub(super) fn description(&self) -> &str {
         &self.description
     }
+
+    /// Finds the cached command spec matching a canonical name or alias.
+    pub(super) fn find(command: &str) -> Option<&'static Self> {
+        catalog().iter().find(|spec| {
+            spec.names
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(command))
+        })
+    }
 }
 
 /// Cached command metadata extracted once from the declarative registry.
@@ -45,7 +54,7 @@ pub(super) fn catalog() -> &'static [CommandSpec] {
 
 /// Builds completion specs from declarative registry entries.
 fn build_catalog() -> Vec<CommandSpec> {
-    let table = command_table();
+    let table = CommandTable::global();
     let mut specs = Vec::with_capacity(table.commands().len());
 
     if let Some(keyword) = table.find_parser("Set") {
@@ -121,13 +130,4 @@ fn humanize_command_name(name: &str) -> String {
     sentence.push('.');
 
     sentence
-}
-
-/// Finds the completion spec for a canonical command name or alias.
-pub(super) fn find_spec(command: &str) -> Option<&'static CommandSpec> {
-    catalog().iter().find(|spec| {
-        spec.names
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(command))
-    })
 }

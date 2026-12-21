@@ -170,7 +170,7 @@ fn session_saves_and_restores_character_creation_state() {
 
     session.save(&path).expect("save");
 
-    let document = openfnv_save::read_save(&path).expect("read");
+    let document = openfnv_save::LoadedSave::read(&path).expect("read");
 
     assert_eq!(document.header.player_name, "Vault Dweller");
 

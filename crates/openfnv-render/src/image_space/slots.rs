@@ -35,51 +35,53 @@ impl HourRange {
     }
 }
 
-/// Selects the time-slot pair and first-slot weight used by image space.
-///
-/// This follows the image-space weather path's own transition branches,
-/// which place the day/high-noon slots in the opposite order to the colour
-/// palette blend around noon.
-pub(super) fn slot_blend(hour: f32, timing: Timing, extension: f32) -> SlotBlend {
-    let start = (timing.sunrise_begin - extension).max(0.0);
-    let end = (timing.sunset_end + extension).min(LAST_HOUR);
+impl SlotBlend {
+    /// Selects the time-slot pair and first-slot weight used by image space.
+    ///
+    /// This follows the image-space weather path's own transition branches,
+    /// which place the day/high-noon slots in the opposite order to the colour
+    /// palette blend around noon.
+    pub(super) fn select(hour: f32, timing: Timing, extension: f32) -> Self {
+        let start = (timing.sunrise_begin - extension).max(0.0);
+        let end = (timing.sunset_end + extension).min(LAST_HOUR);
 
-    if hour > start && hour < timing.sunrise_end {
-        return sunrise_blend(hour, HourRange::new(start, timing.sunrise_end));
-    }
+        if hour > start && hour < timing.sunrise_end {
+            return sunrise_blend(hour, HourRange::new(start, timing.sunrise_end));
+        }
 
-    if hour > timing.sunrise_end && hour < NOON {
-        return between_blend(
-            hour,
-            HourRange::new(timing.sunrise_end, NOON),
-            WeatherSlot::Day,
-            WeatherSlot::HighNoon,
-        );
-    }
+        if hour > timing.sunrise_end && hour < NOON {
+            return between_blend(
+                hour,
+                HourRange::new(timing.sunrise_end, NOON),
+                WeatherSlot::Day,
+                WeatherSlot::HighNoon,
+            );
+        }
 
-    if NOON < hour && hour < timing.sunset_begin {
-        return between_blend(
-            hour,
-            HourRange::new(NOON, timing.sunset_begin),
-            WeatherSlot::HighNoon,
-            WeatherSlot::Day,
-        );
-    }
+        if NOON < hour && hour < timing.sunset_begin {
+            return between_blend(
+                hour,
+                HourRange::new(NOON, timing.sunset_begin),
+                WeatherSlot::HighNoon,
+                WeatherSlot::Day,
+            );
+        }
 
-    if hour > timing.sunset_begin && hour < end {
-        return sunset_blend(hour, HourRange::new(timing.sunset_begin, end));
-    }
+        if hour > timing.sunset_begin && hour < end {
+            return sunset_blend(hour, HourRange::new(timing.sunset_begin, end));
+        }
 
-    let slot = if hour >= end || hour <= start {
-        WeatherSlot::Night
-    } else {
-        WeatherSlot::Day
-    };
+        let slot = if hour >= end || hour <= start {
+            WeatherSlot::Night
+        } else {
+            WeatherSlot::Day
+        };
 
-    SlotBlend {
-        first: slot,
-        second: None,
-        weight: 1.0,
+        Self {
+            first: slot,
+            second: None,
+            weight: 1.0,
+        }
     }
 }
 

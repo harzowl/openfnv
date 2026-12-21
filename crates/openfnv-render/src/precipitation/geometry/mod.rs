@@ -8,7 +8,7 @@
 mod sample;
 mod template;
 
-pub(crate) use sample::{Random, table_sin_cos};
+pub(crate) use sample::{Random, SinCos};
 
 use openfnv_core::{Acceleration, Direction, Offset, Position, TextureCoordinate, Velocity};
 use openfnv_formats_nif::{
@@ -16,8 +16,8 @@ use openfnv_formats_nif::{
     PrecipitationTransform, PrecipitationVolume,
 };
 
-use sample::{sampled_particles, volume_bounds, volume_velocity};
-use template::{build_template, repeat_indices};
+use sample::EmitterMotion;
+use template::Template;
 
 /// Minimum and maximum wrap corners in system space.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,61 +118,60 @@ pub(crate) fn build_geometry(
 ) -> Option<PrecipitationGeometry> {
     let mut random = Random::new(seed);
 
-    build_geometry_with_random(system, &mut random)
+    PrecipitationGeometry::from_random(system, &mut random)
 }
 
-/// Builds generated geometry consuming draws from the shared random stream.
-pub(crate) fn build_geometry_with_random(
-    system: &PrecipitationSystem,
-    random: &mut Random,
-) -> Option<PrecipitationGeometry> {
-    let template = build_template(&system.template, system.emitter.initial_radius)?;
-    let count = system.emitter.particle_count().min(template.count_cap);
+impl PrecipitationGeometry {
+    /// Builds generated geometry consuming draws from the shared random stream.
+    pub(crate) fn from_random(system: &PrecipitationSystem, random: &mut Random) -> Option<Self> {
+        let template = Template::from_template(&system.template, system.emitter.initial_radius)?;
+        let count = system.emitter.particle_count().min(template.count_cap);
 
-    if count == 0 {
-        return None;
+        if count == 0 {
+            return None;
+        }
+
+        let emitter_velocity = initial_velocity(&system.emitter, random);
+        let movement = EmitterMotion::from_volume(&system.emitter.volume, emitter_velocity);
+        let velocity = movement.velocity;
+        let transform = movement.transform;
+        let mut bounds = Bounds::from_volume(&system.emitter.volume, &transform);
+        bounds.extend_z(
+            velocity.z,
+            system.emitter.life_span,
+            transform.translation.z,
+        );
+
+        let vertices = PrecipitationVertex::sample_all(
+            random,
+            &template,
+            &system.emitter,
+            &transform,
+            velocity,
+            count,
+        )?;
+        let indices = template.repeated_indices(count);
+        let spawn = box_spawn(&system.emitter.volume);
+
+        Some(Self {
+            billboard: system.billboard,
+            rotation_speed: system.rotation_speed,
+            velocity,
+            gravity: system.gravity,
+            spawn_box: spawn.is_box,
+            spawn_origin: spawn.origin,
+            spawn_x: spawn.x,
+            spawn_y: spawn.y,
+            spawn_extent: spawn.z,
+            life_span: system.emitter.life_span,
+            grow_fade: system.grow_fade,
+            placement: system.placement,
+            bounds,
+            particle_count: count,
+            vertices,
+            indices,
+        })
     }
-
-    let emitter_velocity = initial_velocity(&system.emitter, random);
-    let movement = volume_velocity(&system.emitter.volume, emitter_velocity);
-    let velocity = movement.velocity;
-    let transform = movement.transform;
-    let mut bounds = volume_bounds(&system.emitter.volume, &transform);
-    bounds.extend_z(
-        velocity.z,
-        system.emitter.life_span,
-        transform.translation.z,
-    );
-
-    let vertices = sampled_particles(
-        random,
-        &template,
-        &system.emitter,
-        &transform,
-        velocity,
-        count,
-    )?;
-    let indices = repeat_indices(&template, count);
-    let spawn = box_spawn(&system.emitter.volume);
-
-    Some(PrecipitationGeometry {
-        billboard: system.billboard,
-        rotation_speed: system.rotation_speed,
-        velocity,
-        gravity: system.gravity,
-        spawn_box: spawn.is_box,
-        spawn_origin: spawn.origin,
-        spawn_x: spawn.x,
-        spawn_y: spawn.y,
-        spawn_extent: spawn.z,
-        life_span: system.emitter.life_span,
-        grow_fade: system.grow_fade,
-        placement: system.placement,
-        bounds,
-        particle_count: count,
-        vertices,
-        indices,
-    })
 }
 
 /// Box emitter sampling vectors in system space.
@@ -230,8 +229,8 @@ fn initial_velocity(emitter: &PrecipitationEmitter, random: &mut Random) -> Velo
     let speed = emitter.speed + emitter.speed_variation * (random.unit() - 0.5);
     let declination = emitter.declination + emitter.declination_variation * random.symmetric();
     let planar = emitter.planar_angle + emitter.planar_angle_variation * random.symmetric();
-    let planar_angle = sample::table_sin_cos(planar);
-    let declination_angle = sample::table_sin_cos(declination);
+    let planar_angle = SinCos::from_angle(planar);
+    let declination_angle = SinCos::from_angle(declination);
 
     Velocity::new(
         declination_angle.sin * planar_angle.cos * speed,

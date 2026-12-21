@@ -5,7 +5,7 @@ use openfnv_settings::Lod;
 
 use crate::scene::fade::{
     AlphaFade, FadeRange, HANDOVER_FADE_IN_SECONDS, HANDOVER_FADE_OUT_SECONDS, ModelFade,
-    SceneFade, advance_fade, fade_range, fade_visibility, target_fade,
+    SceneFade, fade_visibility, target_fade,
 };
 
 /// Returns settings with simple unit multipliers for distance tests.
@@ -25,10 +25,16 @@ fn unit_lod() -> Lod {
 fn fade_range_uses_model_radius_loaded_window_cap_and_minimum_near() {
     let lod = Lod::default();
 
-    assert_eq!(fade_range(100.0, 5, &lod), FadeRange::new(600.0, 1000.0));
-    assert_eq!(fade_range(40.0, 5, &lod), FadeRange::new(500.0, 1000.0));
+    assert_eq!(
+        FadeRange::from_radius(100.0, 5, &lod),
+        FadeRange::new(600.0, 1000.0)
+    );
+    assert_eq!(
+        FadeRange::from_radius(40.0, 5, &lod),
+        FadeRange::new(500.0, 1000.0)
+    );
 
-    let range = fade_range(1000.0, 5, &lod);
+    let range = FadeRange::from_radius(1000.0, 5, &lod);
 
     assert!((range.near - 4315.2).abs() < 0.01);
     assert!((range.far - 7192.0).abs() < 0.01);
@@ -72,7 +78,7 @@ fn small_models_snap_with_retail_hysteresis() {
         (12_000.0, 0.0, false),
         (10_000.0, 1.0, true),
     ] {
-        advance_fade(&mut fade, Position::from_xz(x, 0.0), 5, &lod, 0.016);
+        fade.advance(Position::from_xz(x, 0.0), 5, &lod, 0.016);
         assert_eq!((fade.current, fade.faded_in), (current, faded_in), "x={x}");
     }
 }
@@ -94,25 +100,25 @@ fn large_models_snap_on_first_sight_and_fade_on_later_changes() {
     let near = Position::from_xz(0.0, 0.0);
     let far = Position::from_xz(16_000.0, 0.0);
 
-    advance_fade(&mut fade, near, 5, &lod, 0.25);
+    fade.advance(near, 5, &lod, 0.25);
     assert_eq!((fade.current, fade.faded_in), (1.0, true));
 
-    advance_fade(&mut fade, far, 5, &lod, 0.25);
+    fade.advance(far, 5, &lod, 0.25);
     assert!((fade.current - 0.9).abs() < 1e-6);
     assert!(fade.faded_in);
 
     for _ in 0..9 {
-        advance_fade(&mut fade, far, 5, &lod, 0.25);
+        fade.advance(far, 5, &lod, 0.25);
     }
 
     assert_eq!((fade.current, fade.faded_in), (0.0, false));
 
-    advance_fade(&mut fade, near, 5, &lod, 0.25);
+    fade.advance(near, 5, &lod, 0.25);
     assert!((fade.current - 0.1).abs() < 1e-6);
     assert!(!fade.faded_in);
 
     for _ in 0..9 {
-        advance_fade(&mut fade, near, 5, &lod, 0.25);
+        fade.advance(near, 5, &lod, 0.25);
     }
 
     assert_eq!((fade.current, fade.faded_in), (1.0, true));
@@ -129,7 +135,7 @@ fn newly_spawned_large_model_is_fully_visible_on_first_frame() {
         lod.object_fade_multiplier,
     );
 
-    advance_fade(&mut fade, Position::ZERO, 5, &lod, 1.0 / 60.0);
+    fade.advance(Position::ZERO, 5, &lod, 1.0 / 60.0);
 
     assert_eq!((fade.current, fade.faded_in), (1.0, true));
 }

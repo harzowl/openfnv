@@ -24,7 +24,7 @@ fn box_hulls_have_eight_corners() {
 
 #[test]
 fn place_shape_preserves_analytic_primitives() {
-    use crate::collision::{ColliderShape, place_shape};
+    use crate::collision::{ColliderShape, StaticCollider};
 
     let matrix = TransformMatrix::from_rows(
         TransformRow::y_row(-2.0, 10.0),
@@ -33,7 +33,7 @@ fn place_shape_preserves_analytic_primitives() {
     );
     let owner = openfnv_core::FormId::from_raw(0x800);
 
-    let sphere = place_shape(
+    let sphere = StaticCollider::place_shape(
         owner,
         &LocalShape::Sphere {
             center: Position::from_xz(1.0, 0.0),
@@ -49,7 +49,7 @@ fn place_shape_preserves_analytic_primitives() {
     assert!((center.z - 30.0).abs() < 1e-5, "{center:?}");
     assert!((radius - 1.0).abs() < 1e-5, "{radius}");
 
-    let capsule = place_shape(
+    let capsule = StaticCollider::place_shape(
         owner,
         &LocalShape::Capsule {
             first: Position::from_xz(0.0, -1.0),

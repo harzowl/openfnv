@@ -58,39 +58,34 @@ pub(super) struct OutputMarkerFilter {
 /// Query of pooled scrollback status circles disjoint from other node queries.
 pub(super) type OutputMarkerQuery<'w, 's> = Query<'w, 's, OutputMarkerData, OutputMarkerFilter>;
 
-/// Renders visible scrollback text, highlights and gutter status circles.
-pub(super) fn render_output(
-    console: &ConsoleState,
-    cell_width: f32,
-    line_height: f32,
-    nodes: &mut Query<ConsoleNodeQuery>,
-    texts: &mut Query<ConsoleTextQuery>,
-    markers: &mut OutputMarkerQuery<'_, '_>,
-) {
-    let output_text = console.visible_output_text();
-    let visible = console.visible_output_lines().len();
-    let start_line = console.output_visible_start();
-    let gutter_width = cell_width * CONSOLE_GUTTER_COLUMNS;
-    let rects = selected_rects(
-        console,
-        start_line,
-        visible,
-        cell_width,
-        line_height,
-        gutter_width,
-    );
+impl ConsoleState {
+    /// Renders visible scrollback text, highlights and gutter status circles.
+    pub(super) fn render_output(
+        &self,
+        cell_width: f32,
+        line_height: f32,
+        nodes: &mut Query<ConsoleNodeQuery>,
+        texts: &mut Query<ConsoleTextQuery>,
+        markers: &mut OutputMarkerQuery<'_, '_>,
+    ) {
+        let output_text = self.visible_output_text();
+        let visible = self.visible_output_lines().len();
+        let start_line = self.output_visible_start();
+        let gutter_width = cell_width * CONSOLE_GUTTER_COLUMNS;
+        let rects = selected_rects(
+            self,
+            start_line,
+            visible,
+            cell_width,
+            line_height,
+            gutter_width,
+        );
 
-    set_text_kind(texts, ConsoleTextKind::Output, &output_text);
-    set_text_kind(texts, ConsoleTextKind::OutputShadow, &output_text);
-    update_output_nodes(nodes, &rects, gutter_width);
-    update_output_markers(
-        markers,
-        console,
-        start_line,
-        visible,
-        cell_width,
-        line_height,
-    );
+        set_text_kind(texts, ConsoleTextKind::Output, &output_text);
+        set_text_kind(texts, ConsoleTextKind::OutputShadow, &output_text);
+        update_output_nodes(nodes, &rects, gutter_width);
+        update_output_markers(markers, self, start_line, visible, cell_width, line_height);
+    }
 }
 
 /// Computes visible output selection highlight rectangles.

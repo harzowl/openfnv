@@ -361,7 +361,7 @@ fn walks_on_goodsprings_terrain_when_available() {
     let set = openfnv_formats_esm::PluginSet::open([path]).expect("open FalloutNV.esm");
     let mut world = openfnv_world::World::new();
 
-    openfnv_loader::Loader::load_set(&set, &mut world).expect("load plugin set");
+    openfnv_loader::LoadStats::load_set(&set, &mut world).expect("load plugin set");
 
     let cell = world
         .cell_by_id(openfnv_core::FormId::from_raw(0x000d_aebb))

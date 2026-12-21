@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 
-use super::{cursor_for_block, read_optional_refs, string_at};
+use super::{BlockCursor, read_optional_refs, string_at};
 
 /// Parsed common modifier fields and the kind-specific payload.
 pub(super) struct ParsedModifier {
@@ -190,21 +190,22 @@ pub(super) enum RawShape {
     },
 }
 
-/// Parses one modifier block, classifying ignored known kinds separately from
-/// unknown type names.
-pub(super) fn parse_modifier(nif: &Nif, block_index: u32) -> Result<Option<ParsedModifier>> {
-    let Some(block) = cursor_for_block(nif, block_index)? else {
-        return Ok(None);
-    };
-    let mut cursor = block.cursor;
-    let kind = block.kind;
-    let name = string_at(nif, cursor.u32()?)?;
-    let _order = cursor.u32()?;
-    let _target = cursor.u32()?;
-    let active = cursor.u8()? != 0;
-    let kind = parse_kind(nif, kind, &mut cursor)?;
+impl ParsedModifier {
+    /// Parses one modifier block, classifying ignored known kinds separately
+    /// from unknown type names.
+    pub(super) fn parse(nif: &Nif, block_index: u32) -> Result<Option<Self>> {
+        let Some(block) = BlockCursor::for_block(nif, block_index)? else {
+            return Ok(None);
+        };
+        let BlockCursor { mut cursor, kind } = block;
+        let name = string_at(nif, cursor.u32()?)?;
+        let _order = cursor.u32()?;
+        let _target = cursor.u32()?;
+        let active = cursor.u8()? != 0;
+        let kind = parse_kind(nif, kind, &mut cursor)?;
 
-    Ok(Some(ParsedModifier { name, active, kind }))
+        Ok(Some(Self { name, active, kind }))
+    }
 }
 
 /// Parses the fields following the shared modifier prefix.

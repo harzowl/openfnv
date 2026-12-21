@@ -5,6 +5,7 @@ pub(crate) mod celestial;
 pub(crate) mod clouds;
 pub(crate) mod dome;
 
+use crate::sky::atmosphere::color::CloudLayer;
 use crate::sky::atmosphere::color::CloudLayerSet;
 use openfnv_core::{GameTime, Position, Rgb};
 use openfnv_world::{CellHandle, WeatherFrame, World};
@@ -12,8 +13,7 @@ use openfnv_world::{CellHandle, WeatherFrame, World};
 pub use crate::sky::atmosphere::color::Sky;
 pub(crate) use crate::sky::atmosphere::color::color;
 use crate::sky::atmosphere::color::{
-    DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, cloud_layer,
-    finish_color,
+    DAYTIME_EXTENSION, DEFAULT_FLASH_AMBIENT, DEFAULT_FLASH_DIRECTIONAL, blend_pair, finish_color,
 };
 pub(crate) use atmosphere::frame::{SkyLookFrame, resolve_sky_look};
 
@@ -206,7 +206,8 @@ impl SkyLook {
             (0.0, 0.0)
         };
         let limits = weather.weather_data.lightning_color();
-        let cloud_layer_at = |index: usize| cloud_layer(weather, previous, percent, index, blend);
+        let cloud_layer_at =
+            |index: usize| CloudLayer::from_weather(weather, previous, percent, index, blend);
         let mut clouds = CloudLayerSet {
             first_layer: cloud_layer_at(0),
             second_layer: cloud_layer_at(1),

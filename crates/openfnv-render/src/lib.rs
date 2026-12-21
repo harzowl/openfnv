@@ -30,10 +30,7 @@ pub(crate) mod tests;
 pub use actors::SpeechFace;
 pub use appearance::AppearancePreviewTarget;
 pub use material::RenderMaterial;
-pub use openfnv_models::{
-    ColliderShape, StaticCollider, colliders_for_reference, static_colliders,
-    static_colliders_around, static_colliders_around_cached, static_colliders_around_cancellable,
-};
+pub use openfnv_models::{ColliderShape, StaticCollider, WorldCollisionExt};
 pub use render::{GameAssets, OpenFnvRenderPlugin};
 pub use scene::assets::{image_from_bytes, image_from_shared_bytes};
 pub use scene::{SceneMesh, TerrainSurface, WorldScene};
@@ -43,9 +40,6 @@ pub use sky::Sky;
 pub use state::{
     AlphaTest, BlendFactor, BlendMode, Compare, CullMode, DepthState, RenderState, ShaderModel,
 };
-pub use terrain::{TerrainMesh, terrain_meshes};
-pub use transform::{
-    PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
-    reference_transform,
-};
+pub use terrain::TerrainMesh;
+pub use transform::PlacedMesh;
 pub use vertex::Vertex;

@@ -5,7 +5,7 @@ use openfnv_data::RecordKind;
 use openfnv_formats_esm::{PluginLibrary, PluginSet};
 use openfnv_world::World;
 
-use crate::Loader;
+use crate::{DeferredLoad, LoadStats};
 
 /// Writes a synthetic plugin, opens its library and loads deferred cells.
 pub(super) fn deferred_fixture(
@@ -16,7 +16,7 @@ pub(super) fn deferred_fixture(
         openfnv_test_support::write_temp(name, bytes);
     let library = PluginLibrary::open([path]).expect("library");
     let mut world = World::new();
-    let loaded = Loader::load_library_deferred(library, &mut world).expect("deferred load");
+    let loaded = DeferredLoad::load_library(library, &mut world).expect("deferred load");
 
     (directory, world, loaded.cells)
 }
@@ -302,7 +302,7 @@ fn deferred_cells_match_eager_world_after_window_load() {
     let fixture = openfnv_test_support::write_temp("lazy.esp", &bytes);
     let set = PluginSet::open([fixture.path]).expect("eager set");
     let mut eager = World::new();
-    let eager_stats = Loader::load_set(&set, &mut eager).expect("eager load");
+    let eager_stats = LoadStats::load_set(&set, &mut eager).expect("eager load");
     let (_dir, mut lazy, mut cells) = deferred_fixture("lazy.esp", &bytes);
     let initial_stats = cells.stats();
 

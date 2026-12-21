@@ -11,7 +11,7 @@ fn assert_owner_paths(root: &std::path::Path, owner: &str) {
 fn command_declaration_registry_audit_is_complete() {
     use crate::{CommandScope, CommandStatus};
 
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
     let mut implemented = 0usize;
     let mut blocked = 0usize;
     let mut unused = 0usize;
@@ -67,7 +67,7 @@ fn command_declaration_registry_audit_is_complete() {
 fn console_and_implemented_commands_have_descriptions() {
     use crate::{CommandScope, CommandStatus};
 
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
 
     for command in table.commands() {
         if command.scope == CommandScope::Console || command.status == CommandStatus::Implemented {
@@ -84,7 +84,7 @@ fn console_and_implemented_commands_have_descriptions() {
 fn registered_script_commands_are_implemented_declarations() {
     use crate::CommandStatus;
 
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
     let names = crate::registered_script_commands();
     let mut unique = names.clone();
 
@@ -153,7 +153,7 @@ fn derived_commands_expose_argument_schema() {
 
 #[test]
 fn unimplemented_script_declarations_are_non_runnable() {
-    let definition = crate::command_definition("SkipAnim").expect("unimplemented declaration");
+    let definition = crate::CommandDefinition::find("SkipAnim").expect("unimplemented declaration");
 
     assert!(definition.unimplemented);
     assert_eq!(definition.scope, crate::CommandScope::Script);
@@ -162,7 +162,7 @@ fn unimplemented_script_declarations_are_non_runnable() {
 
 #[test]
 fn command_table_lookup_is_case_insensitive_and_alias_aware() {
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
 
     let setav = table.find_script("setav").expect("script alias lookup");
     assert_eq!(setav.name, "SetActorValue");
@@ -192,7 +192,7 @@ fn command_table_lookup_is_case_insensitive_and_alias_aware() {
 
 #[test]
 fn command_table_keeps_parser_scope_separate_and_duplicates_deterministic() {
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
 
     assert!(table.find("Begin").is_none());
     assert_eq!(
@@ -216,7 +216,7 @@ fn command_table_keeps_parser_scope_separate_and_duplicates_deterministic() {
         Some("ShowRepairMenu")
     );
 
-    let definition = crate::command_definition("Begin").expect("parser declaration");
+    let definition = crate::CommandDefinition::find("Begin").expect("parser declaration");
     assert_eq!(definition.scope, crate::CommandScope::Parser);
     assert_eq!(definition.status, crate::CommandStatus::Parser);
     assert!(definition.unimplemented);
@@ -224,11 +224,11 @@ fn command_table_keeps_parser_scope_separate_and_duplicates_deterministic() {
 
 #[test]
 fn blocked_declarations_expose_fallback_parameters() {
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
     let table_entry = table
         .find_script("PlayGroup")
         .expect("blocked script command");
-    let definition = crate::command_definition("PlayGroup").expect("blocked declaration");
+    let definition = crate::CommandDefinition::find("PlayGroup").expect("blocked declaration");
 
     assert_eq!(definition.status, crate::CommandStatus::Blocked);
     assert_eq!(definition.blocker, Some(crate::CommandBlocker::Renderer));
@@ -257,7 +257,7 @@ fn blocked_declarations_expose_fallback_parameters() {
 fn command_table_rows_follow_scope_and_opcode_order() {
     use crate::CommandScope;
 
-    let table = crate::command_table();
+    let table = crate::CommandTable::global();
 
     assert_eq!(
         table

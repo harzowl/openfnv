@@ -65,7 +65,7 @@ impl ScriptRuntime {
             let Some(script) = script_of(world, script_id).cloned() else {
                 continue;
             };
-            let mut locals = take_reference_locals(&mut self.shared, reference, &script);
+            let mut locals = self.shared.take_reference_locals(reference, &script);
             let mut host = runtime_host(
                 world,
                 view,
@@ -207,14 +207,11 @@ pub(super) fn runtime_host<'a>(
     HostAdapter::timed(world, view, shared, seconds_passed, processor_count)
 }
 
-/// Removes reference script locals for one run, creating fresh locals if absent.
-pub(super) fn take_reference_locals(
-    shared: &mut SharedState,
-    reference: FormId,
-    script: &Script,
-) -> Locals {
-    shared
-        .reference_locals
-        .remove(&reference)
-        .unwrap_or_else(|| Locals::from_script(script))
+impl SharedState {
+    /// Removes reference script locals for one run, creating fresh locals if absent.
+    pub(crate) fn take_reference_locals(&mut self, reference: FormId, script: &Script) -> Locals {
+        self.reference_locals
+            .remove(&reference)
+            .unwrap_or_else(|| Locals::from_script(script))
+    }
 }

@@ -5,17 +5,16 @@ use std::collections::BTreeMap;
 use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_data::Landscape;
-use openfnv_models::{ModelCache, ModelPlacement, cell_reference_placements, reference_placements};
+use openfnv_models::{ModelCache, ModelPlacement, WorldPlacementExt};
 use openfnv_world::{CellHandle, World};
 
-use crate::terrain::{TerrainBoundarySnapshot, terrain_meshes_resolved};
+use crate::terrain::{TerrainBoundarySnapshot, TerrainMesh};
 
-use super::chunk::{ChunkKey, ChunkSource, SceneChunk, window_chunk_sources};
+use super::chunk::{ChunkKey, ChunkSource, SceneChunk};
 use super::chunk_static::{
-    Statics, default_material, place_model, terrain_boundary_snapshot, terrain_surface,
-    terrain_texture_paths,
+    Statics, default_material, place_model, terrain_boundary_snapshot, terrain_texture_paths,
 };
-use super::world::SceneMesh;
+use super::world::{SceneMesh, TerrainSurface};
 
 /// Terrain data captured under the world read lock for one cell chunk.
 pub(crate) struct TerrainSnapshot {
@@ -50,24 +49,22 @@ pub(crate) struct ChunkSnapshot {
     placements: Vec<ModelPlacement>,
 }
 
-/// Captures world inputs for every chunk of one window under a short read lock.
-///
-/// Asset reads, NIF parsing and material preparation then run on the snapshot
-/// without holding the shared world lock.
-#[must_use]
-pub(crate) fn snapshot_window(
-    world: &World,
-    cell: FormId,
-    radius: i32,
-) -> Option<Vec<ChunkSnapshot>> {
-    let sources = window_chunk_sources(world, cell, radius)?;
-    let mut snapshots = Vec::with_capacity(sources.len());
+impl ChunkSnapshot {
+    /// Captures world inputs for every chunk of one window under a short read lock.
+    ///
+    /// Asset reads, NIF parsing and material preparation then run on the snapshot
+    /// without holding the shared world lock.
+    #[must_use]
+    pub(crate) fn window(world: &World, cell: FormId, radius: i32) -> Option<Vec<Self>> {
+        let sources = ChunkSource::window(world, cell, radius)?;
+        let mut snapshots = Vec::with_capacity(sources.len());
 
-    for source in sources {
-        snapshots.push(snapshot_chunk(world, source)?);
+        for source in sources {
+            snapshots.push(snapshot_chunk(world, source)?);
+        }
+
+        Some(snapshots)
     }
-
-    Some(snapshots)
 }
 
 /// Snapshots one cell or persistent-reference chunk.
@@ -77,7 +74,7 @@ fn snapshot_chunk(world: &World, source: ChunkSource) -> Option<ChunkSnapshot> {
         ChunkSource::Reference { key, handle } => {
             let reference = world.reference(handle)?;
             let mut placements = Vec::new();
-            reference_placements(world, reference, &mut placements);
+            world.reference_placements(reference, &mut placements);
 
             Some(ChunkSnapshot {
                 key,
@@ -98,7 +95,7 @@ fn snapshot_cell_chunk(world: &World, cell: FormId, handle: CellHandle) -> Optio
     };
     let mut placements = Vec::new();
 
-    if !cell_reference_placements(world, cell_data, &mut placements, &|| false) {
+    if !world.cell_reference_placements(cell_data, &mut placements, &|| false) {
         return None;
     }
 
@@ -132,42 +129,44 @@ fn snapshot_terrain(
     })
 }
 
-/// Builds one chunk from a world snapshot outside the world lock.
-///
-/// Returns `None` when cancellation is observed before completion.
-pub(crate) fn build_chunk_snapshot(
-    snapshot: ChunkSnapshot,
-    assets: &AssetSource,
-    models: &ModelCache,
-    cancelled: &dyn Fn() -> bool,
-) -> Option<SceneChunk> {
-    if cancelled() {
-        return None;
-    }
-
-    let mut chunk = SceneChunk::new(snapshot.key);
-
-    if let Some(terrain) = snapshot.terrain {
-        append_terrain_snapshot(&mut chunk, terrain, assets, cancelled)?;
-    }
-
-    let mut statics = Statics::default();
-
-    for placement in &snapshot.placements {
+impl ChunkSnapshot {
+    /// Builds one chunk from a world snapshot outside the world lock.
+    ///
+    /// Returns `None` when cancellation is observed before completion.
+    pub(crate) fn build(
+        self,
+        assets: &AssetSource,
+        models: &ModelCache,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Option<SceneChunk> {
         if cancelled() {
             return None;
         }
 
-        place_model(assets, models, placement, &mut statics);
+        let mut chunk = SceneChunk::new(self.key);
+
+        if let Some(terrain) = self.terrain {
+            append_terrain_snapshot(&mut chunk, terrain, assets, cancelled)?;
+        }
+
+        let mut statics = Statics::default();
+
+        for placement in &self.placements {
+            if cancelled() {
+                return None;
+            }
+
+            place_model(assets, models, placement, &mut statics);
+        }
+
+        append_statics(&mut chunk, statics);
+
+        for (path, count) in &chunk.missing_textures {
+            tracing::warn!(texture = path, count, "missing texture fallback");
+        }
+
+        Some(chunk)
     }
-
-    append_statics(&mut chunk, statics);
-
-    for (path, count) in &chunk.missing_textures {
-        tracing::warn!(texture = path, count, "missing texture fallback");
-    }
-
-    Some(chunk)
 }
 
 /// Appends one snapshot's terrain quadrants and textures to a chunk.
@@ -179,7 +178,7 @@ fn append_terrain_snapshot(
 ) -> Option<()> {
     let mut loaded = BTreeMap::new();
 
-    for mesh in terrain_meshes_resolved(
+    for mesh in TerrainMesh::for_landscape_resolved(
         &terrain.landscape,
         terrain.grid_x,
         terrain.grid_y,
@@ -197,7 +196,7 @@ fn append_terrain_snapshot(
             weights,
             ..
         } = mesh;
-        let surface = terrain_surface(
+        let surface = TerrainSurface::from_layers(
             &layers,
             weights,
             &terrain.texture_paths,

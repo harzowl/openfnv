@@ -2,7 +2,6 @@ use bevy::prelude::{Mat4, Transform, Vec3};
 
 use super::SUN_QUERY_SLOT;
 use super::gpu::view_clip_from_world;
-use super::query::sun_query_matrix;
 use super::tracker::{SunOcclusionTracker, query_visibility};
 use crate::sky::SkyLook;
 use crate::sky::dome::SKY_RADIUS;
@@ -62,7 +61,7 @@ fn query_matrix_scales_the_camera_facing_billboard_by_one_twenty_fifth() {
     look.interior = false;
 
     let camera = Transform::from_xyz(10.0, 20.0, 30.0);
-    let matrix = sun_query_matrix(&look, &camera).expect("query matrix");
+    let matrix = look.sun_query_matrix(&camera).expect("query matrix");
 
     let raw = Vec3::new(300.0, 400.0, 100.0);
     let scale = SKY_RADIUS / raw.length();
@@ -84,7 +83,7 @@ fn interior_look_has_no_query_matrix() {
     let mut look = SkyLook::neutral();
     look.interior = true;
 
-    assert!(sun_query_matrix(&look, &Transform::IDENTITY).is_none());
+    assert!(look.sun_query_matrix(&Transform::IDENTITY).is_none());
 }
 
 #[test]

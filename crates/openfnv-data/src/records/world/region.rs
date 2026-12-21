@@ -169,7 +169,7 @@ impl Region {
                 }
                 RDWT => {
                     if weather_entry {
-                        let entries = crate::records::climate::weather_entries(signature, data)?;
+                        let entries = ClimateWeather::decode_entries(signature, data)?;
 
                         if !entries.is_empty() {
                             region.weathers = entries;

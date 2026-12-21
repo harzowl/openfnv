@@ -243,7 +243,7 @@ Retail data contains 33,179 compressed records. Every one inflates except a sing
 
 - Group nesting stops at 32 levels; a deeper tree is rejected with `NestingTooDeep` before its children are indexed.
 - A compressed record declares at most 64 MiB of output. A larger declared size is rejected with `DecompressedSizeMismatch` before the zlib decoder starts, so a tiny compressed record cannot inflate into an unbounded allocation.
-- `Plugin::open_header` checks the `TES4` data size against the file length before allocating the header buffer.
+- `PluginHeader::open` checks the `TES4` data size against the file length before allocating the header buffer.
 - Record, group, subrecord and `XXXX` extended sizes are checked against the containing bytes before any payload copy or index entry is added.
 
 ## Reader
@@ -271,6 +271,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - Typed record tests cover the decoded first-cell fields, missing required subrecords, wrong sizes and invalid text.
 - Synthetic plugins cover the retail header values, the version gate, master lists, record and group indexing, nested groups, every group label layout, subrecords, `XXXX` extended sizes, compressed records, bad compressed sizes, load-order resolution, reserved object IDs, plugin-set linking, case-insensitive master names and malformed containers.
-- Hardening tests cover truncated record and group boundaries, the nesting-depth limit, absurd subrecord and compressed sizes, `open_header` file-length checks, subrecord round-tripping and seeded byte mutations.
+- Hardening tests cover truncated record and group boundaries, the nesting-depth limit, absurd subrecord and compressed sizes, `PluginHeader::open` file-length checks, subrecord round-tripping and seeded byte mutations.
 - The real-plugin tests assert the retail header, the record-plus-group count, a decompressed record and a base-plus-add-on plugin set. They run only when `OPENFNV_GAME_DATA_DIR` points at a legally owned installation. No game data is committed.
 - The ignored real-data audit inflates every compressed record and records the one corrupt trailer.

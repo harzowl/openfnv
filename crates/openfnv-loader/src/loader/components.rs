@@ -7,7 +7,7 @@ use openfnv_data::{
 use openfnv_formats_esm::{LoadOrder, Plugin, RecordInfo, Subrecord};
 
 use crate::error::Result;
-use crate::loader::Loader;
+use crate::loader::resolve;
 
 /// Decodes one `SCPT` record and resolves its form references.
 pub(crate) fn decode_script(
@@ -24,7 +24,7 @@ pub(crate) fn decode_script(
 
     for reference in &mut script.references {
         if let ScriptReference::Form { form } = reference {
-            *form = Loader::resolve(plugin, load_order, *form)?;
+            *form = resolve(plugin, load_order, *form)?;
         }
     }
 
@@ -45,19 +45,19 @@ pub(crate) fn decode_quest(
     )?;
     quest.script = quest
         .script
-        .map(|id| Loader::resolve(plugin, load_order, id))
+        .map(|id| resolve(plugin, load_order, id))
         .transpose()?;
 
     for stage in &mut quest.stages {
         if let Some(script) = stage.script.as_mut() {
-            resolve_script_references(script, |id| Loader::resolve(plugin, load_order, id))?;
+            resolve_script_references(script, |id| resolve(plugin, load_order, id))?;
         }
     }
 
     for objective in &mut quest.objectives {
         objective.target = objective
             .target
-            .map(|id| Loader::resolve(plugin, load_order, id))
+            .map(|id| resolve(plugin, load_order, id))
             .transpose()?;
     }
 
@@ -84,7 +84,7 @@ pub(crate) fn resolve_landscape(
     load_order: &LoadOrder,
     data: Landscape,
 ) -> Result<Landscape> {
-    resolve_landscape_with(data, |id| Loader::resolve(plugin, load_order, id))
+    resolve_landscape_with(data, |id| resolve(plugin, load_order, id))
 }
 
 /// Resolves landscape texture links through a caller-supplied FormID resolver.
@@ -155,10 +155,10 @@ pub(crate) fn resolve_weathers(
     entries: &mut [ClimateWeather],
 ) -> Result<()> {
     for entry in entries {
-        entry.weather = Loader::resolve(plugin, load_order, entry.weather)?;
+        entry.weather = resolve(plugin, load_order, entry.weather)?;
         entry.global = entry
             .global
-            .map(|global| Loader::resolve(plugin, load_order, global))
+            .map(|global| resolve(plugin, load_order, global))
             .transpose()?;
     }
 
@@ -179,7 +179,7 @@ pub(crate) fn decode_dialogue_topic(
     )?;
 
     for quest in &mut topic.quests {
-        *quest = Loader::resolve(plugin, load_order, *quest)?;
+        *quest = resolve(plugin, load_order, *quest)?;
     }
 
     Ok(topic)
@@ -194,7 +194,7 @@ pub(crate) fn decode_dialogue_info(
 ) -> Result<openfnv_data::DialogueInfo> {
     let subrecords = plugin.subrecords(info)?;
     let topic = topic
-        .map(|id| Loader::resolve(plugin, load_order, id))
+        .map(|id| resolve(plugin, load_order, id))
         .transpose()?;
     let mut response = openfnv_data::DialogueInfo::decode(
         topic,
@@ -204,37 +204,37 @@ pub(crate) fn decode_dialogue_info(
     )?;
 
     for quest in &mut response.quests {
-        *quest = Loader::resolve(plugin, load_order, *quest)?;
+        *quest = resolve(plugin, load_order, *quest)?;
     }
 
     for next in &mut response.next_topics {
-        *next = Loader::resolve(plugin, load_order, *next)?;
+        *next = resolve(plugin, load_order, *next)?;
     }
 
     for follow_up in &mut response.follow_up_infos {
-        *follow_up = Loader::resolve(plugin, load_order, *follow_up)?;
+        *follow_up = resolve(plugin, load_order, *follow_up)?;
     }
 
     if let Some(animation) = response.speaker_animation.as_mut() {
-        *animation = Loader::resolve(plugin, load_order, *animation)?;
+        *animation = resolve(plugin, load_order, *animation)?;
     }
 
     if let Some(animation) = response.listener_animation.as_mut() {
-        *animation = Loader::resolve(plugin, load_order, *animation)?;
+        *animation = resolve(plugin, load_order, *animation)?;
     }
 
     for line in &mut response.lines {
         if let Some(sound) = line.sound.as_mut() {
-            *sound = Loader::resolve(plugin, load_order, *sound)?;
+            *sound = resolve(plugin, load_order, *sound)?;
         }
     }
 
     for condition in &mut response.conditions {
-        resolve_condition(condition, |id| Loader::resolve(plugin, load_order, id))?;
+        resolve_condition(condition, |id| resolve(plugin, load_order, id))?;
     }
 
     for script in &mut response.scripts {
-        resolve_script_references(script, |id| Loader::resolve(plugin, load_order, id))?;
+        resolve_script_references(script, |id| resolve(plugin, load_order, id))?;
     }
 
     Ok(response)
@@ -279,7 +279,7 @@ pub(crate) fn decode_message(
     )?;
 
     if let Some(icon) = message.icon.as_mut() {
-        *icon = Loader::resolve(plugin, load_order, *icon)?;
+        *icon = resolve(plugin, load_order, *icon)?;
     }
 
     Ok(message)

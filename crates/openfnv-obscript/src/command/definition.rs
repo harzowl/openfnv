@@ -70,4 +70,16 @@ impl CommandDefinition {
             unimplemented,
         }
     }
+
+    /// Returns one declared command definition by canonical name or alias.
+    #[must_use]
+    pub fn find(name: &str) -> Option<Self> {
+        let table = super::table::CommandTable::global();
+
+        table
+            .script_definition(name)
+            .or_else(|| table.console_definition(name))
+            .or_else(|| table.parser_definition(name))
+            .copied()
+    }
 }

@@ -6,7 +6,6 @@ use crate::ui::{
 };
 
 use bevy::ecs::query::{QueryData, QueryFilter};
-use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -101,7 +100,7 @@ fn spawn_header(
             ..Node::default()
         })
         .with_children(|line| {
-            line.spawn(crate::ui::text(&control.label, 16.0));
+            line.spawn(crate::ui::UiText::body(&control.label));
             line.spawn((
                 crate::ui::empty_text(),
                 crate::ui::font(14.0),
@@ -164,7 +163,7 @@ fn spawn_reset_button(parent: &mut ChildSpawnerCommands<'_>, setting: InGameSett
             InGameResetButton { setting },
         ))
         .with_children(|button| {
-            button.spawn(crate::ui::text("Reset", 12.0));
+            button.spawn(crate::ui::UiText::new("Reset", 12.0));
         });
 }
 
@@ -196,7 +195,7 @@ pub(crate) struct SliderTrackView {
 /// Hover hit target paired with the background colour it styles.
 #[derive(QueryData)]
 #[query_data(mutable)]
-struct BackgroundHoverQuery {
+pub(crate) struct BackgroundHoverQuery {
     /// Cursor coordinates normalized within the hover target.
     cursor: &'static RelativeCursorPosition,
 
@@ -209,7 +208,7 @@ struct BackgroundHoverQuery {
 
 /// Filter selecting slider track backgrounds outside reset buttons.
 #[derive(QueryFilter)]
-struct SliderHoverFilter {
+pub(crate) struct SliderHoverFilter {
     /// Restricts updates to slider track nodes.
     track: With<InGameSliderTrack>,
 
@@ -219,26 +218,12 @@ struct SliderHoverFilter {
 
 /// Filter selecting reset button backgrounds outside slider tracks.
 #[derive(QueryFilter)]
-struct ResetHoverFilter {
+pub(crate) struct ResetHoverFilter {
     /// Restricts updates to reset button nodes.
     reset: With<InGameResetButton>,
 
     /// Excludes slider tracks from reset button styling.
     no_track: Without<InGameSliderTrack>,
-}
-
-/// System parameter for the slider track backgrounds updated on hover.
-#[derive(SystemParam)]
-pub(crate) struct SliderHoverViews<'w, 's> {
-    /// Hover targets for slider tracks.
-    query: Query<'w, 's, BackgroundHoverQuery, SliderHoverFilter>,
-}
-
-/// System parameter for the reset button backgrounds updated on hover.
-#[derive(SystemParam)]
-pub(crate) struct ResetHoverViews<'w, 's> {
-    /// Hover targets for slider reset buttons.
-    query: Query<'w, 's, BackgroundHoverQuery, ResetHoverFilter>,
 }
 
 /// Slider value text paired with the text payload it updates.
@@ -309,10 +294,10 @@ pub(crate) fn interact(
 
 /// Refreshes hover highlighting for slider tracks and reset buttons.
 pub(crate) fn update_hover(
-    mut tracks: SliderHoverViews<'_, '_>,
-    mut resets: ResetHoverViews<'_, '_>,
+    mut tracks: Query<BackgroundHoverQuery, SliderHoverFilter>,
+    mut resets: Query<BackgroundHoverQuery, ResetHoverFilter>,
 ) {
-    for mut item in &mut tracks.query {
+    for mut item in &mut tracks {
         let hovered = item.visibility.get() && item.cursor.cursor_over;
         let color = if hovered {
             TRACK_HOVER_BACKGROUND
@@ -325,7 +310,7 @@ pub(crate) fn update_hover(
         }
     }
 
-    for mut item in &mut resets.query {
+    for mut item in &mut resets {
         let hovered = item.visibility.get() && item.cursor.cursor_over;
         let color = if hovered {
             HOVER_BACKGROUND

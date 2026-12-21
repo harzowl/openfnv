@@ -5,7 +5,7 @@ use openfnv_world::World;
 
 use super::deferred::{header, record, tag};
 use super::id;
-use crate::Loader;
+use crate::LoadStats;
 
 fn script_record() -> Vec<u8> {
     let mut script = tag(b"EDID", b"TestScript\0");
@@ -132,7 +132,7 @@ fn load_plugin(name: &str, bytes: &[u8]) -> World {
     let set = PluginSet::open([temp.path]).expect("plugin set");
     let mut world = World::new();
 
-    Loader::load_set(&set, &mut world).expect("load");
+    LoadStats::load_set(&set, &mut world).expect("load");
 
     world
 }

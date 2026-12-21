@@ -12,7 +12,6 @@ use openfnv_world::{FormHandle, World};
 
 use crate::LoadStats;
 use crate::error::Result;
-use crate::loader::Loader;
 
 /// Borrowed loading context passed to one record component handler.
 pub(crate) struct ComponentLoad<'a> {
@@ -46,57 +45,57 @@ impl ComponentLoad<'_> {
 
     /// Resolves a file-local FormID through the current plugin and load order.
     pub(crate) fn resolve(&self, id: FormId) -> Result<FormId> {
-        Loader::resolve(self.plugin, self.load_order, id)
+        crate::loader::resolve(self.plugin, self.load_order, id)
     }
 
     /// Resolves an optional file-local FormID link.
     pub(crate) fn resolve_link(&self, id: Option<FormId>) -> Result<Option<FormId>> {
         id.map(|id| self.resolve(id)).transpose()
     }
-}
 
-/// Routes one decoded record kind to its owning component handler.
-pub(crate) fn load(context: &mut ComponentLoad<'_>, kind: RecordKind) -> Result<()> {
-    match kind {
-        RecordKind::Static | RecordKind::Door | RecordKind::Activator => {
-            terrain::load_static(context)?;
+    /// Routes one decoded record kind to its owning component handler.
+    pub(crate) fn load(&mut self, kind: RecordKind) -> Result<()> {
+        match kind {
+            RecordKind::Static | RecordKind::Door | RecordKind::Activator => {
+                self.load_static()?;
+            }
+            RecordKind::StaticCollection => self.load_static_collection()?,
+            RecordKind::Worldspace => self.load_worldspace()?,
+            RecordKind::Weather => self.load_weather()?,
+            RecordKind::Climate => self.load_climate()?,
+            RecordKind::Region => self.load_region()?,
+            RecordKind::Global => self.load_global()?,
+            RecordKind::FormList => self.load_form_list()?,
+            RecordKind::LeveledItem => self.load_leveled_item()?,
+            RecordKind::ArmorAddon => self.load_armor_addon()?,
+            RecordKind::ActorBase => self.load_actor_base()?,
+            RecordKind::Faction => self.load_faction()?,
+            RecordKind::Race => self.load_race()?,
+            RecordKind::Hair => self.load_hair()?,
+            RecordKind::Eyes => self.load_eyes()?,
+            RecordKind::Class => self.load_class()?,
+            RecordKind::Perk => self.load_perk()?,
+            RecordKind::VoiceType => self.load_voice_type()?,
+            RecordKind::Item => self.load_item()?,
+            RecordKind::GameSetting => self.load_game_setting()?,
+            RecordKind::ImageSpaceModifier => self.load_image_space_modifier()?,
+            RecordKind::ImageSpace => self.load_image_space()?,
+            RecordKind::Cell => self.load_cell()?,
+            RecordKind::Landscape => self.load_landscape()?,
+            RecordKind::LandTexture => self.load_land_texture()?,
+            RecordKind::TextureSet => self.load_texture_set()?,
+            RecordKind::Script => self.load_script()?,
+            RecordKind::Quest => self.load_quest()?,
+            RecordKind::Dialogue => self.load_dialogue()?,
+            RecordKind::DialogueInfo => self.load_dialogue_info()?,
+            RecordKind::Message => self.load_message()?,
+            RecordKind::Water
+            | RecordKind::Reference
+            | RecordKind::ActorReference
+            | RecordKind::CreatureReference
+            | RecordKind::Other => {}
         }
-        RecordKind::StaticCollection => terrain::load_static_collection(context)?,
-        RecordKind::Worldspace => terrain::load_worldspace(context)?,
-        RecordKind::Weather => weather::load_weather(context)?,
-        RecordKind::Climate => weather::load_climate(context)?,
-        RecordKind::Region => weather::load_region(context)?,
-        RecordKind::Global => data::load_global(context)?,
-        RecordKind::FormList => data::load_form_list(context)?,
-        RecordKind::LeveledItem => data::load_leveled_item(context)?,
-        RecordKind::ArmorAddon => data::load_armor_addon(context)?,
-        RecordKind::ActorBase => data::load_actor_base(context)?,
-        RecordKind::Faction => data::load_faction(context)?,
-        RecordKind::Race => data::load_race(context)?,
-        RecordKind::Hair => data::load_hair(context)?,
-        RecordKind::Eyes => data::load_eyes(context)?,
-        RecordKind::Class => data::load_class(context)?,
-        RecordKind::Perk => data::load_perk(context)?,
-        RecordKind::VoiceType => data::load_voice_type(context)?,
-        RecordKind::Item => data::load_item(context)?,
-        RecordKind::GameSetting => data::load_game_setting(context)?,
-        RecordKind::ImageSpaceModifier => data::load_image_space_modifier(context)?,
-        RecordKind::ImageSpace => data::load_image_space(context)?,
-        RecordKind::Cell => terrain::load_cell(context)?,
-        RecordKind::Landscape => terrain::load_landscape(context)?,
-        RecordKind::LandTexture => terrain::load_land_texture(context)?,
-        RecordKind::TextureSet => terrain::load_texture_set(context)?,
-        RecordKind::Script => script::load_script(context)?,
-        RecordKind::Quest => script::load_quest(context)?,
-        RecordKind::Dialogue => script::load_dialogue(context)?,
-        RecordKind::DialogueInfo => script::load_dialogue_info(context)?,
-        RecordKind::Message => script::load_message(context)?,
-        RecordKind::Water
-        | RecordKind::Reference
-        | RecordKind::ActorReference
-        | RecordKind::CreatureReference
-        | RecordKind::Other => {}
-    }
 
-    Ok(())
+        Ok(())
+    }
 }

@@ -94,18 +94,20 @@ pub(crate) struct ReticleLayout {
     pub height: f32,
 }
 
-/// Computes the reticle image placement from the logical viewport size.
-#[must_use]
-pub(crate) fn layout(screen_width: f32, screen_height: f32) -> ReticleLayout {
-    let scale = screen_height / HUD_UNITS_HEIGHT;
-    let left = screen_width * 0.5 + (IMAGE_X - CENTER_WIDTH * 0.5 + CENTER_OFFSET) * scale;
-    let top = screen_height * 0.5 + (IMAGE_Y - CENTER_HEIGHT * 0.5 + CENTER_OFFSET) * scale;
+impl ReticleLayout {
+    /// Computes the reticle image placement from the logical viewport size.
+    #[must_use]
+    pub(crate) fn layout(screen_width: f32, screen_height: f32) -> Self {
+        let scale = screen_height / HUD_UNITS_HEIGHT;
+        let left = screen_width * 0.5 + (IMAGE_X - CENTER_WIDTH * 0.5 + CENTER_OFFSET) * scale;
+        let top = screen_height * 0.5 + (IMAGE_Y - CENTER_HEIGHT * 0.5 + CENTER_OFFSET) * scale;
 
-    ReticleLayout {
-        left,
-        top,
-        width: IMAGE_WIDTH * scale,
-        height: IMAGE_HEIGHT * scale,
+        Self {
+            left,
+            top,
+            width: IMAGE_WIDTH * scale,
+            height: IMAGE_HEIGHT * scale,
+        }
     }
 }
 
@@ -218,7 +220,7 @@ pub(crate) fn update(
         .map_or(Vec2::new(1_706.666_7, HUD_UNITS_HEIGHT), Window::size);
     let width = size.x;
     let height = size.y;
-    let shape = layout(width, height);
+    let shape = ReticleLayout::layout(width, height);
     let filled = !modal
         && host
             .as_deref()

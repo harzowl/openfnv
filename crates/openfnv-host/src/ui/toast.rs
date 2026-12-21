@@ -93,7 +93,7 @@ pub(crate) fn update(
                 ChildOf(root),
             ))
             .with_children(|toast| {
-                toast.spawn(crate::ui::text(message, 16.0));
+                toast.spawn(crate::ui::UiText::body(message));
             });
     }
 

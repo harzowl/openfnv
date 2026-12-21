@@ -3,7 +3,7 @@
 use openfnv_core::{Rgb, Rgba};
 use openfnv_data::{ByteRgba, CloudLayerSpeeds, Weather, WeatherData};
 
-use crate::sky::atmosphere::color::{WeatherBlend, cloud_color_at, cloud_layer};
+use crate::sky::atmosphere::color::{CloudLayer, WeatherBlend, cloud_color_at};
 use crate::sky::celestial::sun::Timing;
 use crate::sky::*;
 use openfnv_data::WeatherSlot;
@@ -143,8 +143,8 @@ fn cloud_layers_wrap_and_scale_with_wind() {
     weather.cloud_textures.fourth_layer = Some("sky\\lower.dds".to_string());
 
     let day = WeatherBlend::new(WeatherSlot::Day, WeatherSlot::Day, 1.0);
-    let first = cloud_layer(&weather, None, 1.0, 0, day);
-    let third = cloud_layer(&weather, None, 1.0, 3, day);
+    let first = CloudLayer::from_weather(&weather, None, 1.0, 0, day);
+    let third = CloudLayer::from_weather(&weather, None, 1.0, 3, day);
 
     assert_eq!(first.color, Rgb::new(1.0, 0.0, 0.0));
     assert!((first.speed - 0.1).abs() < 1e-6, "{}", first.speed);
@@ -156,7 +156,7 @@ fn cloud_layers_wrap_and_scale_with_wind() {
         weather_data: WeatherData::default().with_wind_speed(128),
         ..weather
     };
-    let slow = cloud_layer(&half_wind, None, 1.0, 1, day);
+    let slow = CloudLayer::from_weather(&half_wind, None, 1.0, 1, day);
 
     assert!((slow.speed - 0.1 * 128.0 / 255.0 * 128.0 / 255.0).abs() < 1e-6);
 }
@@ -218,7 +218,7 @@ fn zero_cloud_slots_take_the_other_weathers_color() {
     current.cloud_colors.first_layer.day = ByteRgba::default();
 
     let day = WeatherBlend::new(WeatherSlot::Day, WeatherSlot::Day, 1.0);
-    let from_previous = cloud_layer(&current, Some(&previous), 0.25, 0, day);
+    let from_previous = CloudLayer::from_weather(&current, Some(&previous), 0.25, 0, day);
     assert_eq!(from_previous.color, Rgb::new(0.0, 0.0, 1.0));
     assert_eq!(from_previous.texture_blend, Some(0.25));
 
@@ -230,6 +230,6 @@ fn zero_cloud_slots_take_the_other_weathers_color() {
         alpha: 0,
     };
 
-    let from_current = cloud_layer(&current, Some(&previous), 0.25, 0, day);
+    let from_current = CloudLayer::from_weather(&current, Some(&previous), 0.25, 0, day);
     assert_eq!(from_current.color, Rgb::new(1.0, 0.0, 0.0));
 }

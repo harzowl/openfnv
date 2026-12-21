@@ -354,12 +354,12 @@ impl SaveDocument {
 
     /// Serializes the document to the OpenFNV MessagePack format.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        crate::codec::encode_document(self)
+        self.encode()
     }
 
     /// Parses a complete OpenFNV save document.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        crate::codec::decode_document(bytes)
+        Self::decode(bytes)
     }
 }
 

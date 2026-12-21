@@ -7,7 +7,7 @@ use crate::bytes::{text, u32_value};
 use crate::error::{DataError, Result};
 use crate::signature::{COED, EDID, LVLD, LVLF, LVLG, LVLO};
 
-use super::item_extra::decode as decode_extra;
+use super::item_extra::ItemExtra;
 
 /// One level-gated `LVLO` entry decoded from a leveled item list.
 #[derive(Debug, Clone, PartialEq)]
@@ -124,7 +124,7 @@ impl LeveledItem {
 
     /// Attaches `COED` extra data to the latest entry.
     fn apply_extra(&mut self, kind: Signature, payload: &[u8]) -> Result<()> {
-        let decoded = decode_extra(kind, payload)?;
+        let decoded = ItemExtra::decode(kind, payload)?;
 
         let Some(entry) = self.entries.last_mut() else {
             return Ok(());

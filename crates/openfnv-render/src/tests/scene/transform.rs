@@ -5,9 +5,7 @@ use openfnv_data::{CollectionPlacement, Reference, Rotation, Transform};
 
 use openfnv_formats_nif::{Material, Mesh, Scene};
 
-use crate::{
-    PlacedMesh, multiply, place_mesh, place_scene, placement_transform, reference_transform,
-};
+use crate::PlacedMesh;
 
 fn reference(transform: Transform, scale: f32) -> Reference {
     Reference {
@@ -54,10 +52,8 @@ fn close(left: Position, right: Position) {
 
 #[test]
 fn identity_keeps_a_point() {
-    let transform = reference_transform(&reference(
-        Transform::new(Position::ZERO, Rotation::ZERO),
-        1.0,
-    ));
+    let transform =
+        reference(Transform::new(Position::ZERO, Rotation::ZERO), 1.0).world_transform();
 
     close(
         apply(&transform, Position::new(1.0, 2.0, 3.0)),
@@ -68,17 +64,19 @@ fn identity_keeps_a_point() {
 #[test]
 fn rotates_around_each_axis() {
     let quarter = std::f32::consts::FRAC_PI_2;
-    let x = reference_transform(&reference(
+    let x = reference(
         Transform::new(
             Position::ZERO,
             Rotation::new(Radians::new(quarter), Radians::ZERO, Radians::ZERO),
         ),
         1.0,
-    ));
-    let z = reference_transform(&reference(
+    )
+    .world_transform();
+    let z = reference(
         Transform::new(Position::ZERO, Rotation::yaw(Radians::new(quarter))),
         1.0,
-    ));
+    )
+    .world_transform();
 
     close(
         apply(&x, Position::from_xy(0.0, 1.0)),
@@ -92,7 +90,7 @@ fn rotates_around_each_axis() {
 
 #[test]
 fn applies_x_before_z() {
-    let transform = reference_transform(&corner());
+    let transform = corner().world_transform();
 
     close(
         apply(&transform, Position::from_xy(0.0, 1.0)),
@@ -102,7 +100,7 @@ fn applies_x_before_z() {
 
 #[test]
 fn keeps_wall_art_vertical() {
-    let transform = reference_transform(&corner());
+    let transform = corner().world_transform();
     let normal = apply(&transform, Position::from_xy(0.0, -1.0));
 
     assert!(normal.z.abs() < 1e-5, "{normal:?}");
@@ -110,7 +108,7 @@ fn keeps_wall_art_vertical() {
 
 #[test]
 fn keeps_a_long_prop_horizontal() {
-    let transform = reference_transform(&reference(
+    let transform = reference(
         Transform::new(
             Position::ZERO,
             Rotation::new(
@@ -120,7 +118,8 @@ fn keeps_a_long_prop_horizontal() {
             ),
         ),
         1.0,
-    ));
+    )
+    .world_transform();
     let long_axis = apply(&transform, Position::from_xy(0.0, 1.0));
 
     assert!(long_axis.z.abs() < 0.1, "{long_axis:?}");
@@ -128,10 +127,11 @@ fn keeps_a_long_prop_horizontal() {
 
 #[test]
 fn scales_then_translates() {
-    let transform = reference_transform(&reference(
+    let transform = reference(
         Transform::new(Position::new(10.0, 20.0, 30.0), Rotation::ZERO),
         2.0,
-    ));
+    )
+    .world_transform();
 
     close(
         apply(&transform, Position::new(1.0, 1.0, 1.0)),
@@ -167,7 +167,7 @@ fn placed_at(transform: Transform) -> PlacedMesh<'static> {
     let reference = reference(transform, 1.0);
     let source = Box::leak(Box::new(mesh(Position::from_xz(1.0, 0.0))));
 
-    place_mesh(source, &reference_transform(&reference))
+    PlacedMesh::place(source, &reference.world_transform())
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn places_a_whole_scene() {
             mesh(Position::from_xy(0.0, 2.0)),
         ],
     };
-    let placed = place_scene(
+    let placed = PlacedMesh::from_scene(
         &scene,
         &reference(
             Transform::new(Position::from_xz(10.0, 0.0), Rotation::ZERO),
@@ -232,10 +232,9 @@ fn places_a_collection_part_under_a_reference() {
         ),
         1.0,
     );
-    let transform = multiply(
-        &reference_transform(&reference),
-        &placement_transform(&part),
-    );
+    let transform = reference
+        .world_transform()
+        .multiply(&part.local_transform());
 
     close(
         apply(&transform, Position::from_xz(0.0, 0.0)),
@@ -258,7 +257,7 @@ fn a_part_placement_scales_and_rotates() {
     };
 
     close(
-        apply(&placement_transform(&part), Position::from_xz(1.0, 0.0)),
+        apply(&part.local_transform(), Position::from_xz(1.0, 0.0)),
         Position::from_xz(1.0, 3.0),
     );
 }

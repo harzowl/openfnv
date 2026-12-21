@@ -11,8 +11,8 @@ use crate::menu::layout::{
     MenuButton, MenuPageRoot, MenuRoot, MenuStatusText, SaveListKind, SaveListRoot, spawn_list_row,
 };
 use crate::menu::{
-    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, PANEL_BACKGROUND, StartMenu,
-    entry_place, entry_prefix,
+    ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, PANEL_BACKGROUND, SaveEntryExt,
+    StartMenu,
 };
 use crate::ui::{NodeVisibilityQuery, set_visibility};
 
@@ -188,7 +188,7 @@ fn spawn_save_page_rows(parent: &mut ChildSpawnerCommands<'_>, menu: &StartMenu)
 /// Builds the load page rows or the no-saves placeholder.
 fn spawn_load_page_rows(parent: &mut ChildSpawnerCommands<'_>, menu: &StartMenu) {
     if menu.entries.is_empty() {
-        parent.spawn(crate::ui::text("[NO SAVES FOUND]", 16.0));
+        parent.spawn(crate::ui::UiText::body("[NO SAVES FOUND]"));
 
         return;
     }
@@ -211,7 +211,7 @@ fn spawn_entry_rows(
         let Some(entry) = menu.entries.get(index) else {
             continue;
         };
-        let label = format!("{}    {}", entry_prefix(entry), entry_place(entry));
+        let label = format!("{}    {}", entry.entry_prefix(), entry.entry_place());
 
         spawn_list_row(parent, &label, action(index), entry.header.is_some());
     }

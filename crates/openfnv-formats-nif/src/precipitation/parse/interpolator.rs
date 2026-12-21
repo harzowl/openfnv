@@ -2,7 +2,7 @@
 
 use crate::prelude::*;
 
-use super::{block_at, cursor_for_block, string_at};
+use super::{BlockCursor, block_at, string_at};
 
 /// Maximum controllers followed in one chain.
 const MAX_CONTROLLERS: usize = 64;
@@ -115,40 +115,39 @@ fn interpolate(left: &FloatKey, right: &FloatKey, time: f32) -> f32 {
     left.value + (right.value - left.value) * share
 }
 
-/// Finds the first emitter controller in a system's controller chain.
-pub(super) fn first_emitter_controller(
-    nif: &Nif,
-    mut next: Option<u32>,
-) -> Result<Option<EmitterController>> {
-    let mut seen = 0usize;
+impl EmitterController {
+    /// Finds the first emitter controller in a system's controller chain.
+    pub(super) fn first(nif: &Nif, mut next: Option<u32>) -> Result<Option<Self>> {
+        let mut seen = 0usize;
 
-    while let Some(block_index) = next {
-        seen += 1;
+        while let Some(block_index) = next {
+            seen += 1;
 
-        if seen > MAX_CONTROLLERS {
-            return Ok(None);
+            if seen > MAX_CONTROLLERS {
+                return Ok(None);
+            }
+
+            let Some(block) = BlockCursor::for_block(nif, block_index)? else {
+                return Ok(None);
+            };
+            let mut cursor = block.cursor;
+            let kind = block.kind;
+            next = optional_ref(&mut cursor, nif)?;
+
+            let _flags = cursor.u16()?;
+            let _frequency = cursor.f32()?;
+            let _phase = cursor.f32()?;
+            let _start = cursor.f32()?;
+            let _stop = cursor.f32()?;
+            let _target = cursor.u32()?;
+
+            if kind == Some(BlockKind::EmitterController) {
+                return emitter_controller_fields(nif, &mut cursor).map(Some);
+            }
         }
 
-        let Some(block) = cursor_for_block(nif, block_index)? else {
-            return Ok(None);
-        };
-        let mut cursor = block.cursor;
-        let kind = block.kind;
-        next = optional_ref(&mut cursor, nif)?;
-
-        let _flags = cursor.u16()?;
-        let _frequency = cursor.f32()?;
-        let _phase = cursor.f32()?;
-        let _start = cursor.f32()?;
-        let _stop = cursor.f32()?;
-        let _target = cursor.u32()?;
-
-        if kind == Some(BlockKind::EmitterController) {
-            return emitter_controller_fields(nif, &mut cursor).map(Some);
-        }
+        Ok(None)
     }
-
-    Ok(None)
 }
 
 /// Reads the emitter controller's birth-rate and modifier references.

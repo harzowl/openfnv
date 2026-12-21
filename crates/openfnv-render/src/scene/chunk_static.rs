@@ -7,11 +7,11 @@ use openfnv_core::{FormId, Position};
 use openfnv_data::{Landscape, Quadrant};
 use openfnv_formats_dds::Dds;
 use openfnv_formats_nif::Material;
-use openfnv_models::{ModelCache, ModelPlacement, cell_reference_placements, reference_placements};
+use openfnv_models::{ModelCache, ModelPlacement, WorldPlacementExt};
 use openfnv_world::{Cell, CellHandle, ReferenceHandle, World};
 
 use crate::terrain::{DEFAULT_LAND_TEXTURE_PATH, QuadrantSource, TerrainBoundarySnapshot};
-use crate::{RenderMaterial, Vertex, multiply};
+use crate::{RenderMaterial, Vertex};
 
 use super::fade::ModelFade;
 use super::world::{SceneMesh, TerrainSurface};
@@ -94,55 +94,57 @@ fn add_source_texture_paths(
     }
 }
 
-/// Loads one quadrant's layer textures and builds its scene surface.
-pub(in crate::scene) fn terrain_surface(
-    layers: &[FormId],
-    weights: Vec<f32>,
-    texture_paths: &BTreeMap<FormId, String>,
-    assets: &AssetSource,
-    missing: &mut BTreeMap<String, usize>,
-    loaded: &mut BTreeMap<String, Option<usize>>,
-    textures: &mut Vec<Dds>,
-) -> TerrainSurface {
-    let mut layer_indices = Vec::with_capacity(layers.len());
+impl TerrainSurface {
+    /// Loads one quadrant's layer textures and builds its scene surface.
+    pub(in crate::scene) fn from_layers(
+        layers: &[FormId],
+        weights: Vec<f32>,
+        texture_paths: &BTreeMap<FormId, String>,
+        assets: &AssetSource,
+        missing: &mut BTreeMap<String, usize>,
+        loaded: &mut BTreeMap<String, Option<usize>>,
+        textures: &mut Vec<Dds>,
+    ) -> Self {
+        let mut layer_indices = Vec::with_capacity(layers.len());
 
-    for texture in layers {
-        let Some(path) = texture_paths.get(texture) else {
-            layer_indices.push(None);
+        for texture in layers {
+            let Some(path) = texture_paths.get(texture) else {
+                layer_indices.push(None);
 
-            continue;
-        };
+                continue;
+            };
 
-        if let Some(index) = loaded.get(path) {
+            if let Some(index) = loaded.get(path) {
+                if index.is_none() {
+                    *missing.entry(path.clone()).or_default() += 1;
+                }
+
+                layer_indices.push(*index);
+
+                continue;
+            }
+
+            let index = assets
+                .read_texture(path)
+                .and_then(|bytes| Dds::from_shared_bytes(bytes).ok())
+                .map(|dds| {
+                    textures.push(dds);
+
+                    textures.len() - 1
+                });
+
             if index.is_none() {
                 *missing.entry(path.clone()).or_default() += 1;
             }
 
-            layer_indices.push(*index);
-
-            continue;
+            loaded.insert(path.clone(), index);
+            layer_indices.push(index);
         }
 
-        let index = assets
-            .read_texture(path)
-            .and_then(|bytes| Dds::from_shared_bytes(bytes).ok())
-            .map(|dds| {
-                textures.push(dds);
-
-                textures.len() - 1
-            });
-
-        if index.is_none() {
-            *missing.entry(path.clone()).or_default() += 1;
+        Self {
+            layers: layer_indices,
+            weights,
         }
-
-        loaded.insert(path.clone(), index);
-        layer_indices.push(index);
-    }
-
-    TerrainSurface {
-        layers: layer_indices,
-        weights,
     }
 }
 
@@ -210,49 +212,51 @@ impl Statics {
     }
 }
 
-/// Builds the enabled placed static references of one cell window.
-pub(in crate::scene) fn build_statics(
-    world: &World,
-    assets: &AssetSource,
-    cells: &[CellHandle],
-    outside_cells: &[ReferenceHandle],
-    models: &ModelCache,
-) -> Statics {
-    let mut result = Statics::default();
-    let mut placements = Vec::new();
+impl Statics {
+    /// Builds the enabled placed static references of one cell window.
+    pub(in crate::scene) fn from_world(
+        world: &World,
+        assets: &AssetSource,
+        cells: &[CellHandle],
+        outside_cells: &[ReferenceHandle],
+        models: &ModelCache,
+    ) -> Self {
+        let mut result = Self::default();
+        let mut placements = Vec::new();
 
-    for handle in cells {
-        let Some(cell) = world.cell(*handle) else {
-            continue;
-        };
+        for handle in cells {
+            let Some(cell) = world.cell(*handle) else {
+                continue;
+            };
 
-        placements.clear();
+            placements.clear();
 
-        if !cell_reference_placements(world, cell, &mut placements, &|| false) {
-            continue;
+            if !world.cell_reference_placements(cell, &mut placements, &|| false) {
+                continue;
+            }
+
+            for placement in &placements {
+                place_model(assets, models, placement, &mut result);
+            }
         }
 
-        for placement in &placements {
-            place_model(assets, models, placement, &mut result);
+        for handle in outside_cells {
+            let Some(reference) = world.reference(*handle) else {
+                continue;
+            };
+
+            add_reference_placements(
+                world,
+                reference,
+                assets,
+                models,
+                &mut placements,
+                &mut result,
+            );
         }
+
+        result
     }
-
-    for handle in outside_cells {
-        let Some(reference) = world.reference(*handle) else {
-            continue;
-        };
-
-        add_reference_placements(
-            world,
-            reference,
-            assets,
-            models,
-            &mut placements,
-            &mut result,
-        );
-    }
-
-    result
 }
 
 /// Places one reference's captured models into the static list.
@@ -265,7 +269,7 @@ fn add_reference_placements(
     result: &mut Statics,
 ) {
     placements.clear();
-    reference_placements(world, reference, placements);
+    world.reference_placements(reference, placements);
 
     for placement in placements.iter() {
         place_model(assets, models, placement, result);
@@ -301,7 +305,7 @@ pub(in crate::scene) fn place_model(
     let base = attached_transform(models, assets, placement);
 
     for source in &scene.meshes {
-        let world = multiply(&base, &source.world);
+        let world = base.multiply(&source.world);
         let material = RenderMaterial::from_nif(&source.material);
         let path = source
             .material
@@ -342,7 +346,7 @@ fn attached_transform(
         .and_then(|model| model.node_matrix(&attachment.bone).copied())
         .unwrap_or(openfnv_core::TransformMatrix::IDENTITY);
 
-    multiply(&placement.transform, &bone)
+    placement.transform.multiply(&bone)
 }
 
 /// Computes a model's local root bound radius in model units.

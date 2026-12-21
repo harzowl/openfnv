@@ -26,39 +26,35 @@ pub(crate) struct ConsoleContext<'a> {
     pub(crate) settings: Option<&'a mut RenderSettings>,
 }
 
-/// Dispatches one parsed invocation through its canonical command definition.
-pub(super) fn execute(
-    invocation: Invocation,
-    host: &mut SessionHost,
-    data: Option<&DataDirectory>,
-    settings: Option<&mut RenderSettings>,
-) -> CommandResult {
-    let name = invocation.command.name.as_str();
-    let Some(definition) = openfnv_obscript::command_definition(name) else {
-        return not_implemented(name);
-    };
+impl Invocation {
+    /// Dispatches this parsed invocation through its canonical command definition.
+    pub(super) fn execute(
+        self,
+        host: &mut SessionHost,
+        data: Option<&DataDirectory>,
+        settings: Option<&mut RenderSettings>,
+    ) -> CommandResult {
+        let name = self.command.name.as_str();
+        let Some(definition) = openfnv_obscript::CommandDefinition::find(name) else {
+            return not_implemented(name);
+        };
 
-    if definition.unimplemented {
-        return not_implemented(name);
+        if definition.unimplemented {
+            return not_implemented(name);
+        }
+
+        let context = ConsoleContext {
+            host,
+            data,
+            settings,
+        };
+        let arguments = match prepare_arguments(&self, definition.arguments, &context) {
+            Ok(arguments) => arguments,
+            Err(result) => return result,
+        };
+
+        dispatch(name, self.owner, definition.scope, &arguments, context)
     }
-
-    let context = ConsoleContext {
-        host,
-        data,
-        settings,
-    };
-    let arguments = match prepare_arguments(&invocation, definition.arguments, &context) {
-        Ok(arguments) => arguments,
-        Err(result) => return result,
-    };
-
-    dispatch(
-        name,
-        invocation.owner,
-        definition.scope,
-        &arguments,
-        context,
-    )
 }
 
 /// Dispatches one resolved command invocation by definition scope.
@@ -90,7 +86,12 @@ fn run_console_scope(
     } = context;
     let mut runtime = super::host::HostConsole::new(host, data, settings);
 
-    match openfnv_obscript::execute_console_command(name, arguments, owner, &mut runtime) {
+    match openfnv_obscript::ConsoleOutcome::execute_console_command(
+        name,
+        arguments,
+        owner,
+        &mut runtime,
+    ) {
         Some(Ok(outcome)) => outcome,
         Some(Err(error)) => error_result(name, error),
         None => not_implemented(name),

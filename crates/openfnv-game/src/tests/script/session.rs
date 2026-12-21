@@ -290,7 +290,7 @@ fn session_runs_honest_hearts_rain_script_when_available() {
 
     let set = openfnv_formats_esm::PluginSet::open([base_path, dlc_path]).expect("plugin set");
     let mut world = World::default();
-    openfnv_loader::Loader::load_set(&set, &mut world).expect("load set");
+    openfnv_loader::LoadStats::load_set(&set, &mut world).expect("load set");
 
     let cell = FormId::from_raw(0x000d_aebb);
     let mut session = Session::new(world, cell, 0).expect("session");

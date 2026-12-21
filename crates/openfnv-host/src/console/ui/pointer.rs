@@ -71,41 +71,39 @@ impl ConsoleInteraction {
     }
 }
 
-/// Applies mouse resizing, selection clicks/drags and wheel scrolling.
-pub(crate) fn handle_pointer(
-    input: &mut ConsoleInput<'_, '_>,
-    console: &mut ConsoleState,
-    interaction: &mut ConsoleInteraction,
-) {
-    let cursor_window = input
-        .windows
-        .iter()
-        .next()
-        .and_then(Window::cursor_position);
-    let window_height = input.windows.iter().next().map_or(0.0, Window::height);
-    let left = MouseButton::Left;
+impl ConsoleInput<'_, '_> {
+    /// Applies mouse resizing, selection clicks/drags and wheel scrolling.
+    pub(crate) fn handle_pointer(
+        &mut self,
+        console: &mut ConsoleState,
+        interaction: &mut ConsoleInteraction,
+    ) {
+        let cursor_window = self.windows.iter().next().and_then(Window::cursor_position);
+        let window_height = self.windows.iter().next().map_or(0.0, Window::height);
+        let left = MouseButton::Left;
 
-    if input.mouse.just_released(left) {
-        interaction.drag = None;
-        interaction.drag_origin = None;
-        interaction.resizing = false;
-        interaction.scrollbar_drag = false;
+        if self.mouse.just_released(left) {
+            interaction.drag = None;
+            interaction.drag_origin = None;
+            interaction.resizing = false;
+            interaction.scrollbar_drag = false;
+        }
+
+        let just_pressed = self.mouse.just_pressed(left);
+
+        update_popup_hover(self, console);
+
+        if just_pressed {
+            start_pointer_press(self, cursor_window, console, interaction);
+        }
+
+        if self.mouse.pressed(left) && !just_pressed {
+            continue_pointer_drag(self, cursor_window, window_height, console, interaction);
+        }
+
+        handle_wheel_scroll(self, console);
+        update_popup_hover(self, console);
     }
-
-    let just_pressed = input.mouse.just_pressed(left);
-
-    update_popup_hover(input, console);
-
-    if just_pressed {
-        start_pointer_press(input, cursor_window, console, interaction);
-    }
-
-    if input.mouse.pressed(left) && !just_pressed {
-        continue_pointer_drag(input, cursor_window, window_height, console, interaction);
-    }
-
-    handle_wheel_scroll(input, console);
-    update_popup_hover(input, console);
 }
 
 /// Routes a left press to resizing or text-selection start.

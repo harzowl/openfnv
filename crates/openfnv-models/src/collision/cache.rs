@@ -6,10 +6,7 @@ use openfnv_assets::AssetSource;
 use openfnv_core::FormId;
 use openfnv_world::{CellHandle, World};
 
-use super::{
-    CollisionWindowSnapshot, StaticCollider, colliders_from_placements,
-    snapshot_colliders_in_window,
-};
+use super::{CollisionWindowSnapshot, StaticCollider, colliders_from_placements};
 use crate::cache::ModelCache;
 
 /// Maximum per-cell and per-reference collider chunks kept by one cache.
@@ -83,7 +80,7 @@ impl CollisionCache {
         models: &ModelCache,
         cancelled: &dyn Fn() -> bool,
     ) -> Option<Vec<StaticCollider>> {
-        let snapshot = snapshot_colliders_in_window(world, center, radius, cancelled)?;
+        let snapshot = CollisionWindowSnapshot::from_world(world, center, radius, cancelled)?;
 
         self.colliders_from_snapshot(&snapshot, assets, models, cancelled)
     }

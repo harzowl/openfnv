@@ -10,9 +10,7 @@ use openfnv_assets::AssetSource;
 use openfnv_core::{Direction, TransformRow};
 use openfnv_formats_nif::{Nif, PrecipitationModel, PrecipitationTransform, is_snow_model};
 
-use super::geometry::{
-    PrecipitationGeometry, PrecipitationVertex, Random, build_geometry_with_random,
-};
+use super::geometry::{PrecipitationGeometry, PrecipitationVertex, Random};
 use super::material::PrecipitationMaterial;
 use super::simulation::{FrameHistory, StandardSimulation};
 use crate::scene::assets::{from_bevy_direction, to_bevy_direction, to_bevy_offset};
@@ -91,49 +89,51 @@ pub(crate) struct RootSpawn<'a> {
     pub(crate) history: &'a FrameHistory,
 }
 
-/// Loads weather precipitation models and spawns their systems under a new
-/// root.
-pub(crate) fn spawn_root(
-    assets: &mut PrecipitationAssets<'_, '_>,
-    source: &AssetSource,
-    weather_root: Entity,
-    textures: &mut HashMap<String, Handle<Image>>,
-    spawn: RootSpawn<'_>,
-) -> Option<PrecipitationRoot> {
-    let models: Vec<PrecipitationModel> = spawn
-        .paths
-        .iter()
-        .filter_map(|path| load_model(source, path))
-        .collect();
+impl<'w, 's> PrecipitationAssets<'w, 's> {
+    /// Loads weather precipitation models and spawns their systems under a new
+    /// root.
+    pub(crate) fn spawn_root(
+        &mut self,
+        source: &AssetSource,
+        weather_root: Entity,
+        textures: &mut HashMap<String, Handle<Image>>,
+        spawn: RootSpawn<'_>,
+    ) -> Option<PrecipitationRoot> {
+        let models: Vec<PrecipitationModel> = spawn
+            .paths
+            .iter()
+            .filter_map(|path| load_model(source, path))
+            .collect();
 
-    if models.is_empty() {
-        return None;
+        if models.is_empty() {
+            return None;
+        }
+
+        let snow = is_snow_model(spawn.paths.first().copied().unwrap_or_default());
+        let entity = self
+            .commands
+            .spawn((
+                system_transform(&spawn.placement),
+                Visibility::Hidden,
+                ChildOf(weather_root),
+                PrecipitationRootMarker,
+            ))
+            .id();
+        let mut systems = Vec::new();
+
+        for model in &models {
+            systems.extend(spawn_systems(
+                self, source, entity, model, snow, textures, spawn,
+            ));
+        }
+
+        Some(PrecipitationRoot {
+            entity,
+            systems,
+            placement: spawn.placement,
+            models: spawn.paths.iter().map(|path| (*path).to_string()).collect(),
+        })
     }
-
-    let snow = is_snow_model(spawn.paths.first().copied().unwrap_or_default());
-    let entity = assets
-        .commands
-        .spawn((
-            system_transform(&spawn.placement),
-            Visibility::Hidden,
-            ChildOf(weather_root),
-            PrecipitationRootMarker,
-        ))
-        .id();
-    let mut systems = Vec::new();
-
-    for model in &models {
-        systems.extend(spawn_systems(
-            assets, source, entity, model, snow, textures, spawn,
-        ));
-    }
-
-    Some(PrecipitationRoot {
-        entity,
-        systems,
-        placement: spawn.placement,
-        models: spawn.paths.iter().map(|path| (*path).to_string()).collect(),
-    })
 }
 
 /// Parses one weather precipitation model from the archive source.
@@ -194,7 +194,7 @@ fn spawn_system(
     spawn: RootSpawn<'_>,
 ) -> Option<PrecipitationSystemVisual> {
     let mut stream = spawn.random.fork();
-    let mut geometry = build_geometry_with_random(system, &mut stream)?;
+    let mut geometry = PrecipitationGeometry::from_random(system, &mut stream)?;
     let system_placement = geometry.placement;
     geometry.placement = spawn.placement.then_child(&system_placement);
 
@@ -205,7 +205,7 @@ fn spawn_system(
         system.texture.as_deref(),
     )?;
     let simulation = simulation_for(system, &geometry, spawn);
-    let mesh = assets.meshes.add(geometry_mesh(&geometry));
+    let mesh = assets.meshes.add(geometry.bevy_mesh());
     let material = assets
         .materials
         .add(PrecipitationMaterial::new(&geometry, Some(texture), snow));
@@ -292,34 +292,36 @@ fn load_texture(
     texture
 }
 
-/// Converts generated precipitation geometry to a Bevy mesh.
-pub(crate) fn geometry_mesh(geometry: &PrecipitationGeometry) -> Mesh {
-    let positions: Vec<Vec3> = geometry
-        .vertices
-        .iter()
-        .map(|vertex| {
-            let value = vertex.position;
+impl PrecipitationGeometry {
+    /// Converts this generated precipitation geometry to a Bevy mesh.
+    pub(crate) fn bevy_mesh(&self) -> Mesh {
+        let positions: Vec<Vec3> = self
+            .vertices
+            .iter()
+            .map(|vertex| {
+                let value = vertex.position;
 
-            Vec3::new(value.x, value.y, value.z)
-        })
-        .collect();
-    let seeds: Vec<Vec3> = geometry
-        .vertices
-        .iter()
-        .map(|vertex| {
-            let value = vertex.seed;
+                Vec3::new(value.x, value.y, value.z)
+            })
+            .collect();
+        let seeds: Vec<Vec3> = self
+            .vertices
+            .iter()
+            .map(|vertex| {
+                let value = vertex.seed;
 
-            Vec3::new(value.x, value.y, value.z)
-        })
-        .collect();
-    let uvs: Vec<Vec2> = geometry
-        .vertices
-        .iter()
-        .map(|vertex| Vec2::new(vertex.uv.x, vertex.uv.y))
-        .collect();
-    let particles: Vec<Vec4> = geometry.vertices.iter().map(particle_color).collect();
+                Vec3::new(value.x, value.y, value.z)
+            })
+            .collect();
+        let uvs: Vec<Vec2> = self
+            .vertices
+            .iter()
+            .map(|vertex| Vec2::new(vertex.uv.x, vertex.uv.y))
+            .collect();
+        let particles: Vec<Vec4> = self.vertices.iter().map(particle_color).collect();
 
-    triangle_mesh(positions, seeds, uvs, particles, &geometry.indices)
+        triangle_mesh(positions, seeds, uvs, particles, &self.indices)
+    }
 }
 
 /// Encodes one vertex's particle index and lifetime phase in the colour
@@ -349,23 +351,25 @@ pub(crate) fn system_transform(placement: &PrecipitationTransform) -> Transform 
     }
 }
 
-/// Despawns a precipitation root and releases its mesh and material assets.
-pub(crate) fn despawn_root(assets: &mut PrecipitationAssets<'_, '_>, root: PrecipitationRoot) {
-    for visual in root.systems {
-        assets.commands.entity(visual.entity).despawn();
+impl<'w, 's> PrecipitationAssets<'w, 's> {
+    /// Despawns a precipitation root and releases its mesh and material assets.
+    pub(crate) fn despawn_root(&mut self, root: PrecipitationRoot) {
+        for visual in root.systems {
+            self.commands.entity(visual.entity).despawn();
 
-        let mesh = visual.mesh;
-        let material = visual.material;
+            let mesh = visual.mesh;
+            let material = visual.material;
 
-        assets.commands.queue(move |world: &mut World| {
-            world.resource_mut::<Assets<Mesh>>().remove(mesh.id());
-            world
-                .resource_mut::<Assets<PrecipitationMaterial>>()
-                .remove(material.id());
-        });
+            self.commands.queue(move |world: &mut World| {
+                world.resource_mut::<Assets<Mesh>>().remove(mesh.id());
+                world
+                    .resource_mut::<Assets<PrecipitationMaterial>>()
+                    .remove(material.id());
+            });
+        }
+
+        self.commands.entity(root.entity).despawn();
     }
-
-    assets.commands.entity(root.entity).despawn();
 }
 
 #[cfg(test)]

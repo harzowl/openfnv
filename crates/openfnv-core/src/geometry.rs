@@ -329,6 +329,25 @@ impl TransformMatrix {
         }
     }
 
+    /// Builds a column-vector transform from rotation rows, translation and uniform scale.
+    ///
+    /// The file stores the rotation as three matrix rows that multiply a column
+    /// vector. Keeping each row in place matches the engine; transposing turns
+    /// ceiling-fan blades vertical and rotates room tiles. Scale applies before
+    /// the translation component.
+    #[must_use]
+    pub fn from_rotation_scale(rotation: RotationMatrix, translation: Offset, scale: f32) -> Self {
+        let row = |values: RotationRow, offset: f32| {
+            TransformRow::new(values.x * scale, values.y * scale, values.z * scale, offset)
+        };
+
+        Self::from_rows(
+            row(rotation.first_row, translation.x),
+            row(rotation.second_row, translation.y),
+            row(rotation.third_row, translation.z),
+        )
+    }
+
     /// Multiplies two matrices as `self * right`.
     #[must_use]
     pub fn multiply(&self, right: &Self) -> Self {
@@ -372,6 +391,15 @@ impl TransformMatrix {
             apply(self.second_row),
             apply(self.third_row),
         )
+    }
+
+    /// Applies this matrix to every point, returning a new list.
+    #[must_use]
+    pub fn transform_points(&self, points: &[Position]) -> Vec<Position> {
+        points
+            .iter()
+            .map(|point| self.transform_point(*point))
+            .collect()
     }
 
     /// Builds one product row from `right` and a left row.

@@ -9,7 +9,7 @@ use openfnv_core::{FormId, Position, Radians, Seconds};
 use openfnv_data::Rotation;
 use openfnv_formats_esm::PluginSet;
 use openfnv_game::{Input, OpeningModal};
-use openfnv_models::ModelCache;
+use openfnv_models::{ModelCache, WorldPlacementExt};
 use openfnv_world::World;
 
 use super::*;
@@ -40,7 +40,7 @@ fn load_retail_world(path: &std::path::Path) -> Option<World> {
     let set = PluginSet::open([path.to_path_buf()]).ok()?;
     let mut world = World::default();
 
-    openfnv_loader::Loader::load_set(&set, &mut world).ok()?;
+    openfnv_loader::LoadStats::load_set(&set, &mut world).ok()?;
 
     Some(world)
 }
@@ -245,7 +245,7 @@ fn doc_actor_fixture() -> Option<(World, AssetSource, f32, Vec<openfnv_models::M
     let reference_z = reference.data().transform.position.z;
     let mut placements = Vec::new();
 
-    openfnv_models::reference_placements(&world, reference, &mut placements);
+    world.reference_placements(reference, &mut placements);
 
     Some((world, assets, reference_z, placements))
 }
@@ -315,10 +315,7 @@ fn doc_mouth_attaches_to_the_head_bone() {
         .expect("head bone matrix");
     let mouth_model = models.model(&assets, &mouth.model).expect("mouth model");
     let mesh = &mouth_model.scene().expect("mouth scene").meshes[0];
-    let world = openfnv_models::multiply(
-        &openfnv_models::multiply(&mouth.transform, bone),
-        &mesh.world,
-    );
+    let world = mouth.transform.multiply(bone).multiply(&mesh.world);
     let z = |position: &openfnv_core::Position| world.transform_point(*position).z - reference_z;
     let min_z = mesh
         .geometry

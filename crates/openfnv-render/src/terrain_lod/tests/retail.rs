@@ -10,7 +10,6 @@ use crate::{GameAssets, SessionHost};
 
 use crate::terrain_lod::objects::{
     CellCoordinate, ObjectBlockCache, ObjectBlockKey, ObjectBlockRequest, prepared_object_block,
-    select_object_blocks,
 };
 use crate::terrain_lod::settings::object_block_model_path;
 use crate::terrain_lod::stream::ObjectLodStream;
@@ -125,7 +124,7 @@ fn loads_retail_lod_settings_and_extracts_a_lod_mesh_and_textures() {
             .iter()
             .any(|position| (position[0] + 81920.0).abs() < 160.0)
     );
-    assert!(select_nodes(&settings, goodsprings_view()).contains(&node));
+    assert!(settings.select_nodes(goodsprings_view()).contains(&node));
 }
 
 #[test]
@@ -150,7 +149,7 @@ fn worker_prepares_selected_lod_chunks_when_available() {
     let Some((world, assets, root_id, name, settings)) = goodsprings_lod() else {
         return;
     };
-    let nodes = select_nodes(&settings, goodsprings_view());
+    let nodes = settings.select_nodes(goodsprings_view());
     let expected_chunks = nodes.len();
     let request = crate::terrain_lod::TerrainLodRequest {
         worldspace: Some(root_id),
@@ -292,7 +291,7 @@ fn selects_retail_object_blocks_around_goodsprings() {
     };
     let lod = openfnv_settings::Lod::default();
     let spawn = (-73162.9, 1312.4);
-    let blocks = select_object_blocks(&settings, &lod, spawn.0, spawn.1);
+    let blocks = settings.select_object_blocks(&lod, spawn.0, spawn.1);
     let tower = ObjectBlockRequest {
         node: LodNodeKey {
             level: 4,

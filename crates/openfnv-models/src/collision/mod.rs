@@ -10,9 +10,8 @@ use openfnv_core::{FormId, Position, TransformMatrix, Triangle};
 use openfnv_world::{CellHandle, World};
 
 use crate::cache::ModelCache;
-use crate::collision::shapes::{LocalShape, transform_vertices};
-use crate::placement::{ModelPlacement, cell_reference_placements, reference_placements};
-use crate::transform::multiply;
+use crate::collision::shapes::LocalShape;
+use crate::placement::{ModelPlacement, WorldPlacementExt};
 
 /// One cell or persistent-reference chunk in a collision window snapshot.
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +31,42 @@ pub struct CollisionChunkSnapshot {
 pub struct CollisionWindowSnapshot {
     /// Cell chunks in window order followed by persistent-reference chunks.
     pub chunks: Vec<CollisionChunkSnapshot>,
+}
+
+impl CollisionWindowSnapshot {
+    /// Captures the placements needed by a cell window without loading any model.
+    ///
+    /// Callers take a short read lock, copy this snapshot, then extract collision
+    /// geometry and parse models outside the lock.
+    #[must_use]
+    pub fn from_world(
+        world: &World,
+        center: CellHandle,
+        radius: i32,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Option<Self> {
+        world.cell(center)?;
+
+        let mut in_cells = std::collections::HashSet::new();
+
+        let mut chunks = Vec::new();
+
+        for handle in world.cells_around(center, radius) {
+            chunks.push(snapshot_cell(world, handle, &mut in_cells, cancelled)?);
+        }
+
+        for reference_handle in world.references_in_window(center, radius) {
+            if in_cells.contains(&reference_handle) {
+                continue;
+            }
+
+            if let Some(chunk) = snapshot_reference(world, reference_handle, cancelled) {
+                chunks.push(chunk);
+            }
+        }
+
+        Some(Self { chunks })
+    }
 }
 
 /// World-space collision geometry for one placed reference.
@@ -84,102 +119,109 @@ pub enum ColliderShape {
     },
 }
 
-/// Builds world-space collision geometry for a cell's static references.
-///
-/// Covers `STAT` and `MSTT` models plus `SCOL` parts with their body offsets
-/// and wrapper transforms.
-#[must_use]
-pub fn static_colliders(
-    world: &World,
-    cell: CellHandle,
-    assets: &AssetSource,
-) -> Vec<StaticCollider> {
-    static_colliders_around(world, cell, 0, assets)
+/// World collision extraction helpers attached to the loaded world.
+pub trait WorldCollisionExt {
+    /// Builds world-space collision geometry for a cell's static references.
+    #[must_use]
+    fn static_colliders(&self, cell: CellHandle, assets: &AssetSource) -> Vec<StaticCollider>;
+
+    /// Builds world-space collision geometry for an exterior cell window.
+    #[must_use]
+    fn static_colliders_around(
+        &self,
+        cell: CellHandle,
+        radius: i32,
+        assets: &AssetSource,
+    ) -> Vec<StaticCollider>;
+
+    /// Builds the world-space colliders of one static reference.
+    #[must_use]
+    fn colliders_for_reference(
+        &self,
+        reference: &openfnv_world::Reference,
+        assets: &AssetSource,
+        cache: &ModelCache,
+    ) -> Vec<StaticCollider>;
 }
 
-/// Builds world-space collision geometry for an exterior cell window.
-///
-/// `radius` counts cells outward from `cell`, so zero is the cell alone.
-#[must_use]
-pub fn static_colliders_around(
-    world: &World,
-    cell: CellHandle,
-    radius: i32,
-    assets: &AssetSource,
-) -> Vec<StaticCollider> {
-    let models = ModelCache::default();
-    let mut cache = CollisionCache::default();
-
-    cache
-        .colliders_in_window(world, cell, radius, assets, &models, &|| false)
-        .unwrap_or_default()
-}
-
-/// Builds world-space collision geometry for a window, reusing parsed models.
-///
-/// The cache is shared with scene extraction, so a model already parsed for
-/// rendering does not reopen or reparse the NIF for collision.
-#[must_use]
-pub fn static_colliders_around_cached(
-    cache: &ModelCache,
-    world: &World,
-    cell: CellHandle,
-    radius: i32,
-    assets: &AssetSource,
-) -> Vec<StaticCollider> {
-    static_colliders_around_cancellable(cache, world, cell, radius, assets, || false)
-        .unwrap_or_default()
-}
-
-/// Builds a window's colliders, stopping when `cancelled` becomes true.
-///
-/// Returns `None` when cancellation was observed before the build completed,
-/// so a superseded streaming request does not finish or report stale output.
-#[must_use]
-pub fn static_colliders_around_cancellable(
-    cache: &ModelCache,
-    world: &World,
-    cell: CellHandle,
-    radius: i32,
-    assets: &AssetSource,
-    cancelled: impl Fn() -> bool,
-) -> Option<Vec<StaticCollider>> {
-    let mut chunks = CollisionCache::default();
-
-    chunks.colliders_in_window(world, cell, radius, assets, cache, &cancelled)
-}
-
-/// Captures the placements needed by a cell window without loading any model.
-///
-/// Callers take a short read lock, copy this snapshot, then extract collision
-/// geometry and parse models outside the lock.
-#[must_use]
-pub fn snapshot_colliders_in_window(
-    world: &World,
-    center: CellHandle,
-    radius: i32,
-    cancelled: &dyn Fn() -> bool,
-) -> Option<CollisionWindowSnapshot> {
-    world.cell(center)?;
-
-    let mut in_cells = std::collections::HashSet::new();
-    let mut chunks = Vec::new();
-
-    for handle in world.cells_around(center, radius) {
-        chunks.push(snapshot_cell(world, handle, &mut in_cells, cancelled)?);
+impl WorldCollisionExt for World {
+    /// Builds world-space collision geometry for a cell's static references.
+    ///
+    /// Covers `STAT` and `MSTT` models plus `SCOL` parts with their body offsets
+    /// and wrapper transforms.
+    fn static_colliders(&self, cell: CellHandle, assets: &AssetSource) -> Vec<StaticCollider> {
+        self.static_colliders_around(cell, 0, assets)
     }
 
-    for reference_handle in world.references_in_window(center, radius) {
-        if in_cells.contains(&reference_handle) {
-            continue;
-        }
+    /// Builds world-space collision geometry for an exterior cell window.
+    ///
+    /// `radius` counts cells outward from `cell`, so zero is the cell alone.
+    fn static_colliders_around(
+        &self,
+        cell: CellHandle,
+        radius: i32,
+        assets: &AssetSource,
+    ) -> Vec<StaticCollider> {
+        let models = ModelCache::default();
 
-        if let Some(chunk) = snapshot_reference(world, reference_handle, cancelled) {
-            chunks.push(chunk);
-        }
+        let mut cache = CollisionCache::default();
+
+        cache
+            .colliders_in_window(self, cell, radius, assets, &models, &|| false)
+            .unwrap_or_default()
     }
 
-    Some(CollisionWindowSnapshot { chunks })
+    /// Builds the world-space colliders of one static reference.
+    ///
+    /// Other record kinds and references without a model contribute nothing.
+    fn colliders_for_reference(
+        &self,
+        reference: &openfnv_world::Reference,
+        assets: &AssetSource,
+        cache: &ModelCache,
+    ) -> Vec<StaticCollider> {
+        let mut placements = Vec::new();
+
+        self.reference_placements(reference, &mut placements);
+
+        colliders_from_placements(&placements, assets, cache, &|| false).unwrap_or_default()
+    }
+}
+
+impl ModelCache {
+    /// Builds world-space collision geometry for a window, reusing parsed models.
+    ///
+    /// The cache is shared with scene extraction, so a model already parsed for
+    /// rendering does not reopen or reparse the NIF for collision.
+    #[must_use]
+    pub fn static_colliders_around_cached(
+        &self,
+        world: &World,
+        cell: CellHandle,
+        radius: i32,
+        assets: &AssetSource,
+    ) -> Vec<StaticCollider> {
+        self.static_colliders_around_cancellable(world, cell, radius, assets, || false)
+            .unwrap_or_default()
+    }
+
+    /// Builds a window's colliders, stopping when `cancelled` becomes true.
+    ///
+    /// Returns `None` when cancellation was observed before the build completed,
+    /// so a superseded streaming request does not finish or report stale output.
+    #[must_use]
+    pub fn static_colliders_around_cancellable(
+        &self,
+        world: &World,
+        cell: CellHandle,
+        radius: i32,
+        assets: &AssetSource,
+        cancelled: impl Fn() -> bool,
+    ) -> Option<Vec<StaticCollider>> {
+        let mut chunks = CollisionCache::default();
+
+        chunks.colliders_in_window(world, cell, radius, assets, self, &cancelled)
+    }
 }
 
 /// Snapshots one cell's enabled reference placements.
@@ -199,7 +241,7 @@ fn snapshot_cell(
 
     in_cells.extend(cell.references().iter().copied());
 
-    if !cell_reference_placements(world, cell, &mut placements, cancelled) {
+    if !world.cell_reference_placements(cell, &mut placements, cancelled) {
         return None;
     }
 
@@ -225,7 +267,7 @@ fn snapshot_reference(
         .form_data(reference.form())
         .map(openfnv_world::Form::id)?;
     let mut placements = Vec::new();
-    reference_placements(world, reference, &mut placements);
+    world.reference_placements(reference, &mut placements);
 
     Some(CollisionChunkSnapshot {
         cell: None,
@@ -235,7 +277,7 @@ fn snapshot_reference(
 }
 
 /// Builds collision geometry for already-captured placements outside the lock.
-pub fn colliders_from_placements(
+fn colliders_from_placements(
     placements: &[ModelPlacement],
     assets: &AssetSource,
     cache: &ModelCache,
@@ -259,11 +301,12 @@ pub fn colliders_from_placements(
             continue;
         };
 
-        for collider in local_colliders {
-            result.push(place_shape(
+        for collider in local_colliders.as_slice() {
+            let world = placement.transform.multiply(&collider.transform);
+            result.push(StaticCollider::place_shape(
                 placement.owner,
                 &collider.shape,
-                &multiply(&placement.transform, &collider.transform),
+                &world,
             ));
         }
     }
@@ -271,51 +314,38 @@ pub fn colliders_from_placements(
     Some(result)
 }
 
-/// Builds the world-space colliders of one static reference.
-///
-/// Other record kinds and references without a model contribute nothing.
-pub fn colliders_for_reference(
-    world: &World,
-    reference: &openfnv_world::Reference,
-    assets: &AssetSource,
-    cache: &ModelCache,
-) -> Vec<StaticCollider> {
-    let mut placements = Vec::new();
-    reference_placements(world, reference, &mut placements);
+impl StaticCollider {
+    /// Transforms one local shape into world space under its owning reference.
+    pub(crate) fn place_shape(
+        owner: FormId,
+        shape: &LocalShape,
+        world_matrix: &TransformMatrix,
+    ) -> Self {
+        let shape = match shape {
+            LocalShape::Hull { vertices } => ColliderShape::Hull {
+                vertices: world_matrix.transform_points(vertices),
+            },
+            LocalShape::Mesh { vertices, indices } => ColliderShape::Trimesh {
+                vertices: world_matrix.transform_points(vertices),
+                indices: indices.clone(),
+            },
+            LocalShape::Sphere { center, radius } => ColliderShape::Sphere {
+                center: world_matrix.transform_point(*center),
+                radius: radius * matrix_scale(world_matrix),
+            },
+            LocalShape::Capsule {
+                first,
+                second,
+                radius,
+            } => ColliderShape::Capsule {
+                first: world_matrix.transform_point(*first),
+                second: world_matrix.transform_point(*second),
+                radius: radius * matrix_scale(world_matrix),
+            },
+        };
 
-    colliders_from_placements(&placements, assets, cache, &|| false).unwrap_or_default()
-}
-
-/// Transforms one local shape into world space under its owning reference.
-pub(crate) fn place_shape(
-    owner: FormId,
-    shape: &LocalShape,
-    world_matrix: &TransformMatrix,
-) -> StaticCollider {
-    let shape = match shape {
-        LocalShape::Hull { vertices } => ColliderShape::Hull {
-            vertices: transform_vertices(vertices, world_matrix),
-        },
-        LocalShape::Mesh { vertices, indices } => ColliderShape::Trimesh {
-            vertices: transform_vertices(vertices, world_matrix),
-            indices: indices.clone(),
-        },
-        LocalShape::Sphere { center, radius } => ColliderShape::Sphere {
-            center: world_matrix.transform_point(*center),
-            radius: radius * matrix_scale(world_matrix),
-        },
-        LocalShape::Capsule {
-            first,
-            second,
-            radius,
-        } => ColliderShape::Capsule {
-            first: world_matrix.transform_point(*first),
-            second: world_matrix.transform_point(*second),
-            radius: radius * matrix_scale(world_matrix),
-        },
-    };
-
-    StaticCollider { owner, shape }
+        Self { owner, shape }
+    }
 }
 
 /// Returns the uniform scale component of a world matrix.

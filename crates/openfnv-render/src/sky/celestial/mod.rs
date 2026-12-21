@@ -18,7 +18,7 @@ use crate::color::retail_color_alpha;
 use crate::render::PlayerCamera;
 use crate::scene::assets::to_bevy;
 use crate::sky::SkyLook;
-use crate::sky::celestial::occlusion::{SunOcclusionState, sun_query_matrix};
+use crate::sky::celestial::occlusion::SunOcclusionState;
 use crate::sky::dome::billboard::{SkyBillboardMaterial, SkyBlendMode};
 use crate::sky::dome::{SKY_RADIUS, SkyDomeState, sky_texture};
 
@@ -61,36 +61,38 @@ pub(crate) struct SunBillboards {
     glare_scale: f32,
 }
 
-/// Spawns the sun base and glare quads under the camera-relative sky root.
-pub(crate) fn spawn_sun_billboards(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<SkyBillboardMaterial>,
-    root: Entity,
-) -> SunBillboards {
-    let mesh = meshes.add(unit_quad());
-    let transparent = Color::linear_rgba(0.0, 0.0, 0.0, 0.0);
-    let base_material = materials.add(SkyBillboardMaterial::without_texture(
-        transparent,
-        SkyBlendMode::Alpha,
-        SUN_BASE_DEPTH_BIAS,
-    ));
-    let glare_material = materials.add(SkyBillboardMaterial::without_texture(
-        transparent,
-        SkyBlendMode::DisplayAdditive,
-        SUN_GLARE_DEPTH_BIAS,
-    ));
-    let base = spawn_billboard(commands, &mesh, &base_material, root);
-    let glare = spawn_billboard(commands, &mesh, &glare_material, root);
+impl SunBillboards {
+    /// Spawns the sun base and glare quads under the camera-relative sky root.
+    pub(crate) fn spawn(
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<SkyBillboardMaterial>,
+        root: Entity,
+    ) -> Self {
+        let mesh = meshes.add(unit_quad());
+        let transparent = Color::linear_rgba(0.0, 0.0, 0.0, 0.0);
+        let base_material = materials.add(SkyBillboardMaterial::without_texture(
+            transparent,
+            SkyBlendMode::Alpha,
+            SUN_BASE_DEPTH_BIAS,
+        ));
+        let glare_material = materials.add(SkyBillboardMaterial::without_texture(
+            transparent,
+            SkyBlendMode::DisplayAdditive,
+            SUN_GLARE_DEPTH_BIAS,
+        ));
+        let base = spawn_billboard(commands, &mesh, &base_material, root);
+        let glare = spawn_billboard(commands, &mesh, &glare_material, root);
 
-    SunBillboards {
-        base,
-        glare,
-        base_material,
-        glare_material,
-        base_texture: false,
-        glare_texture: false,
-        glare_scale: 0.0,
+        Self {
+            base,
+            glare,
+            base_material,
+            glare_material,
+            base_texture: false,
+            glare_texture: false,
+            glare_scale: 0.0,
+        }
     }
 }
 
@@ -224,7 +226,7 @@ pub(crate) fn update_sun_billboards(
             .as_deref()
             .map_or(0.0, SunOcclusionState::visibility);
 
-        (occlusion, sun_query_matrix(look, camera))
+        (occlusion, look.sun_query_matrix(camera))
     };
     let next = advance_glare(sun, look, occlusion, delta);
 

@@ -7,12 +7,12 @@ mod parser;
 mod save;
 pub(crate) use openfnv_ui::console::types;
 
-use openfnv_obscript::command_table;
+use openfnv_obscript::CommandTable;
 use openfnv_render::RenderSettings;
 
 use crate::{DataDirectory, SessionHost};
 use handlers as command_handlers;
-use parser::ParsedInput;
+use parser::{ParsedInput, ReferencePrefix};
 
 pub(crate) use openfnv_obscript::ConsoleOutcome as CommandResult;
 
@@ -37,11 +37,9 @@ pub(crate) fn execute_line_result(
     data: Option<&DataDirectory>,
     settings: Option<&mut RenderSettings>,
 ) -> CommandResult {
-    match parser::parse_input(line, host) {
+    match ParsedInput::parse(line, host) {
         Ok(ParsedInput::Set { global, value }) => command_handlers::run_set(global, value, host),
-        Ok(ParsedInput::Command { invocation }) => {
-            command_handlers::execute(invocation, host, data, settings)
-        }
+        Ok(ParsedInput::Command { invocation }) => invocation.execute(host, data, settings),
         Err(error) if error.is_empty() => CommandResult::done(),
         Err(error) => CommandResult::error(error),
     }
@@ -49,13 +47,13 @@ pub(crate) fn execute_line_result(
 
 /// Returns whether a command token resolves in the declarative command registry.
 pub(crate) fn command_is_known(token: &str) -> bool {
-    let table = command_table();
+    let table = CommandTable::global();
 
     if token.eq_ignore_ascii_case("set") {
         return table.find_parser("Set").is_some();
     }
 
-    let parsed = parser::split_reference_prefix(token);
+    let parsed = ReferencePrefix::split(token);
 
     table.find(parsed.name).is_some()
 }

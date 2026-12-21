@@ -2,9 +2,10 @@
 
 use openfnv_assets::AssetSource;
 use openfnv_formats_esm::PluginSet;
-use openfnv_loader::Loader;
+use openfnv_loader::LoadStats;
 use openfnv_world::World;
 
+use crate::WorldCollisionExt;
 use crate::WorldScene;
 
 /// Exterior cell radius from the default schema setting.
@@ -31,7 +32,7 @@ fn reference_colliders(
 ) -> Option<(openfnv_data::Position, Vec<crate::StaticCollider>)> {
     let reference = reference_for(world, raw)?;
     let cache = openfnv_models::ModelCache::default();
-    let colliders = openfnv_models::colliders_for_reference(world, reference, assets, &cache);
+    let colliders = world.colliders_for_reference(reference, assets, &cache);
 
     Some((reference.data().transform.position, colliders))
 }
@@ -45,7 +46,7 @@ fn reference_meshes(
     let reference = reference_for(world, raw)?;
     let model = world.static_data(reference.base())?.model.as_deref()?;
     let scene = crate::scene::world::load_scene(assets, model)?;
-    let placed = crate::place_scene(&scene, reference.data());
+    let placed = crate::PlacedMesh::from_scene(&scene, reference.data());
 
     Some(
         placed
@@ -108,7 +109,7 @@ pub(crate) fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::
     let set = PluginSet::open([path]).ok()?;
     let mut world = World::new();
 
-    Loader::load_set(&set, &mut world).ok()?;
+    LoadStats::load_set(&set, &mut world).ok()?;
 
     let assets = AssetSource::open(&data_dir).ok()?;
     let cell = world.cell_by_id(openfnv_core::FormId::from_raw(GOODSPRINGS))?;
@@ -362,7 +363,7 @@ fn includes_the_persistent_store_door_collision() {
     let Some((_origin, door_colliders)) = reference_colliders(&world, &assets, 0x0010_6373) else {
         return;
     };
-    let colliders = crate::static_colliders_around(&world, cell, default_radius(), &assets);
+    let colliders = world.static_colliders_around(cell, default_radius(), &assets);
 
     assert!(
         door_colliders
@@ -403,7 +404,7 @@ fn includes_enabled_persistent_colliders_and_skips_disabled() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let colliders = crate::static_colliders_around(&world, cell, default_radius(), &assets);
+    let colliders = world.static_colliders_around(cell, default_radius(), &assets);
 
     for raw in [0x0010_636f, 0x0013_005f] {
         let (_, expected) =
@@ -438,7 +439,7 @@ fn builds_static_colliders_for_goodsprings() {
     let Some((world, assets, cell)) = goodsprings_world() else {
         return;
     };
-    let colliders = crate::static_colliders(&world, cell, &assets);
+    let colliders = world.static_colliders(cell, &assets);
 
     assert!(colliders.len() > 100, "{}", colliders.len());
     assert!(colliders.iter().any(|collider| matches!(
@@ -446,7 +447,7 @@ fn builds_static_colliders_for_goodsprings() {
         crate::ColliderShape::Trimesh { indices, .. } if !indices.is_empty()
     )));
 
-    let around = crate::static_colliders_around(&world, cell, default_radius(), &assets);
+    let around = world.static_colliders_around(cell, default_radius(), &assets);
 
     assert!(around.len() > colliders.len(), "{}", around.len());
     assert!(around.len() > 400, "{}", around.len());

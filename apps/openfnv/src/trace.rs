@@ -59,19 +59,27 @@ const CPU_TARGETS: &[&str] = &[
 const GPU_TARGETS: &[&str] = &["openfnv_render"];
 
 /// Maps OpenFNV settings onto shared trace options.
-pub(crate) fn options(settings: &Settings) -> TraceOptions {
-    let log_dir = settings.paths.data_dir.join("logs");
-    let options = TraceOptions::new(PROGRAM_NAME, log_dir)
-        .with_console(true)
-        .with_default_filter(DEFAULT_FILTER)
-        .with_trace_filter(TRACE_FILTER)
-        .with_target_group(TraceTargetGroup::new("cpu", CPU_TARGETS.iter().copied()))
-        .with_target_group(TraceTargetGroup::new("gpu", GPU_TARGETS.iter().copied()))
-        .with_selection(selection(settings.diagnostics.trace));
+pub(crate) trait SettingsTraceExt {
+    /// Builds shared trace options from this settings snapshot.
+    fn trace_options(&self) -> TraceOptions;
+}
 
-    match &settings.diagnostics.trace_out {
-        Some(path) => options.with_trace_output(path.clone()),
-        None => options,
+impl SettingsTraceExt for Settings {
+    fn trace_options(&self) -> TraceOptions {
+        let log_dir = self.paths.data_dir.join("logs");
+
+        let options = TraceOptions::new(PROGRAM_NAME, log_dir)
+            .with_console(true)
+            .with_default_filter(DEFAULT_FILTER)
+            .with_trace_filter(TRACE_FILTER)
+            .with_target_group(TraceTargetGroup::new("cpu", CPU_TARGETS.iter().copied()))
+            .with_target_group(TraceTargetGroup::new("gpu", GPU_TARGETS.iter().copied()))
+            .with_selection(selection(self.diagnostics.trace));
+
+        match &self.diagnostics.trace_out {
+            Some(path) => options.with_trace_output(path.clone()),
+            None => options,
+        }
     }
 }
 
@@ -167,7 +175,7 @@ mod tests {
         settings.paths.data_dir = PathBuf::from("app-data");
         settings.diagnostics.trace = TraceTargets::Cpu;
 
-        let options = options(&settings);
+        let options = settings.trace_options();
 
         assert_eq!(options.program_name, "openfnv");
         assert_eq!(options.log_dir, PathBuf::from("app-data").join("logs"));
@@ -201,7 +209,7 @@ mod tests {
         settings.diagnostics.trace = TraceTargets::Frame;
         settings.diagnostics.trace_out = Some(PathBuf::from("custom/trace.json"));
 
-        let options = options(&settings);
+        let options = settings.trace_options();
 
         assert_eq!(
             options.trace_output,
@@ -216,7 +224,7 @@ mod tests {
         let mut settings = Settings::default();
         settings.diagnostics.trace = TraceTargets::Off;
 
-        let options = options(&settings);
+        let options = settings.trace_options();
 
         assert_eq!(options.effective_filter(), DEFAULT_FILTER);
         assert_eq!(options.selection, TraceSelection::default());
