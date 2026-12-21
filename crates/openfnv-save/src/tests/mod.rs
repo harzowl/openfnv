@@ -22,7 +22,12 @@ fn sample_transform() -> Transform {
 
 /// Builds an exterior save document with plugins and changed globals.
 fn exterior_document() -> SaveDocument {
-    let header = Header::new(3, "Tester", "Goodsprings", 3723);
+    let header = Header::builder()
+        .save_number(3)
+        .player_name("Tester")
+        .location("Goodsprings")
+        .play_time_seconds(3723)
+        .build();
     let plugins = vec!["FalloutNV.esm".to_string(), "DeadMoney.esm".to_string()];
     let state = SaveState {
         place: Place::Exterior {
@@ -140,7 +145,12 @@ fn formats_and_parses_play_time() {
 fn generated_names_are_scrubbed_and_keep_the_extension() {
     assert_eq!(scrubbed_name("a/b:c*\"d"), "a b c 'd");
 
-    let header = Header::new(4, "Courier", "Goodsprings", 65);
+    let header = Header::builder()
+        .save_number(4)
+        .player_name("Courier")
+        .location("Goodsprings")
+        .play_time_seconds(65)
+        .build();
 
     assert_eq!(
         header.file_name(),

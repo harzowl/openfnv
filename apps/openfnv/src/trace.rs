@@ -68,18 +68,34 @@ impl SettingsTraceExt for Settings {
     fn trace_options(&self) -> TraceOptions {
         let log_dir = self.paths.data_dir.join("logs");
 
-        let options = TraceOptions::new(PROGRAM_NAME, log_dir)
-            .with_console(true)
-            .with_default_filter(DEFAULT_FILTER)
-            .with_trace_filter(TRACE_FILTER)
-            .with_target_group(TraceTargetGroup::new("cpu", CPU_TARGETS.iter().copied()))
-            .with_target_group(TraceTargetGroup::new("gpu", GPU_TARGETS.iter().copied()))
-            .with_selection(selection(self.diagnostics.trace));
+        let cpu_targets: Vec<String> = CPU_TARGETS
+            .iter()
+            .map(|target| (*target).to_owned())
+            .collect();
+        let gpu_targets: Vec<String> = GPU_TARGETS
+            .iter()
+            .map(|target| (*target).to_owned())
+            .collect();
+        let cpu_group = TraceTargetGroup::builder()
+            .name("cpu")
+            .targets(cpu_targets)
+            .build();
+        let gpu_group = TraceTargetGroup::builder()
+            .name("gpu")
+            .targets(gpu_targets)
+            .build();
+        let trace = selection(self.diagnostics.trace);
 
-        match &self.diagnostics.trace_out {
-            Some(path) => options.with_trace_output(path.clone()),
-            None => options,
-        }
+        TraceOptions::builder()
+            .program_name(PROGRAM_NAME)
+            .log_dir(log_dir)
+            .console(true)
+            .default_filter(DEFAULT_FILTER)
+            .trace_filter(TRACE_FILTER)
+            .target_groups(vec![cpu_group, gpu_group])
+            .selection(trace)
+            .maybe_trace_output(self.diagnostics.trace_out.clone())
+            .build()
     }
 }
 

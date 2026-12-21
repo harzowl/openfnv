@@ -28,12 +28,14 @@ impl ComponentLoad<'_> {
         let Some(kind) = ItemKind::from_signature(self.info.signature) else {
             return Ok(());
         };
-        let mut data = Item::decode(
-            kind,
-            subrecords
-                .iter()
-                .map(openfnv_data::RecordField::from_subrecord),
-        )?;
+        let mut data = Item::builder()
+            .kind(kind)
+            .fields(
+                subrecords
+                    .iter()
+                    .map(openfnv_data::RecordField::from_subrecord),
+            )
+            .build()?;
 
         for entry in &mut data.contained_items {
             entry.item = self.resolve(entry.item)?;
@@ -108,12 +110,14 @@ impl ComponentLoad<'_> {
     /// Decodes `NPC_` or `CREA` actor data, resolves links and stores it.
     pub(super) fn load_actor_base(&mut self) -> Result<()> {
         let subrecords = self.subrecords()?;
-        let mut data = ActorBase::decode_for_signature(
-            self.info.signature,
-            subrecords
-                .iter()
-                .map(openfnv_data::RecordField::from_subrecord),
-        )?;
+        let mut data = ActorBase::builder()
+            .signature(self.info.signature)
+            .records(
+                subrecords
+                    .iter()
+                    .map(openfnv_data::RecordField::from_subrecord),
+            )
+            .build()?;
         data.script = self.resolve_link(data.script)?;
         data.race = self.resolve_link(data.race)?;
         data.class = self.resolve_link(data.class)?;

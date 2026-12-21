@@ -121,14 +121,14 @@ pub(crate) fn goodsprings_world() -> Option<(World, AssetSource, openfnv_world::
 pub(crate) fn goodsprings_scene(world: &World, assets: &AssetSource) -> WorldScene {
     let models = openfnv_models::ModelCache::default();
 
-    WorldScene::build(
-        world,
-        openfnv_core::FormId::from_raw(GOODSPRINGS),
-        assets,
-        &models,
-        default_radius(),
-    )
-    .expect("scene")
+    WorldScene::builder()
+        .world(world)
+        .cell(openfnv_core::FormId::from_raw(GOODSPRINGS))
+        .assets(assets)
+        .models(&models)
+        .radius(default_radius())
+        .build()
+        .expect("scene")
 }
 
 #[test]

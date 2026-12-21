@@ -12,12 +12,15 @@ fn test_weather(world: &mut World, raw: u32, name: &str, data_flags: u8) -> Form
     let form = world
         .add_form(id, RecordKind::Weather, 0)
         .expect("weather form");
+    let mut weather_data = openfnv_data::WeatherData::default();
+
+    weather_data.set_flags(data_flags);
     world
         .set_weather(
             form,
             openfnv_data::Weather {
                 editor_id: Some(name.to_string()),
-                weather_data: openfnv_data::WeatherData::default().with_flags(data_flags),
+                weather_data,
                 ..Default::default()
             },
         )
@@ -130,7 +133,7 @@ fn weather_app() -> App {
     add_climate(&mut world, space, clear, storm);
     add_weather_region(&mut world, cell, space, region_weather);
 
-    let session = openfnv_game::Session::new(world, id, 2).expect("session");
+    let session = crate::tests::session_for(world, id, 2);
     let mut app = app_with_session(session);
     app.insert_resource(InGameSettings::from_sections(
         openfnv_settings::Settings::SECTIONS,

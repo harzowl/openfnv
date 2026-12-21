@@ -38,12 +38,12 @@ impl Session {
 
         let state = self.snapshot(pose)?;
 
-        let header = Header::new(
-            save_number,
-            self.character_sheet.name(),
-            self.location_name(),
-            self.play_time_seconds(),
-        );
+        let header = Header::builder()
+            .save_number(save_number)
+            .player_name(self.character_sheet.name())
+            .location(self.location_name())
+            .play_time_seconds(self.play_time_seconds())
+            .build();
 
         Ok(SaveDocument {
             header,

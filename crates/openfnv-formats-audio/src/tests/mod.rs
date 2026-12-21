@@ -74,7 +74,10 @@ fn decodes_float_wav_without_rescaling() {
 #[test]
 fn trims_partial_frames_when_wrapping_pcm() {
     let format = AudioFormat::new(8_000, 3).expect("format");
-    let pcm = PcmBuffer::new(format, vec![0.1, 0.2, 0.3, 0.4, 0.5]);
+    let pcm = PcmBuffer::builder()
+        .format(format)
+        .samples(vec![0.1, 0.2, 0.3, 0.4, 0.5])
+        .build();
 
     assert_eq!(pcm.frames(), 1);
     assert_eq!(pcm.samples().len(), 3);

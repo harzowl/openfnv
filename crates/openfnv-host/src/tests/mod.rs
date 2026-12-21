@@ -84,7 +84,22 @@ pub(crate) fn flat_landscape() -> Landscape {
 pub(crate) fn test_session() -> Session {
     let (world, id) = flat_cell();
 
-    Session::new(world, id, 2).expect("session")
+    Session::builder()
+        .world(world)
+        .cell_id(id)
+        .cell_radius(2)
+        .build()
+        .expect("session")
+}
+
+pub(crate) fn session_for(world: World, cell_id: FormId, cell_radius: i32) -> Session {
+    let session = Session::builder()
+        .world(world)
+        .cell_id(cell_id)
+        .cell_radius(cell_radius)
+        .build();
+
+    session.expect("session")
 }
 
 pub(crate) fn app() -> App {

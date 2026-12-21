@@ -156,7 +156,7 @@ fn decode_body(command: &Command) -> syn::Result<TokenStream> {
 
     Ok(quote! {
         {
-            let mut args = ::openfnv_obscript::__command_support::ArgumentReader::new(params, #required, #total)?;
+            let mut args = ::openfnv_obscript::__command_support::ArgumentReader::builder().params(params).required(#required).total(#total).build()?;
             #(#bindings)*
             args.finish()?;
 

@@ -5,7 +5,6 @@ use openfnv_data::{Cell as CellData, CellGrid, Named, RecordKind, Worldspace};
 use openfnv_world::World;
 
 use super::super::{flat_landscape, settle};
-use crate::Session;
 
 pub(super) fn water_world(flags: u8, height: Option<f32>, default: Option<f32>) -> (World, FormId) {
     let id = FormId::from_raw(0x900);
@@ -46,7 +45,7 @@ pub(super) fn water_world(flags: u8, height: Option<f32>, default: Option<f32>) 
 #[test]
 fn underwater_follows_cell_water_height_and_flag() {
     let (world, id) = water_world(0x2, Some(500.0), None);
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = crate::tests::test_session(world, id, 2);
 
     assert_eq!(session.water_height(), Some(500.0));
 
@@ -56,13 +55,13 @@ fn underwater_follows_cell_water_height_and_flag() {
     assert!(session.is_underwater());
 
     let (world, id) = water_world(0x2, None, Some(-100_000.0));
-    let session = Session::new(world, id, 2).expect("session");
+    let session = crate::tests::test_session(world, id, 2);
 
     assert_eq!(session.water_height(), Some(-100_000.0));
     assert!(!session.is_underwater());
 
     let (world, id) = water_world(0, Some(100_000.0), Some(100_000.0));
-    let session = Session::new(world, id, 2).expect("session");
+    let session = crate::tests::test_session(world, id, 2);
 
     assert_eq!(session.water_height(), None);
     assert!(!session.is_underwater());

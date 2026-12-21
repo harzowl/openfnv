@@ -9,7 +9,7 @@ use crate::character::{CharacterSheet, Sex, Skill};
 
 fn session_with_directory() -> (Session, tempfile::TempDir) {
     let (world, id) = world();
-    let session = Session::new(world, id, 2).expect("session");
+    let session = crate::tests::test_session(world, id, 2);
     let directory = tempfile::tempdir().expect("temp dir");
 
     (session, directory)
@@ -17,7 +17,7 @@ fn session_with_directory() -> (Session, tempfile::TempDir) {
 
 fn streaming_session() -> (Session, tempfile::TempDir) {
     let (world, start, _) = streaming_world();
-    let session = Session::new(world, start, 2).expect("session");
+    let session = crate::tests::test_session(world, start, 2);
     let directory = tempfile::tempdir().expect("temp dir");
 
     (session, directory)
@@ -28,7 +28,12 @@ pub(super) fn save_document(
     transform: Transform,
 ) -> openfnv_save::SaveDocument {
     openfnv_save::SaveDocument {
-        header: openfnv_save::Header::new(1, "Tester", "Test", 0),
+        header: openfnv_save::Header::builder()
+            .save_number(1)
+            .player_name("Tester")
+            .location("Test")
+            .play_time_seconds(0)
+            .build(),
         plugins: vec!["FalloutNV.esm".to_string()],
         state: openfnv_save::SaveState {
             place,
@@ -119,7 +124,7 @@ fn a_save_switches_to_its_exterior_cell() {
 #[test]
 fn follows_the_cell_under_the_player() {
     let (world, start, next) = streaming_world();
-    let mut session = Session::new(world, start, 2).expect("session");
+    let mut session = crate::tests::test_session(world, start, 2);
     let directory = tempfile::tempdir().expect("temp dir");
 
     load_saved_place(
@@ -142,7 +147,10 @@ fn session_saves_and_restores_character_creation_state() {
     let eyes = FormId::from_raw(0x0000_4255);
     let trait_one = FormId::from_raw(0x0013_7afe);
     let trait_two = FormId::from_raw(0x0013_5ec6);
-    let mut sheet = CharacterSheet::new("Courier", race);
+    let mut sheet = CharacterSheet::builder()
+        .name("Courier")
+        .default_race(race)
+        .build();
 
     assert!(sheet.set_name("Vault Dweller"));
     sheet.set_sex(Sex::Female);
@@ -174,7 +182,10 @@ fn session_saves_and_restores_character_creation_state() {
 
     assert_eq!(document.header.player_name, "Vault Dweller");
 
-    let mut other = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut other = CharacterSheet::builder()
+        .name("Courier")
+        .default_race(CharacterSheet::default_race())
+        .build();
 
     other.special_mut().luck = 10;
     session.set_character(other);

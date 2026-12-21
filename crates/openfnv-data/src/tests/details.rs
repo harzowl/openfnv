@@ -16,7 +16,7 @@ fn decodes_a_reference_teleport() {
 
     xtel.extend_from_slice(&[0, 0, 0, 0]);
 
-    let reference = Reference::decode(
+    let reference = super::reference(
         RecordFlags::from_raw(0),
         fields([(b"NAME", &base), (b"DATA", &transform), (b"XTEL", &xtel)]),
     )
@@ -72,7 +72,7 @@ fn decodes_reference_links_open_default_and_lock_data() {
     xloc[8] = 1;
     xloc[12..16].copy_from_slice(&2u32.to_le_bytes());
 
-    let reference = Reference::decode(
+    let reference = super::reference(
         RecordFlags::from_raw(0),
         fields([
             (b"NAME", &base),
@@ -103,7 +103,7 @@ fn decodes_compact_lock_data() {
     compact_xloc[4..8].copy_from_slice(&0x803u32.to_le_bytes());
     compact_xloc[8] = 1;
 
-    let compact = Reference::decode(
+    let compact = reference(
         RecordFlags::from_raw(0),
         fields([
             (b"NAME", &base),
@@ -119,13 +119,13 @@ fn decodes_compact_lock_data() {
     assert_eq!(compact_lock.broken_stage, 0);
 
     assert!(matches!(
-        Reference::decode(
+        reference(
             RecordFlags::from_raw(0),
             fields([
                 (b"NAME", &base),
                 (b"DATA", &transform),
                 (b"XLOC", &[0u8; 8])
-            ]),
+            ])
         ),
         Err(DataError::WrongSize { expected: 9, .. })
     ));
@@ -138,7 +138,7 @@ fn decodes_reference_and_cell_ownership() {
     let owner = 0x801u32.to_le_bytes();
     let rank = (-2i32).to_le_bytes();
 
-    let reference = Reference::decode(
+    let reference = super::reference(
         RecordFlags::from_raw(0),
         fields([
             (b"NAME", &base),
@@ -153,7 +153,7 @@ fn decodes_reference_and_cell_ownership() {
     assert_eq!(reference.faction_rank, -2);
 
     let zero = 0u32.to_le_bytes();
-    let unowned = Reference::decode(
+    let unowned = super::reference(
         RecordFlags::from_raw(0),
         fields([(b"NAME", &base), (b"DATA", &transform), (b"XOWN", &zero)]),
     )

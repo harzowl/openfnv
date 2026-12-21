@@ -163,18 +163,31 @@ impl LoadedWorld {
         let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
         let mut world = World::new();
 
-        let loaded = DeferredLoad::load_library(library, &mut world).map_err(|source| {
-            StartupError::Load {
+        let loaded = DeferredLoad::builder()
+            .library(library)
+            .world(&mut world)
+            .build()
+            .map_err(|source| StartupError::Load {
                 plugins: "the installed plugin set",
                 source,
-            }
-        })?;
+            })?;
         let cells = loaded.cells;
 
-        let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
+        let assets = AssetSource::builder()
+            .data_dir(&data_dir)
+            .plugins(plugin_names.clone())
+            .build()
             .map_err(|source| StartupError::Assets { source })?;
         let half_extents = player_bound(&assets);
-        let startup = StartupWorld::new(world, cells, plugin_names, half_extents);
+        let startup = StartupWorld::builder()
+            .world(world)
+            .cells(cells)
+            .plugins(plugin_names)
+            .half_extents(
+                half_extents
+                    .unwrap_or_else(openfnv::physics::CharacterConfig::fallback_half_extents),
+            )
+            .build();
 
         Ok(Self { startup, assets })
     }

@@ -10,9 +10,13 @@ use super::super::add_landscape_cell;
 use crate::{Input, Session};
 
 fn weather(name: &str, spread: u8) -> Weather {
+    let mut weather_data = openfnv_data::WeatherData::default();
+
+    weather_data.set_transition_spread(spread);
+
     Weather {
         editor_id: Some(name.to_string()),
-        weather_data: openfnv_data::WeatherData::default().with_transition_spread(spread),
+        weather_data,
         ..Weather::default()
     }
 }
@@ -91,7 +95,7 @@ fn raw_id(session: &Session, form: Option<openfnv_world::FormHandle>) -> Option<
 #[test]
 fn session_weather_override_and_transition_follow_time() {
     let (world, cell) = weather_world();
-    let mut session = Session::new(world, cell, 1).expect("session");
+    let mut session = crate::tests::test_session(world, cell, 1);
     let storm = FormId::from_raw(0x0100_0803);
     let clear = FormId::from_raw(0x0100_0802);
 

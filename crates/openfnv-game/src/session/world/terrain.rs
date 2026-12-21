@@ -34,6 +34,7 @@ pub struct TerrainAddStats {
     pub rejected: usize,
 }
 
+#[bon::bon]
 impl TerrainWindowSnapshot {
     /// Captures terrain inputs for every cell within `radius` of `cell`.
     ///
@@ -41,6 +42,7 @@ impl TerrainWindowSnapshot {
     /// built under a short read lock and turned into Rapier colliders after the
     /// lock is released.
     #[must_use]
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn from_world(world: &World, cell: CellHandle, radius: i32) -> Self {
         let mut cells = Vec::new();
 
@@ -94,7 +96,11 @@ impl TerrainAddStats {
         cell: CellHandle,
         radius: i32,
     ) -> Self {
-        let snapshot = TerrainWindowSnapshot::from_world(world, cell, radius);
+        let snapshot = TerrainWindowSnapshot::builder()
+            .world(world)
+            .cell(cell)
+            .radius(radius)
+            .build();
 
         Self::add_to(physics, &snapshot)
     }

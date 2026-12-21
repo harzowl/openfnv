@@ -7,7 +7,10 @@ use super::text::{char_len, char_slice};
 impl ConsoleState {
     /// Returns the current hint and completion candidates for the token at the caret.
     pub fn completion_hint(&self) -> Option<CompletionHint> {
-        CompletionHint::for_input(self.input.text(), self.input.cursor())
+        CompletionHint::builder()
+            .input(self.input.text())
+            .cursor(self.input.cursor())
+            .build()
     }
 
     /// Returns the suggestion popup content for the token at the caret.
@@ -131,7 +134,11 @@ impl ConsoleState {
     pub(super) fn append_required_choice(&mut self) -> bool {
         let mut changed = false;
 
-        while let Some(hint) = CompletionHint::for_input(self.input.text(), self.input.cursor()) {
+        while let Some(hint) = CompletionHint::builder()
+            .input(self.input.text())
+            .cursor(self.input.cursor())
+            .build()
+        {
             let single = !hint.command_token
                 && !hint.optional
                 && hint.candidates.len() == 1
@@ -201,7 +208,11 @@ impl ConsoleState {
             return self.select_cycle_index(&cycle, next);
         }
 
-        let Some(hint) = CompletionHint::for_input(self.input.text(), self.input.cursor()) else {
+        let Some(hint) = CompletionHint::builder()
+            .input(self.input.text())
+            .cursor(self.input.cursor())
+            .build()
+        else {
             return false;
         };
 

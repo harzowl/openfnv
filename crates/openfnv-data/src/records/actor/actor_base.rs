@@ -217,6 +217,7 @@ pub struct ActorBase {
     pub eyes: Option<FormId>,
 }
 
+#[bon::bon]
 impl ActorBase {
     /// Decodes a `NPC_` subrecord stream.
     pub fn decode<'a>(records: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
@@ -224,6 +225,7 @@ impl ActorBase {
     }
 
     /// Decodes an actor base stream using its signature and record-kind `DATA` layout.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn decode_for_signature<'a>(
         signature: Signature,
         records: impl IntoIterator<Item = crate::RecordField<'a>>,

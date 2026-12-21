@@ -40,8 +40,10 @@ pub struct DeferredCellWorker {
     revision: Arc<AtomicU64>,
 }
 
+#[bon::bon]
 impl DeferredCellWorker {
     /// Starts the named deferred-cell worker thread.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn start(world: Arc<RwLock<World>>, cells: DeferredCells) -> std::io::Result<Self> {
         let cells = Arc::new(Mutex::new(cells));
         let worker_cells = Arc::clone(&cells);

@@ -89,14 +89,16 @@ impl InventoryState {
                 apply_base_entry(&mut resolved, &entry);
                 stacks.extend(resolved);
             } else if world.item_by_form(entry.item).is_some() {
-                stacks.push(InventoryStack::from_parts(
-                    entry.item,
-                    entry.count,
-                    entry.condition.unwrap_or(1.0),
-                    false,
-                    entry.owner,
-                    None,
-                ));
+                stacks.push(
+                    InventoryStack::builder()
+                        .item(entry.item)
+                        .count(entry.count)
+                        .condition(entry.condition.unwrap_or(1.0))
+                        .equipped(false)
+                        .owner(entry.owner)
+                        .leveled_item(None)
+                        .build(),
+                );
             }
         }
 

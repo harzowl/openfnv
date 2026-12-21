@@ -74,15 +74,18 @@ impl ExteriorFog {
     ) -> Self {
         let day = day_factor(hour, timing, extension);
         let current = sample(weather, day);
-        let distances = previous.map_or(current, |previous| {
-            let previous = sample(previous, day);
+        let distances = match previous {
+            Some(previous) => {
+                let previous = sample(previous, day);
 
-            FogDistances {
-                near: current.near * percent + previous.near * (1.0 - percent),
-                far: current.far * percent + previous.far * (1.0 - percent),
-                power: current.power * percent + previous.power * (1.0 - percent),
+                FogDistances {
+                    near: current.near * percent + previous.near * (1.0 - percent),
+                    far: current.far * percent + previous.far * (1.0 - percent),
+                    power: current.power * percent + previous.power * (1.0 - percent),
+                }
             }
-        });
+            None => current,
+        };
 
         Self {
             color,

@@ -26,10 +26,12 @@ pub struct Header {
     pub play_time: String,
 }
 
+#[bon::bon]
 impl Header {
     /// Builds a header with the supported format version and formatted time.
     #[must_use]
-    pub fn new(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn create(
         save_number: u32,
         player_name: impl Into<String>,
         location: impl Into<String>,

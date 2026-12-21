@@ -11,6 +11,7 @@ use crate::loader::group;
 mod deferred;
 mod deferred_spawn;
 mod items;
+mod plugin_bytes;
 
 fn id(raw: u32) -> FormId {
     FormId::from_raw(raw)

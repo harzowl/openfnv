@@ -162,30 +162,6 @@ impl ConsoleOutcome {
     pub fn error(message: impl Into<String>) -> Self {
         Self::failed(vec![message.into()])
     }
-
-    /// Marks that the command mutated the live settings view.
-    #[must_use]
-    pub fn with_settings_change(mut self) -> Self {
-        self.settings_changed = true;
-
-        self
-    }
-
-    /// Marks that the command requested closing the console overlay.
-    #[must_use]
-    pub fn with_close_console(mut self) -> Self {
-        self.close_console = true;
-
-        self
-    }
-
-    /// Attaches one top-right toast message to this outcome.
-    #[must_use]
-    pub fn with_toast(mut self, message: impl Into<String>) -> Self {
-        self.toast = Some(message.into());
-
-        self
-    }
 }
 
 /// Host operations available to console-only command definitions.

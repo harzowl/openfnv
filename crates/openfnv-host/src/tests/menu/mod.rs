@@ -281,10 +281,17 @@ fn pending_doc_world() -> PendingWorld {
 
     let library = openfnv_formats_esm::PluginLibrary::open(std::iter::empty::<&str>())
         .expect("empty plugin library");
-    let loaded =
-        openfnv_loader::DeferredLoad::load_library(library, &mut world).expect("deferred cells");
+    let loaded = openfnv_loader::DeferredLoad::builder()
+        .library(library)
+        .world(&mut world)
+        .build()
+        .expect("deferred cells");
 
-    let startup = openfnv_game::StartupWorld::new(world, loaded.cells, Vec::new(), None);
+    let startup = openfnv_game::StartupWorld::builder()
+        .world(world)
+        .cells(loaded.cells)
+        .plugins(Vec::new())
+        .build();
 
     PendingWorld::new(startup)
 }

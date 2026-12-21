@@ -30,9 +30,11 @@ pub struct SkinnedVertices {
     pub normals: Vec<Direction>,
 }
 
+#[bon::bon]
 impl SkinnedVertices {
     /// Skins one mesh's vertices with posed model-space bone matrices.
     #[must_use]
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn from_mesh(mesh: &Mesh, posed_nodes: &HashMap<String, TransformMatrix>) -> Self {
         let Some(skin) = mesh.skin.as_ref() else {
             return plain_world_vertices(mesh);
@@ -380,7 +382,10 @@ mod tests {
             skin: Some(skin),
         };
         let posed = HashMap::from([("UpperArm".to_string(), translation(0.0, 0.0, 5.0))]);
-        let skinned = SkinnedVertices::from_mesh(&mesh, &posed);
+        let skinned = SkinnedVertices::builder()
+            .mesh(&mesh)
+            .posed_nodes(&posed)
+            .build();
 
         assert_eq!(skinned.positions[0], Position::from_xz(1.0, 5.0));
         assert_eq!(skinned.normals[0], Direction::from_xy(1.0, 0.0));
@@ -390,7 +395,10 @@ mod tests {
             world: translation(0.0, 2.0, 0.0),
             ..mesh
         };
-        let plain = SkinnedVertices::from_mesh(&unskinned, &posed);
+        let plain = SkinnedVertices::builder()
+            .mesh(&unskinned)
+            .posed_nodes(&posed)
+            .build();
 
         assert_eq!(plain.positions[0], Position::from_xy(1.0, 2.0));
     }

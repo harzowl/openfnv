@@ -81,13 +81,16 @@ pub fn command_arguments(name: &str) -> Option<&'static [CommandArgument]> {
     Some(definition.arguments)
 }
 
+#[bon::bon]
 impl ConsoleOutcome {
     /// Executes one implemented console-scope command definition.
     #[must_use]
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn execute_console_command(
         name: &str,
         args: &[ConsoleArgument],
-        owner: Option<openfnv_core::FormId>,
+
+        #[builder(required)] owner: Option<openfnv_core::FormId>,
         host: &mut dyn ConsoleHost,
     ) -> Option<Result<Self, ScriptError>> {
         Self::execute_definition(name, args, owner, host)

@@ -252,7 +252,11 @@ impl Session {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-            terrain::TerrainWindowSnapshot::from_world(&world, self.player.cell, self.cell_radius)
+            terrain::TerrainWindowSnapshot::builder()
+                .world(&world)
+                .cell(self.player.cell)
+                .radius(self.cell_radius)
+                .build()
         };
 
         let stats = terrain::TerrainAddStats::add_to(&mut self.physics, &terrain);

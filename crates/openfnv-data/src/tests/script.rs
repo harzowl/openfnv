@@ -168,15 +168,15 @@ fn response_data(
 #[test]
 fn decodes_trdt_at_its_documented_word_offsets() {
     let data = response_data(5, 20, 2, 0x0012_3456, 1);
-    let info = DialogueInfo::decode(
-        Some(FormId::from_raw(0x0010_5531)),
-        fields([
+    let info = DialogueInfo::builder()
+        .topic(Some(FormId::from_raw(0x0010_5531)))
+        .fields(fields([
             (b"TRDT", &data),
             (b"NAM1", b"Spoken line\0"),
             (b"ANAM", &0x0010_4c0cu32.to_le_bytes()),
-        ]),
-    )
-    .expect("info");
+        ]))
+        .build()
+        .expect("info");
 
     assert_eq!(info.lines.len(), 1);
 
@@ -191,16 +191,16 @@ fn decodes_trdt_at_its_documented_word_offsets() {
 
 #[test]
 fn keeps_speaker_and_listener_idle_links_out_of_voice_sound_fields() {
-    let info = DialogueInfo::decode(
-        Some(FormId::from_raw(0x0010_5531)),
-        fields([
+    let info = DialogueInfo::builder()
+        .topic(Some(FormId::from_raw(0x0010_5531)))
+        .fields(fields([
             (b"TRDT", &response_data(0, 0, 1, 0, 0)),
             (b"NAM1", b"Line\0"),
             (b"SNAM", &0x0010_2001u32.to_le_bytes()),
             (b"LNAM", &0x0010_2002u32.to_le_bytes()),
-        ]),
-    )
-    .expect("info");
+        ]))
+        .build()
+        .expect("info");
 
     assert_eq!(info.lines[0].sound, None);
     assert_eq!(info.speaker_animation, Some(FormId::from_raw(0x0010_2001)));
@@ -209,11 +209,11 @@ fn keeps_speaker_and_listener_idle_links_out_of_voice_sound_fields() {
 
 #[test]
 fn rejects_truncated_trdt_payloads() {
-    let error = DialogueInfo::decode(
-        Some(FormId::from_raw(0x0010_5531)),
-        fields([(b"TRDT", &[0u8; 23])]),
-    )
-    .expect_err("truncated TRDT");
+    let error = DialogueInfo::builder()
+        .topic(Some(FormId::from_raw(0x0010_5531)))
+        .fields(fields([(b"TRDT", &[0u8; 23])]))
+        .build()
+        .expect_err("truncated TRDT");
 
     assert!(matches!(
         error,

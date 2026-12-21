@@ -35,7 +35,7 @@ fn app_with_globals() -> App {
             .expect("global data");
     }
 
-    app_with_session(Session::new(world, cell_id, 2).expect("session"))
+    app_with_session(crate::tests::session_for(world, cell_id, 2))
 }
 
 #[test]
@@ -304,7 +304,7 @@ fn inventory_session() -> Session {
     seed_inventory_container(&mut world, cell_id);
     seed_inventory_script(&mut world);
 
-    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let mut session = crate::tests::session_for(world, cell_id, 2);
     session.step(
         openfnv_game::Input::default(),
         openfnv_core::Seconds::new(0.016),

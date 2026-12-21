@@ -14,7 +14,7 @@ pub(super) fn run_save(
     data: Option<&DataDirectory>,
 ) -> CommandResult {
     let Some(data) = data else {
-        return CommandResult::error("Save failed.").with_toast("Save failed.");
+        return toast(CommandResult::error("Save failed."), "Save failed.");
     };
 
     if host.session.is_none() {
@@ -27,13 +27,13 @@ pub(super) fn run_save(
         Err(error) => {
             tracing::warn!(%error, "could not list saves");
 
-            return CommandResult::error("Save failed.").with_toast("Save failed.");
+            return toast(CommandResult::error("Save failed."), "Save failed.");
         }
     };
     let number = next_save_number(&entries);
     let document = match crate::save::build_document(host, number) {
         Ok(document) => document,
-        Err(()) => return CommandResult::error("Save failed.").with_toast("Save failed."),
+        Err(()) => return toast(CommandResult::error("Save failed."), "Save failed."),
     };
     let path = match name {
         Some(name) => named_save_path(&directory, name),
@@ -41,10 +41,10 @@ pub(super) fn run_save(
     };
 
     if crate::save::write_document(&path, &document).is_err() {
-        return CommandResult::error("Save failed.").with_toast("Save failed.");
+        return toast(CommandResult::error("Save failed."), "Save failed.");
     }
 
-    CommandResult::done().with_toast(crate::save::saved_toast(&path))
+    toast(CommandResult::done(), crate::save::saved_toast(&path))
 }
 
 /// Builds one named save path inside the save directory.
@@ -68,12 +68,12 @@ pub(super) fn run_load(
     data: Option<&DataDirectory>,
 ) -> CommandResult {
     let Some(data) = data else {
-        return CommandResult::error("Load failed.").with_toast("Load failed.");
+        return toast(CommandResult::error("Load failed."), "Load failed.");
     };
     let directory = data.saves_directory();
     let path = match resolve_load_path(&directory, name) {
         Ok(path) => path,
-        Err(error) => return CommandResult::error(error).with_toast("Load failed."),
+        Err(error) => return toast(CommandResult::error(error), "Load failed."),
     };
 
     if host.session.is_none() {
@@ -81,10 +81,10 @@ pub(super) fn run_load(
     }
 
     if crate::save::load_save(host, &path).is_err() {
-        return CommandResult::error("Load failed.").with_toast("Load failed.");
+        return toast(CommandResult::error("Load failed."), "Load failed.");
     }
 
-    CommandResult::done().with_toast(crate::save::loaded_toast(&path))
+    toast(CommandResult::done(), crate::save::loaded_toast(&path))
 }
 
 /// Resolves a named save path or the newest readable save.
@@ -124,4 +124,14 @@ fn find_save(directory: &Path, name: &str) -> Option<PathBuf> {
 
             (filename == wanted_file).then_some(entry.path)
         })
+}
+
+/// Attaches one toast message to a console outcome.
+fn toast(
+    mut outcome: openfnv_obscript::ConsoleOutcome,
+    message: impl Into<String>,
+) -> openfnv_obscript::ConsoleOutcome {
+    outcome.toast = Some(message.into());
+
+    outcome
 }

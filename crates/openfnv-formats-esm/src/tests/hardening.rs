@@ -20,8 +20,11 @@ fn parse_record(data: Vec<u8>, flags_raw: u32) -> (Plugin, RecordInfo) {
         15,
         data,
     );
-    let plugin =
-        Plugin::from_bytes("hardening.esp", [hdr(0, 0, 0), record].concat()).expect("plugin");
+    let plugin = Plugin::builder()
+        .name("hardening.esp")
+        .bytes([hdr(0, 0, 0), record].concat())
+        .build()
+        .expect("plugin");
     let info = plugin.record_info(form(0x0100_0800)).expect("record info");
 
     (plugin, info)
@@ -69,7 +72,10 @@ fn rejects_group_and_record_counts_past_their_containers() {
     let mut short_record = bytes.clone();
     short_record.truncate(short_record.len() - 1);
     assert!(matches!(
-        Plugin::from_bytes("short-record.esp", short_record),
+        Plugin::builder()
+            .name("short-record.esp")
+            .bytes(short_record)
+            .build(),
         Err(EsmError::RecordOverrun { .. })
     ));
 
@@ -77,7 +83,10 @@ fn rejects_group_and_record_counts_past_their_containers() {
     let record_offset = prefix.len();
     oversized_record[record_offset + 4..record_offset + 8].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(matches!(
-        Plugin::from_bytes("huge-record.esp", oversized_record),
+        Plugin::builder()
+            .name("huge-record.esp")
+            .bytes(oversized_record)
+            .build(),
         Err(EsmError::RecordOverrun { .. })
     ));
 
@@ -85,7 +94,10 @@ fn rejects_group_and_record_counts_past_their_containers() {
     let mut short_group = [prefix.clone(), nested].concat();
     short_group.truncate(short_group.len() - 1);
     assert!(matches!(
-        Plugin::from_bytes("short-group.esp", short_group),
+        Plugin::builder()
+            .name("short-group.esp")
+            .bytes(short_group)
+            .build(),
         Err(EsmError::GroupOverrun { .. })
     ));
 
@@ -94,7 +106,10 @@ fn rejects_group_and_record_counts_past_their_containers() {
     let group_offset = prefix.len();
     tiny_group[group_offset + 4..group_offset + 8].copy_from_slice(&4u32.to_le_bytes());
     assert!(matches!(
-        Plugin::from_bytes("tiny-group.esp", tiny_group),
+        Plugin::builder()
+            .name("tiny-group.esp")
+            .bytes(tiny_group)
+            .build(),
         Err(EsmError::GroupTooSmall { .. })
     ));
 }
@@ -102,11 +117,20 @@ fn rejects_group_and_record_counts_past_their_containers() {
 #[test]
 fn rejects_group_nesting_beyond_the_depth_limit() {
     let allowed = nest_groups(MAX_GROUP_DEPTH);
-    assert!(Plugin::from_bytes("allowed.esp", [hdr(0, 0, 0), allowed].concat()).is_ok());
+    assert!(
+        Plugin::builder()
+            .name("allowed.esp")
+            .bytes([hdr(0, 0, 0), allowed].concat())
+            .build()
+            .is_ok()
+    );
 
     let too_deep = nest_groups(MAX_GROUP_DEPTH + 1);
     assert!(matches!(
-        Plugin::from_bytes("deep.esp", [hdr(0, 0, 0), too_deep].concat()),
+        Plugin::builder()
+            .name("deep.esp")
+            .bytes([hdr(0, 0, 0), too_deep].concat())
+            .build(),
         Err(EsmError::NestingTooDeep { .. })
     ));
 }
@@ -196,7 +220,7 @@ fn seeded_mutations_keep_plugin_indexing_bounded() {
             bytes[index] ^= (state >> 13) as u8;
         }
 
-        if let Ok(plugin) = Plugin::from_bytes("mutated.esp", bytes) {
+        if let Ok(plugin) = Plugin::builder().name("mutated.esp").bytes(bytes).build() {
             check_mutated_plugin(&plugin, base.len());
         }
     }

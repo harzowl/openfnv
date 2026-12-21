@@ -8,7 +8,7 @@ use openfnv_physics::PhysicsWorld;
 
 use super::super::{add_landscape_cell, settle};
 use super::persistence::save_document;
-use crate::{Input, Session, TerrainAddStats, TerrainWindowSnapshot};
+use crate::{Input, TerrainAddStats, TerrainWindowSnapshot};
 
 /// Builds a 5 by 5 exterior grid with landscapes and a centre start cell.
 fn budget_world() -> (openfnv_world::World, FormId, FormId) {
@@ -43,7 +43,7 @@ fn budget_world() -> (openfnv_world::World, FormId, FormId) {
 fn startup_and_cell_switch_stay_within_budget() {
     let (world, space, start) = budget_world();
     let begin = Instant::now();
-    let mut session = Session::new(world, start, 2).expect("session");
+    let mut session = crate::tests::test_session(world, start, 2);
     let startup = begin.elapsed();
 
     assert!(startup < Duration::from_secs(1), "startup took {startup:?}");
@@ -80,7 +80,7 @@ fn startup_and_cell_switch_stay_within_budget() {
 #[test]
 fn frame_steps_stay_within_budget() {
     let (world, _, start) = budget_world();
-    let mut session = Session::new(world, start, 2).expect("session");
+    let mut session = crate::tests::test_session(world, start, 2);
     settle(&mut session);
 
     let start_cell = session.pose().expect("pose").cell;
@@ -112,7 +112,11 @@ fn frame_steps_stay_within_budget() {
 fn terrain_window_snapshot_reports_deterministic_collider_counts() {
     let (world, _space, start) = budget_world();
     let cell = world.cell_by_id(start).expect("start cell");
-    let snapshot = TerrainWindowSnapshot::from_world(&world, cell, 2);
+    let snapshot = TerrainWindowSnapshot::builder()
+        .world(&world)
+        .cell(cell)
+        .radius(2)
+        .build();
 
     assert_eq!(snapshot.cells.len(), 25);
 

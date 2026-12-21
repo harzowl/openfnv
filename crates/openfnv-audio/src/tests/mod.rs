@@ -7,10 +7,10 @@ use openfnv_formats_audio::{AudioFormat, PcmBuffer};
 use crate::{AudioHost, Mixer, SoundCategory};
 
 fn pcm(rate: u32, channels: u16, samples: &[f32]) -> PcmBuffer {
-    PcmBuffer::new(
-        AudioFormat::new(rate, channels).expect("format"),
-        samples.to_vec(),
-    )
+    PcmBuffer::builder()
+        .format(AudioFormat::new(rate, channels).expect("format"))
+        .samples(samples.to_vec())
+        .build()
 }
 
 #[test]

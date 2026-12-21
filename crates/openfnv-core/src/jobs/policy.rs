@@ -29,8 +29,8 @@ impl Default for JobPolicy {
 #[bon::bon]
 impl JobPolicy {
     /// Builds a job policy with optional response-queue and retry overrides.
-    #[builder]
-    pub fn new(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn configure(
         #[builder(default = DEFAULT_RESPONSE_QUEUE)] response_capacity: usize,
         #[builder(default = DEFAULT_MAX_RETRIES)] max_retries: u32,
     ) -> Self {

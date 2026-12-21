@@ -95,6 +95,7 @@ impl BaseArchives {
     }
 }
 
+#[bon::bon]
 impl AssetSource {
     /// Opens the retail archives in a data directory.
     ///
@@ -112,6 +113,7 @@ impl AssetSource {
     ///
     /// Add-on archives are searched in the supplied plugin load order, so
     /// asset overrides follow the same mount order as FormID resolution.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn open_with_plugins<I, P>(data_dir: impl Into<PathBuf>, plugins: I) -> Result<Self>
     where
         I: IntoIterator<Item = P>,

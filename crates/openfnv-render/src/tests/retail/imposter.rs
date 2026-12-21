@@ -79,7 +79,12 @@ fn freeside_save(world: &openfnv_world::World) -> Option<LoadedSave> {
     };
 
     Some(LoadedSave {
-        header: Header::new(1, "Test", "Freeside", 0),
+        header: Header::builder()
+            .save_number(1)
+            .player_name("Test")
+            .location("Freeside")
+            .play_time_seconds(0)
+            .build(),
         state,
         plugins: Vec::new(),
     })
@@ -147,7 +152,12 @@ fn session_imposter_visibility_tracks_active_regions() {
         return;
     };
     let save = freeside_save(&world).expect("Freeside save");
-    let mut session = Session::new(world, FormId::from_raw(GOODSPRINGS), 1).expect("session");
+    let mut session = Session::builder()
+        .world(world)
+        .cell_id(FormId::from_raw(GOODSPRINGS))
+        .cell_radius(1)
+        .build()
+        .expect("session");
     session.restore(&save).expect("restore");
 
     assert!(session.is_imposter_active(ImposterRef::Close.form()));

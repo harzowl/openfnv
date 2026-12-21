@@ -34,10 +34,22 @@ fn opens_the_retail_archives_when_available() {
 #[test]
 fn discovers_addon_main_archives_in_name_order() {
     let files = openfnv_test_support::write_files(&[
-        openfnv_test_support::FileSpec::new("HonestHearts - Main.bsa", b""),
-        openfnv_test_support::FileSpec::new("Fallout - Meshes.bsa", b""),
-        openfnv_test_support::FileSpec::new("DeadMoney - Main.bsa", b""),
-        openfnv_test_support::FileSpec::new("Update.bsa", b""),
+        openfnv_test_support::FileSpec::builder()
+            .name("HonestHearts - Main.bsa")
+            .bytes(b"")
+            .build(),
+        openfnv_test_support::FileSpec::builder()
+            .name("Fallout - Meshes.bsa")
+            .bytes(b"")
+            .build(),
+        openfnv_test_support::FileSpec::builder()
+            .name("DeadMoney - Main.bsa")
+            .bytes(b"")
+            .build(),
+        openfnv_test_support::FileSpec::builder()
+            .name("Update.bsa")
+            .bytes(b"")
+            .build(),
     ]);
     let directory = files
         .paths
@@ -118,11 +130,11 @@ fn opens_addon_archives_in_plugin_load_order_when_available() {
     let Some(directory) = data_dir() else {
         return;
     };
-    let source = AssetSource::open_with_plugins(
-        &directory,
-        ["FalloutNV.esm", "HonestHearts.esm", "DeadMoney.esm"],
-    )
-    .expect("source");
+    let source = AssetSource::builder()
+        .data_dir(&directory)
+        .plugins(["FalloutNV.esm", "HonestHearts.esm", "DeadMoney.esm"])
+        .build()
+        .expect("source");
 
     assert_retail_asset(
         &source,

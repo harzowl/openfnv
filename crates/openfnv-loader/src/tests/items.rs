@@ -3,8 +3,8 @@
 use openfnv_formats_esm::PluginSet;
 use openfnv_world::World;
 
-use super::deferred::{header, record, tag};
 use super::id;
+use super::plugin_bytes::{header, record, tag};
 use crate::LoadStats;
 
 fn script_record() -> Vec<u8> {

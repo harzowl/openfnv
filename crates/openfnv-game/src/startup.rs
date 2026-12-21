@@ -2,6 +2,7 @@
 
 use openfnv_core::{Extents, FormId};
 use openfnv_loader::DeferredCells;
+use openfnv_physics::CharacterConfig;
 use openfnv_world::World;
 
 use crate::Session;
@@ -12,6 +13,7 @@ use crate::error::Result;
 /// The app creates this once at boot so the main menu can open without a cell,
 /// physics world or renderer scene. Starting a session consumes the world and
 /// deferred cell store; a menu session restart needs a fresh startup load.
+#[derive(bon::Builder)]
 pub struct StartupWorld {
     /// Eagerly indexed world with shared components and cell headers.
     world: World,
@@ -23,26 +25,11 @@ pub struct StartupWorld {
     plugins: Vec<String>,
 
     /// Player skeleton bound half extents for the capsule.
-    half_extents: Option<Extents>,
+    #[builder(default = CharacterConfig::fallback_half_extents())]
+    half_extents: Extents,
 }
 
 impl StartupWorld {
-    /// Packs a loaded world, deferred cell store and plugin list for later start.
-    #[must_use]
-    pub fn new(
-        world: World,
-        cells: DeferredCells,
-        plugins: Vec<String>,
-        half_extents: Option<Extents>,
-    ) -> Self {
-        Self {
-            world,
-            cells,
-            plugins,
-            half_extents,
-        }
-    }
-
     /// Starts one session at an interior or exterior cell FormID.
     ///
     /// Materialises the cell window and script references needed at startup,

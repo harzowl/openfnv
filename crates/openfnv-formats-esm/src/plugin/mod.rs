@@ -101,6 +101,7 @@ pub struct Plugin {
     by_form_id: HashMap<FormId, usize>,
 }
 
+#[bon::bon]
 impl Plugin {
     /// Uses the file name for load-order checks and keeps the whole file in
     /// memory.
@@ -120,6 +121,7 @@ impl Plugin {
     ///
     /// The filename is metadata for the load order; the bytes are the only
     /// source of records. The reader owns the bytes and builds its index once.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn from_bytes(name: impl Into<String>, bytes: Vec<u8>) -> Result<Self> {
         let bytes: Arc<[u8]> = Arc::from(bytes);
         let parsed = ParsedHeader::parse(&bytes)?;

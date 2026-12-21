@@ -5,7 +5,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use openfnv_core::{Acceleration, Extents, FormId, GameTime, Position};
 use openfnv_loader::DeferredCellWorker;
-use openfnv_physics::{CharacterConfig, PhysicsWorld};
+use openfnv_physics::PhysicsWorld;
 use openfnv_world::{WeatherState, World};
 
 use super::{
@@ -23,7 +23,7 @@ impl Session {
         cells: Option<DeferredCellWorker>,
         cell_id: FormId,
         cell_radius: i32,
-        half_extents: Option<Extents>,
+        half_extents: Extents,
     ) -> Result<Self> {
         let guard = shared.read().unwrap_or_else(PoisonError::into_inner);
         let world = &*guard;
@@ -65,12 +65,12 @@ impl Session {
             weather.update_mode(world, mode, GameTime::from_hours(DEFAULT_GAME_HOUR));
         }
 
-        let config = character_config(
-            world,
-            half_extents.unwrap_or(CharacterConfig::fallback_half_extents()),
-            1.0,
-        );
-        let terrain = terrain::TerrainWindowSnapshot::from_world(world, cell, cell_radius);
+        let config = character_config(world, half_extents, 1.0);
+        let terrain = terrain::TerrainWindowSnapshot::builder()
+            .world(world)
+            .cell(cell)
+            .radius(cell_radius)
+            .build();
         let script = ScriptRuntime::new(world);
         let character_sheet = CharacterSheet::for_world(world);
         drop(guard);

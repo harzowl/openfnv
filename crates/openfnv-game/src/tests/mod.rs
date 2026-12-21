@@ -1,5 +1,3 @@
-//! Session tests with a synthetic cell and the retail cell.
-
 mod interior;
 mod inventory;
 mod lip;
@@ -20,6 +18,10 @@ use openfnv_formats_esm::Signature;
 use openfnv_world::{CellHandle, FormHandle, World};
 
 use crate::{Input, Session, SessionError};
+
+mod support;
+
+pub(crate) use support::test_session;
 
 fn flat_landscape() -> Landscape {
     let heights = vec![0u8; 1096];
@@ -103,7 +105,7 @@ fn settle(session: &mut Session) {
 
 fn session_at_hour(hour: f32) -> Session {
     let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = test_session(world, id, 2);
     session.set_game_hour(GameTime::from_hours(hour));
 
     session
@@ -111,7 +113,7 @@ fn session_at_hour(hour: f32) -> Session {
 
 fn settled_session() -> Session {
     let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = test_session(world, id, 2);
 
     settle(&mut session);
 
@@ -176,7 +178,7 @@ fn wrapped_yaw(session: &Session) -> f32 {
 #[test]
 fn starts_at_ten_and_advances_time() {
     let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = test_session(world, id, 2);
 
     let start_hour = Session::initial_game_hour().hours();
     assert!((session.game_hour().hours() - start_hour).abs() < 1e-6);
@@ -209,7 +211,7 @@ fn advances_days_when_the_clock_wraps() {
 #[test]
 fn global_time_multiplier_scales_the_clock() {
     let (world, id) = world();
-    let mut session = Session::new(world, id, 2).expect("session");
+    let mut session = test_session(world, id, 2);
     let start_hour = session.game_hour().hours();
 
     session.set_global_time_multiplier(0.5, true);
@@ -252,7 +254,6 @@ fn buffers_a_jump_until_a_fixed_step() {
     let mut session = settled_session();
     let ground = session.pose().expect("pose").transform.position.z;
 
-    // A frame without a fixed step latches the press for the next step.
     jump_step(&mut session, 0.0);
     session.step(Input::default(), Seconds::new(1.0 / 60.0));
 
@@ -349,7 +350,11 @@ fn a_session_needs_a_cell() {
     let (world, _) = world();
 
     assert!(matches!(
-        Session::new(world, FormId::from_raw(0x901), 2),
+        Session::builder()
+            .world(world)
+            .cell_id(FormId::from_raw(0x901))
+            .cell_radius(2)
+            .build(),
         Err(SessionError::MissingCell { .. })
     ));
 }
@@ -370,7 +375,7 @@ fn starts_in_doc_mitchells_house_when_available() {
         return;
     };
     let cell = FormId::from_raw(0x0010_3df9);
-    let session = Session::new(world, cell, 2).expect("Doc Mitchell house session");
+    let session = test_session(world, cell, 2);
     let pose = session.pose().expect("pose");
 
     assert_eq!(pose.cell, cell);
@@ -391,7 +396,7 @@ fn runs_on_goodsprings_when_available() {
         return;
     };
     let cell = FormId::from_raw(0x000d_aebb);
-    let mut session = Session::new(world, cell, 2).expect("Goodsprings session");
+    let mut session = test_session(world, cell, 2);
 
     settle(&mut session);
 
@@ -430,7 +435,7 @@ fn add_game_setting(world: &mut World, raw: u32, name: &str, value: f32) {
 #[test]
 fn camera_projection_follows_the_retail_settings_and_scene_far_distance() {
     let (world, _) = world();
-    let interior = Session::new(world, FormId::from_raw(0x900), 0).expect("interior");
+    let interior = test_session(world, FormId::from_raw(0x900), 0);
     assert_eq!(interior.camera_far(), 163_840.0);
     assert_eq!(interior.camera_near(), 5.0);
     assert_eq!(interior.camera_fov_degrees(), 75.0);
@@ -473,7 +478,7 @@ fn camera_projection_follows_the_retail_settings_and_scene_far_distance() {
     add_game_setting(&mut world, 0x930, "fDefaultWorldFOV", 90.0);
     add_game_setting(&mut world, 0x931, "fNearDistance", 7.0);
 
-    let interior = Session::new(world, FormId::from_raw(0x920), 0).expect("lit interior");
+    let interior = test_session(world, FormId::from_raw(0x920), 0);
     assert_eq!(interior.camera_far(), 12_345.0);
     assert_eq!(interior.camera_near(), 7.0);
     assert_eq!(interior.camera_fov_degrees(), 90.0);
@@ -483,6 +488,6 @@ fn camera_projection_follows_the_retail_settings_and_scene_far_distance() {
     add_game_setting(&mut world, 0x933, "fNoLODFarDistanceMax", 8_000.0);
     add_game_setting(&mut world, 0x934, "fNoLODFarDistancePct", 0.5);
 
-    let exterior = Session::new(world, start, 0).expect("exterior");
+    let exterior = test_session(world, start, 0);
     assert_eq!(exterior.camera_far(), 4_500.0);
 }

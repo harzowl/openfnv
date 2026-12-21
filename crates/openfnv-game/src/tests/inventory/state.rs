@@ -168,7 +168,7 @@ fn inventory_session() -> Session {
         )
         .expect("quest");
 
-    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let mut session = crate::tests::test_session(world, cell_id, 2);
     session.step(Input::default(), Seconds::new(0.016));
 
     session
@@ -211,7 +211,7 @@ fn session_saves_and_restores_inventory_equipment_and_barter_state() {
     session.save(&path).expect("save");
 
     let (world, cell_id) = inventory_world();
-    let mut loaded = Session::new(world, cell_id, 2).expect("empty session");
+    let mut loaded = crate::tests::test_session(world, cell_id, 2);
     loaded.load(&path).expect("load");
     assert_inventory_state(&mut loaded);
 }
@@ -238,7 +238,7 @@ fn loading_a_default_inventory_save_clears_runtime_overrides() {
 #[test]
 fn session_inventory_resolves_base_container_leveled_items() {
     let (world, cell_id) = inventory_world();
-    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let mut session = crate::tests::test_session(world, cell_id, 2);
     let stacks = session.inventory(CONTAINER);
 
     assert_eq!(stacks.len(), 1);

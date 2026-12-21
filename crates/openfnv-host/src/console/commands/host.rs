@@ -219,11 +219,12 @@ impl ConsoleHost for HostConsole<'_> {
         };
 
         match settings.settings_mut().set_legacy_value(name, value) {
-            LegacySettingChange::Updated { value } => ConsoleOutcome::ok(vec![format!(
-                "INISetting {name} >> {}",
-                value.display_text()
-            )])
-            .with_settings_change(),
+            LegacySettingChange::Updated { value } => {
+                settings_changed(ConsoleOutcome::ok(vec![format!(
+                    "INISetting {name} >> {}",
+                    value.display_text()
+                )]))
+            }
             LegacySettingChange::NotFound => {
                 ConsoleOutcome::failed(vec![format!("INISetting {name} >> NOT FOUND")])
             }
@@ -254,7 +255,7 @@ impl ConsoleHost for HostConsole<'_> {
 
         settings.refresh_settings();
 
-        ConsoleOutcome::done().with_settings_change()
+        settings_changed(ConsoleOutcome::done())
     }
 
     fn save_ini(&mut self) -> ConsoleOutcome {
@@ -264,7 +265,7 @@ impl ConsoleHost for HostConsole<'_> {
 
         settings.save_settings();
 
-        ConsoleOutcome::done().with_settings_change()
+        settings_changed(ConsoleOutcome::done())
     }
 
     fn toggle_invulnerable(&mut self) -> Option<bool> {
@@ -460,4 +461,11 @@ fn condition_pair(item: &Item, stack: &InventoryStack) -> ConditionPair {
         current: f64::from(item.health) * condition,
         percent: condition * 100.0,
     }
+}
+
+/// Marks an outcome as having changed the live settings.
+fn settings_changed(mut outcome: ConsoleOutcome) -> ConsoleOutcome {
+    outcome.settings_changed = true;
+
+    outcome
 }

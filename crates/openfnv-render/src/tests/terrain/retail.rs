@@ -101,7 +101,14 @@ fn zero_alpha_texture_resolves_to_the_default_land_texture_when_available() {
         return;
     };
     let cell = FormId::from_raw(0x000d_ae98);
-    let Some(scene) = WorldScene::build(&world, cell, &assets, &ModelCache::default(), 0) else {
+    let Some(scene) = WorldScene::builder()
+        .world(&world)
+        .cell(cell)
+        .assets(&assets)
+        .models(&ModelCache::default())
+        .radius(0)
+        .build()
+    else {
         return;
     };
 
@@ -124,7 +131,10 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
     };
     let library = openfnv_formats_esm::PluginLibrary::open([path]).expect("library");
     let mut world = openfnv_world::World::new();
-    let mut cells = openfnv_loader::DeferredLoad::load_library(library, &mut world)
+    let mut cells = openfnv_loader::DeferredLoad::builder()
+        .library(library)
+        .world(&mut world)
+        .build()
         .expect("deferred")
         .cells;
     let start = FormId::from_raw(0x000d_aebb);
@@ -172,7 +182,14 @@ fn quadrants_without_base_layers_resolve_the_default_land_texture() {
         return;
     };
     let cell = FormId::from_raw(0x000d_ac57);
-    let scene = WorldScene::build(&world, cell, &assets, &ModelCache::default(), 2).expect("scene");
+    let scene = WorldScene::builder()
+        .world(&world)
+        .cell(cell)
+        .assets(&assets)
+        .models(&ModelCache::default())
+        .radius(2)
+        .build()
+        .expect("scene");
 
     assert!(scene.terrain >= 4, "cell has no terrain");
     assert_terrain_layers_resolved(&scene);

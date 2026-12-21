@@ -22,9 +22,11 @@ pub struct ArgumentReader<'a> {
     parsed: u16,
 }
 
+#[bon::bon]
 impl<'a> ArgumentReader<'a> {
     /// Starts a reader and checks the count against the field shape.
-    pub fn new(params: &'a [u8], required: u16, total: u16) -> Result<Self, ScriptError> {
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn for_command(params: &'a [u8], required: u16, total: u16) -> Result<Self, ScriptError> {
         if params.is_empty() {
             if required == 0 {
                 return Ok(Self {

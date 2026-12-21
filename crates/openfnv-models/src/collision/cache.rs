@@ -80,7 +80,12 @@ impl CollisionCache {
         models: &ModelCache,
         cancelled: &dyn Fn() -> bool,
     ) -> Option<Vec<StaticCollider>> {
-        let snapshot = CollisionWindowSnapshot::from_world(world, center, radius, cancelled)?;
+        let snapshot = CollisionWindowSnapshot::builder()
+            .world(world)
+            .center(center)
+            .radius(radius)
+            .cancelled(cancelled)
+            .build()?;
 
         self.colliders_from_snapshot(&snapshot, assets, models, cancelled)
     }

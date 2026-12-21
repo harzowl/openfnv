@@ -86,12 +86,13 @@ fn run_console_scope(
     } = context;
     let mut runtime = super::host::HostConsole::new(host, data, settings);
 
-    match openfnv_obscript::ConsoleOutcome::execute_console_command(
-        name,
-        arguments,
-        owner,
-        &mut runtime,
-    ) {
+    match openfnv_obscript::ConsoleOutcome::builder()
+        .name(name)
+        .args(arguments)
+        .owner(owner)
+        .host(&mut runtime)
+        .build()
+    {
         Some(Ok(outcome)) => outcome,
         Some(Err(error)) => error_result(name, error),
         None => not_implemented(name),

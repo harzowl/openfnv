@@ -5,8 +5,11 @@ use openfnv_world::World;
 
 use crate::vm::locals::Locals;
 
+/// Full-health condition fraction for a new inventory stack.
+const DEFAULT_CONDITION: f32 = 1.0;
+
 /// One stack of an item held by a reference.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, bon::Builder)]
 pub struct InventoryStack {
     /// Base item form.
     pub item: FormId,
@@ -15,57 +18,27 @@ pub struct InventoryStack {
     pub count: i32,
 
     /// Current condition fraction, where one is full health.
+    #[builder(default = DEFAULT_CONDITION)]
     pub condition: f32,
 
     /// Whether this stack is currently equipped.
+    #[builder(default = false)]
     pub equipped: bool,
 
     /// Original owner form retained across some transfers.
+    #[builder(required)]
     pub owner: Option<FormId>,
 
     /// Originating leveled item list when resolved from an `LVLI`.
+    #[builder(required)]
     pub leveled_item: Option<FormId>,
 
     /// Per-stack locals when the base item carries an attached script.
+    #[builder(skip = None)]
     pub(crate) script_locals: Option<Locals>,
 }
 
 impl InventoryStack {
-    /// Builds one stack with full health and no owner or leveled source.
-    #[must_use]
-    pub const fn new(item: FormId, count: i32) -> Self {
-        Self {
-            item,
-            count,
-            condition: 1.0,
-            equipped: false,
-            owner: None,
-            leveled_item: None,
-            script_locals: None,
-        }
-    }
-
-    /// Builds one stack from saved fields, leaving script locals to reattach.
-    #[must_use]
-    pub const fn from_parts(
-        item: FormId,
-        count: i32,
-        condition: f32,
-        equipped: bool,
-        owner: Option<FormId>,
-        leveled_item: Option<FormId>,
-    ) -> Self {
-        Self {
-            item,
-            count,
-            condition,
-            equipped,
-            owner,
-            leveled_item,
-            script_locals: None,
-        }
-    }
-
     /// Attaches initial local values when the item base has a loaded script.
     pub(crate) fn ensure_script_locals(&mut self, world: &World) {
         if self.script_locals.is_some() {

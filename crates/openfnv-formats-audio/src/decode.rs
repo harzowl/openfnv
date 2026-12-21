@@ -58,7 +58,7 @@ impl PcmBuffer {
             samples.extend(packet.into_iter().map(|sample| f32::from(sample) / 32768.0));
         }
 
-        Ok(Self::new(format, samples))
+        Ok(Self::builder().format(format).samples(samples).build())
     }
 
     /// Decodes a RIFF/WAVE stream through `hound`.
@@ -84,7 +84,7 @@ impl PcmBuffer {
             }
         };
 
-        Ok(Self::new(format, samples))
+        Ok(Self::builder().format(format).samples(samples).build())
     }
 
     /// Decodes an MP3 stream through the safe minimp3-compatible `nanomp3` decoder.
@@ -100,7 +100,10 @@ impl PcmBuffer {
         let channels = decoded.channels.ok_or_else(no_mp3_frames)?;
         let format = AudioFormat::new(decoded.sample_rate, u16::from(channels.num()))?;
 
-        Ok(Self::new(format, decoded.samples))
+        Ok(Self::builder()
+            .format(format)
+            .samples(decoded.samples)
+            .build())
     }
 }
 

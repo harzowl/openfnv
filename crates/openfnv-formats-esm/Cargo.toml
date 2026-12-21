@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bon.workspace = true
 flate2.workspace = true
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 thiserror.workspace = true

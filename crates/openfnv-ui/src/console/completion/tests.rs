@@ -2,7 +2,11 @@ use super::*;
 
 #[test]
 fn command_hints_describe_every_candidate() {
-    let get = CompletionHint::for_input("get", 3).expect("get hint");
+    let get = CompletionHint::builder()
+        .input("get")
+        .cursor(3)
+        .build()
+        .expect("get hint");
 
     assert!(
         get.descriptions
@@ -10,7 +14,11 @@ fn command_hints_describe_every_candidate() {
             .all(|description| !description.is_empty())
     );
 
-    let tc = CompletionHint::for_input("tc", 2).expect("tc hint");
+    let tc = CompletionHint::builder()
+        .input("tc")
+        .cursor(2)
+        .build()
+        .expect("tc hint");
 
     assert!(
         tc.candidates

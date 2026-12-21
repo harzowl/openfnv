@@ -81,20 +81,13 @@ pub struct TempFile {
 }
 
 /// One named byte payload written into a temporary directory.
+#[derive(bon::Builder)]
 pub struct FileSpec<'a> {
     /// File name joined to the temporary directory root.
     pub name: &'a str,
 
     /// File bytes written to the temporary path.
     pub bytes: &'a [u8],
-}
-
-impl<'a> FileSpec<'a> {
-    /// Pairs one file name with the bytes to write under it.
-    #[must_use]
-    pub const fn new(name: &'a str, bytes: &'a [u8]) -> Self {
-        Self { name, bytes }
-    }
 }
 
 /// Several temporary files sharing one owning temporary directory.

@@ -16,7 +16,7 @@ use super::chunk::default_material;
 use super::chunk_static::{Statics, terrain_boundary_snapshot, terrain_texture_paths};
 
 /// One mesh ready for a host asset.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, bon::Builder)]
 pub struct SceneMesh {
     /// World-space vertices.
     pub vertices: Vec<Vertex>,
@@ -28,29 +28,11 @@ pub struct SceneMesh {
     pub material: RenderMaterial,
 
     /// Index into [`WorldScene::textures`], or none for an untextured mesh.
+    #[builder(required)]
     pub texture: Option<usize>,
 
     /// Blended landscape layer data when this mesh is a terrain quadrant.
     pub terrain: Option<TerrainSurface>,
-}
-
-impl SceneMesh {
-    /// Builds a scene mesh that carries no terrain layer data.
-    #[must_use]
-    pub fn without_terrain(
-        vertices: Vec<Vertex>,
-        indices: Vec<u32>,
-        material: RenderMaterial,
-        texture: Option<usize>,
-    ) -> Self {
-        Self {
-            vertices,
-            indices,
-            material,
-            texture,
-            terrain: None,
-        }
-    }
 }
 
 /// One terrain quadrant's blended texture layers and per-vertex weights.
@@ -85,13 +67,15 @@ pub struct WorldScene {
     pub missing_textures: BTreeMap<String, usize>,
 }
 
+#[bon::bon]
 impl WorldScene {
     /// Builds a cell window scene from the runtime world and game archives.
     ///
     /// Covers cells within `radius` of `cell`. Returns `None` when the cell
     /// FormID is not in the world.
     #[must_use]
-    pub fn build(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn for_cell_window(
         world: &World,
         cell: FormId,
         assets: &AssetSource,
