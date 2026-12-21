@@ -64,32 +64,14 @@ fn blocker_tokens(command: &Command, status: &CommandStatus) -> TokenStream {
         return quote!(None);
     };
     let variant = blocker_variant(blocker);
-    let variant = Ident::new(variant, proc_macro2::Span::call_site());
+    let variant = Ident::new(&variant, proc_macro2::Span::call_site());
 
     quote!(Some(::openfnv_obscript::__command_support::CommandBlocker::#variant))
 }
 
-/// Maps one blocker token to its runtime enum variant name.
-fn blocker_variant(blocker: &str) -> &'static str {
-    match blocker {
-        "inventory" => "Inventory",
-        "quests" => "Quests",
-        "combat" => "Combat",
-        "ai" => "Ai",
-        "ui" => "Ui",
-        "renderer" => "Renderer",
-        "audio" => "Audio",
-        "physics" => "Physics",
-        "world" => "World",
-        "settings" => "Settings",
-        "script" => "Script",
-        "attachments" => "Attachments",
-        "ownership" => "Ownership",
-        "crime" => "Crime",
-        "progression" => "Progression",
-        "leveled_actors" => "LeveledActors",
-        _ => "Inventory",
-    }
+/// Converts one snake_case blocker token to its runtime enum variant name.
+fn blocker_variant(blocker: &str) -> String {
+    pascal_case(blocker)
 }
 
 /// Generates one public argument descriptor per derived command field.
@@ -136,7 +118,11 @@ fn parameter_schema(command: &Command) -> Vec<TokenStream> {
 
 /// Converts a snake_case field identifier to its PascalCase hint name.
 fn argument_name(ident: &Ident) -> String {
-    let text = ident.to_string();
+    pascal_case(&ident.to_string())
+}
+
+/// Converts one snake_case identifier into PascalCase.
+fn pascal_case(text: &str) -> String {
     let mut name = String::with_capacity(text.len());
 
     for part in text.split('_').filter(|part| !part.is_empty()) {
