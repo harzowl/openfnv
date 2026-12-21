@@ -1,5 +1,6 @@
 //! Start menu visibility, selection styling and save-list rendering.
 
+use bevy::ecs::query::{QueryData, QueryFilter};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
@@ -13,37 +14,80 @@ use crate::menu::{
     ACTIVE_BACKGROUND, Action, BUTTON_BACKGROUND, HOVER_BACKGROUND, PANEL_BACKGROUND, StartMenu,
     entry_place, entry_prefix,
 };
-use crate::ui::set_visibility;
+use crate::ui::{NodeVisibilityQuery, set_visibility};
 
-/// Query over the menu root and page containers.
-type MenuRootQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        Option<&'static MenuPageRoot>,
-        &'static mut Node,
-        &'static mut Visibility,
-    ),
-    Or<(With<MenuRoot>, With<MenuPageRoot>)>,
->;
+/// Menu page container paired with its layout node and visibility.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct MenuPageQuery {
+    /// Page shown by this container.
+    page: &'static MenuPageRoot,
+
+    /// Layout node whose display property follows page visibility.
+    node: &'static mut Node,
+
+    /// Bevy visibility paired with the page layout node.
+    visibility: &'static mut Visibility,
+}
+
+/// Clickable menu row paired with its pointer state and background.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct MenuButtonView {
+    /// Action and enabled flag carried by the row.
+    button: &'static MenuButton,
+
+    /// Cursor coordinates normalized within the row.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before applying hover styling.
+    visibility: &'static InheritedVisibility,
+
+    /// Background colour updated for selection and hover state.
+    background: &'static mut BackgroundColor,
+}
+
+/// Save-list container entity paired with the list kind it renders.
+#[derive(QueryData)]
+struct SaveListQuery {
+    /// Entity whose children are respawned when the save list changes.
+    entity: Entity,
+
+    /// Save or load list kind rendered under the entity.
+    root: &'static SaveListRoot,
+}
+
+/// Filter selecting the menu overlay root outside page containers.
+#[derive(QueryFilter)]
+struct MenuRootFilter {
+    /// Restricts updates to the overlay root entity.
+    root: With<MenuRoot>,
+
+    /// Keeps root layout access disjoint from page containers.
+    no_page: Without<MenuPageRoot>,
+}
+
+/// Filter selecting menu page containers outside the overlay root.
+#[derive(QueryFilter)]
+struct MenuPageFilter {
+    /// Restricts updates to page container entities.
+    page: With<MenuPageRoot>,
+
+    /// Keeps page layout access disjoint from the overlay root.
+    no_root: Without<MenuRoot>,
+}
 
 /// Queries used to update the StartMenu view.
 #[derive(SystemParam)]
 pub(crate) struct MenuViews<'w, 's> {
-    /// Menu and page containers.
-    roots: MenuRootQuery<'w, 's>,
+    /// Menu root containers.
+    roots: Query<'w, 's, NodeVisibilityQuery, MenuRootFilter>,
+
+    /// Menu page containers.
+    pages: Query<'w, 's, MenuPageQuery, MenuPageFilter>,
 
     /// Clickable rows.
-    buttons: Query<
-        'w,
-        's,
-        (
-            &'static MenuButton,
-            &'static RelativeCursorPosition,
-            &'static InheritedVisibility,
-            &'static mut BackgroundColor,
-        ),
-    >,
+    buttons: Query<'w, 's, MenuButtonView>,
 
     /// Status line text showing the active hint or error message.
     ///
@@ -51,7 +95,7 @@ pub(crate) struct MenuViews<'w, 's> {
     status: Query<'w, 's, &'static mut Text, With<MenuStatusText>>,
 
     /// Save and load list containers.
-    lists: Query<'w, 's, (Entity, &'static SaveListRoot)>,
+    lists: Query<'w, 's, SaveListQuery>,
 }
 
 /// Shows the active page, styles the selection and rebuilds save lists.
@@ -71,16 +115,20 @@ pub(crate) fn update(
         None
     };
 
-    for (page, mut node, mut visibility) in &mut views.roots {
-        let visible = menu.is_open() && page.is_none_or(|page| page.page == menu.page());
-        set_visibility(visible, &mut node, &mut visibility);
+    for mut root in &mut views.roots {
+        set_visibility(menu.is_open(), &mut root.node, &mut root.visibility);
     }
 
-    for (button, cursor, visibility, mut background) in &mut views.buttons {
-        let hovered = button.enabled && visibility.get() && cursor.cursor_over;
-        let color = if !button.enabled {
+    for mut page in &mut views.pages {
+        let visible = menu.is_open() && page.page.page == menu.page();
+        set_visibility(visible, &mut page.node, &mut page.visibility);
+    }
+
+    for mut row in &mut views.buttons {
+        let hovered = row.button.enabled && row.visibility.get() && row.cursor.cursor_over;
+        let color = if !row.button.enabled {
             PANEL_BACKGROUND
-        } else if selected == Some(button.action) {
+        } else if selected == Some(row.button.action) {
             ACTIVE_BACKGROUND
         } else if hovered {
             HOVER_BACKGROUND
@@ -88,8 +136,8 @@ pub(crate) fn update(
             BUTTON_BACKGROUND
         };
 
-        if background.0 != color {
-            background.0 = color;
+        if row.background.0 != color {
+            row.background.0 = color;
         }
     }
 
@@ -102,11 +150,11 @@ pub(crate) fn update(
     if *rendered_revision != menu.list_revision {
         *rendered_revision = menu.list_revision;
 
-        for (entity, root) in &views.lists {
-            commands.entity(entity).despawn_children();
+        for list in &views.lists {
+            commands.entity(list.entity).despawn_children();
             commands
-                .entity(entity)
-                .with_children(|parent| spawn_save_rows(parent, root.kind, &menu));
+                .entity(list.entity)
+                .with_children(|parent| spawn_save_rows(parent, list.root.kind, &menu));
         }
     }
 }

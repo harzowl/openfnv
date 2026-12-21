@@ -161,13 +161,14 @@ pub(crate) fn apply_cloud_materials(
 }
 
 /// Borrows the four cloud layers in model order.
-fn cloud_layers(look: &SkyLook) -> [&CloudLayer; 4] {
+fn cloud_layers(look: &SkyLook) -> impl Iterator<Item = &CloudLayer> + '_ {
     [
         &look.clouds.first_layer,
         &look.clouds.second_layer,
         &look.clouds.third_layer,
         &look.clouds.fourth_layer,
     ]
+    .into_iter()
 }
 
 /// Returns whether a cloud layer should draw for the current sky look.

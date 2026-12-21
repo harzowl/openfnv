@@ -1,5 +1,6 @@
 //! Render-pass execution for the bloom chain and final image-space combine.
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 use bevy::render::extract_component::{ComponentUniforms, DynamicUniformIndex};
 use bevy::render::render_resource::{
@@ -68,29 +69,42 @@ impl<'a> ResolvedPipelines<'a> {
     }
 }
 
+/// Components read from the current view during the image-space pass.
+#[derive(QueryData)]
+pub(crate) struct ImageSpacePassView {
+    /// Entity of the view being rendered.
+    entity: Entity,
+
+    /// View target whose texture is post-processed.
+    view_target: &'static ViewTarget,
+
+    /// Dynamic uniform index of this view's grade values.
+    settings_index: &'static DynamicUniformIndex<ImageSpaceUniform>,
+
+    /// Resolved render pipelines attached to the view.
+    pipelines: &'static ImageSpacePipelines,
+
+    /// Allocated bloom targets attached to the view.
+    targets: &'static ImageSpaceTargets,
+}
+
 /// Runs the bloom chain and final grade after the main 3D pass.
 pub(crate) fn image_space_pass(
-    view: ViewQuery<(
-        Entity,
-        &ViewTarget,
-        &DynamicUniformIndex<ImageSpaceUniform>,
-        &ImageSpacePipelines,
-        &ImageSpaceTargets,
-    )>,
+    view: ViewQuery<ImageSpacePassView>,
     pipeline: Res<ImageSpacePipeline>,
     pipeline_cache: Res<PipelineCache>,
     settings_uniforms: Res<ComponentUniforms<ImageSpaceUniform>>,
     averages: Res<ImageSpaceAverages>,
     mut ctx: RenderContext,
 ) {
-    let (entity, view_target, settings_index, ids, targets) = view.into_inner();
-    let Some(pipelines) = ResolvedPipelines::resolve(&pipeline_cache, ids) else {
+    let view = view.into_inner();
+    let Some(pipelines) = ResolvedPipelines::resolve(&pipeline_cache, view.pipelines) else {
         return;
     };
-    let Some(current_average) = averages.current(entity) else {
+    let Some(current_average) = averages.current(view.entity) else {
         return;
     };
-    let Some(previous_average) = averages.previous(entity) else {
+    let Some(previous_average) = averages.previous(view.entity) else {
         return;
     };
     let Some(uniform) = settings_uniforms.uniforms().binding() else {
@@ -101,15 +115,15 @@ pub(crate) fn image_space_pass(
         layout: &layout,
         sampler: &pipeline.sampler,
         uniform,
-        offset: settings_index.index(),
+        offset: view.settings_index.index(),
     };
-    let post_process = view_target.post_process_write();
+    let post_process = view.view_target.post_process_write();
 
     draw_bloom_chain(
         &mut ctx,
         &bindings,
         &pipelines,
-        targets,
+        view.targets,
         post_process.source,
         current_average,
         previous_average,
@@ -119,7 +133,7 @@ pub(crate) fn image_space_pass(
         &bindings,
         pipelines.final_pass,
         post_process.source,
-        &targets.horizontal.default_view,
+        &view.targets.horizontal.default_view,
         post_process.destination,
     );
 }

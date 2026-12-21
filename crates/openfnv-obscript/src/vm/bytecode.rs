@@ -163,16 +163,14 @@ impl<'a> Cursor<'a> {
         Ok(value)
     }
 
-    /// Reads an exact byte array from the cursor.
-    fn array<const N: usize>(&mut self) -> Result<[u8; N], ScriptError> {
-        self.bytes(N)?
-            .try_into()
-            .map_err(|_| ScriptError::BadArguments)
-    }
-
     /// Reads a little-endian `u16`.
     pub(crate) fn u16(&mut self) -> Result<u16, ScriptError> {
-        Ok(u16::from_le_bytes(self.array()?))
+        let word: [u8; 2] = self
+            .bytes(2)?
+            .try_into()
+            .map_err(|_| ScriptError::BadArguments)?;
+
+        Ok(u16::from_le_bytes(word))
     }
 
     /// Reads a little-endian `i16`.
@@ -182,7 +180,12 @@ impl<'a> Cursor<'a> {
 
     /// Reads a little-endian `u32`.
     pub(crate) fn u32(&mut self) -> Result<u32, ScriptError> {
-        Ok(u32::from_le_bytes(self.array()?))
+        let word: [u8; 4] = self
+            .bytes(4)?
+            .try_into()
+            .map_err(|_| ScriptError::BadArguments)?;
+
+        Ok(u32::from_le_bytes(word))
     }
 
     /// Reads a little-endian `i32`.
@@ -192,7 +195,12 @@ impl<'a> Cursor<'a> {
 
     /// Reads a little-endian `f64`.
     pub(crate) fn f64(&mut self) -> Result<f64, ScriptError> {
-        Ok(f64::from_le_bytes(self.array()?))
+        let word: [u8; 8] = self
+            .bytes(8)?
+            .try_into()
+            .map_err(|_| ScriptError::BadArguments)?;
+
+        Ok(f64::from_le_bytes(word))
     }
 
     /// Reads exactly `count` bytes.

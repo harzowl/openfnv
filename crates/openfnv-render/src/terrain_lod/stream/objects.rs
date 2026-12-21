@@ -9,7 +9,7 @@ use bevy::mesh::Mesh;
 use bevy::prelude::*;
 use openfnv_core::FormId;
 
-use super::super::objects::{ObjectBlockKey, PreparedObjectBlock};
+use super::super::objects::{CellCoordinate, ObjectBlockKey, PreparedObjectBlock};
 use crate::SessionHost;
 use crate::material::world::WorldMaterial;
 use crate::scene::fade::AlphaFade;
@@ -35,7 +35,7 @@ struct SpawnedObjectSegment {
     entity: Entity,
 
     /// Cell replaced by loaded statics, or `None` for an unsegmented shape.
-    cell: Option<(i32, i32)>,
+    cell: Option<CellCoordinate>,
 
     /// Whether the entity is currently visible.
     visible: bool,
@@ -90,9 +90,20 @@ impl SpawnedObjectBlock {
     }
 }
 
-/// Segment-cell visibility tuples returned by the test accessor.
+/// Segment cell and visibility state exposed to stream tests.
 #[cfg(test)]
-type ObjectBlockSegments = Vec<(Option<(i32, i32)>, bool)>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ObjectBlockSegment {
+    /// Cell whose loaded statics mask this segment, or `None` when unsegmented.
+    pub(crate) cell: Option<CellCoordinate>,
+
+    /// Whether the spawned segment entity is currently visible.
+    pub(crate) visible: bool,
+}
+
+/// Segment-cell visibility states returned by the test accessor.
+#[cfg(test)]
+pub(crate) type ObjectBlockSegments = Vec<ObjectBlockSegment>;
 
 /// Active, staged, pending and retiring distant-object blocks.
 #[derive(Resource, Default)]
@@ -279,7 +290,11 @@ impl ObjectLodStream {
     }
 
     /// Shows segments over unloaded cells and hides those over loaded cells.
-    fn update_visibility(&mut self, commands: &mut Commands, loaded: Option<&HashSet<(i32, i32)>>) {
+    fn update_visibility(
+        &mut self,
+        commands: &mut Commands,
+        loaded: Option<&HashSet<CellCoordinate>>,
+    ) {
         for block in self.current.values_mut() {
             for segment in &mut block.segments {
                 let show = !segment
@@ -341,7 +356,10 @@ impl ObjectLodStream {
             block
                 .segments
                 .iter()
-                .map(|segment| (segment.cell, segment.visible))
+                .map(|segment| ObjectBlockSegment {
+                    cell: segment.cell,
+                    visible: segment.visible,
+                })
                 .collect()
         })
     }

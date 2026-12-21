@@ -23,6 +23,33 @@ use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
 use stores::{CellStore, FormStore, ReferenceStore};
 
+pub use actor::actors::{PlayableRace, TraitPerk};
+pub use actor::scripting::{QuestRecord, StartGameScript};
+pub use cells::region::RegionHit;
+pub use index::records::FormEntry;
+pub(crate) use index::records::GridKey;
+pub use weather::{GlobalRecord, WeatherRecord};
+
+/// One cell handle paired with its stored state in the world arena.
+#[derive(Clone, Copy)]
+pub struct CellEntry<'a> {
+    /// Handle identifying the cell in the world arena.
+    pub handle: CellHandle,
+
+    /// Cell state referenced by `handle`.
+    pub cell: &'a Cell,
+}
+
+/// One reference handle paired with its stored state in the world arena.
+#[derive(Clone, Copy)]
+pub struct ReferenceEntry<'a> {
+    /// Handle identifying the reference in the world arena.
+    pub handle: ReferenceHandle,
+
+    /// Reference state referenced by `handle`.
+    pub reference: &'a Reference,
+}
+
 /// Owns every arena and component table for one loaded game.
 #[derive(Default)]
 pub struct World {
@@ -293,8 +320,11 @@ impl World {
     }
 
     /// Iterates cells in insertion order.
-    pub fn cells(&self) -> impl Iterator<Item = (CellHandle, &Cell)> {
-        self.cells.iter()
+    pub fn cells(&self) -> impl Iterator<Item = CellEntry<'_>> {
+        self.cells.iter().map(|entry| CellEntry {
+            handle: entry.handle,
+            cell: entry.value,
+        })
     }
 
     /// Places a reference in a cell, replacing an existing reference form.
@@ -337,8 +367,11 @@ impl World {
     }
 
     /// Iterates references in insertion order.
-    pub fn references(&self) -> impl Iterator<Item = (ReferenceHandle, &Reference)> {
-        self.references.iter()
+    pub fn references(&self) -> impl Iterator<Item = ReferenceEntry<'_>> {
+        self.references.iter().map(|entry| ReferenceEntry {
+            handle: entry.handle,
+            reference: entry.value,
+        })
     }
 
     /// Keeps both cell lists in sync; fails on a stale reference or target.

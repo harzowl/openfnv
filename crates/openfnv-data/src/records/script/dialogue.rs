@@ -1,15 +1,14 @@
 //! Dialogue topic (`DIAL`), response (`INFO`) and condition (`CTDA`) records.
 
-use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
-
 use super::record::Script;
 use crate::bytes::{f32_value, text, u32_value};
 use crate::error::{DataError, Result};
+use crate::field::OwnedRecordField;
 use crate::signature::{
     CTDA, DATA, EDID, FULL, LNAM, NAM1, NEXT, PNAM, QSTI, SCDA, SCHR, SCRO, SCRV, SCTX, SCVR, SLSD,
     SNAM, TCFU, TCLT, TRDT,
 };
+use openfnv_core::FormId;
 
 /// One compiled condition from a `CTDA` subrecord.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -130,10 +129,10 @@ pub struct DialogueTopic {
 
 impl DialogueTopic {
     /// Decodes a `DIAL` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut topic = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => topic.editor_id = Some(text(signature, data)?),
                 FULL => topic.name = Some(text(signature, data)?),
@@ -214,36 +213,55 @@ pub struct DialogueInfo {
     pub listener_animation: Option<FormId>,
 }
 
+/// Decoded 24-byte `TRDT` response data payload.
+#[derive(Default)]
+struct DialogueResponseData {
+    /// Emotion type word copied from payload bytes 0..4.
+    emotion_type: u32,
+
+    /// Signed emotion value copied from payload bytes 4..8.
+    emotion_value: i32,
+
+    /// Response number byte copied from payload byte 12.
+    response_number: u8,
+
+    /// Response flags byte copied from payload byte 20.
+    response_flags: u8,
+
+    /// Raw sound form word copied from payload bytes 16..20.
+    sound: u32,
+}
+
 /// Decodes the 24-byte `TRDT` response data payload.
-fn decode_response_data(data: &[u8]) -> Result<(u32, i32, u8, u8, u32)> {
+fn decode_response_data(data: &[u8]) -> Result<DialogueResponseData> {
     if data.len() < 24 {
         return Err(DataError::wrong_size(TRDT, data.len(), 24));
     }
 
-    Ok((
-        u32::from_le_bytes([data[0], data[1], data[2], data[3]]),
-        i32::from_le_bytes([data[4], data[5], data[6], data[7]]),
-        data[12],
-        data[20],
-        u32::from_le_bytes([data[16], data[17], data[18], data[19]]),
-    ))
+    Ok(DialogueResponseData {
+        emotion_type: u32::from_le_bytes([data[0], data[1], data[2], data[3]]),
+        emotion_value: i32::from_le_bytes([data[4], data[5], data[6], data[7]]),
+        response_number: data[12],
+        response_flags: data[20],
+        sound: u32::from_le_bytes([data[16], data[17], data[18], data[19]]),
+    })
 }
 
 impl DialogueInfo {
     /// Decodes an `INFO` subrecord stream.
     pub fn decode<'a>(
         topic: Option<FormId>,
-        fields: impl IntoIterator<Item = (Signature, &'a [u8])>,
+        fields: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         let mut info = Self {
             topic,
             ..Self::default()
         };
-        let mut script_fields: Vec<(Signature, Vec<u8>)> = Vec::new();
+        let mut script_fields: Vec<OwnedRecordField> = Vec::new();
         let mut completed_scripts = Vec::new();
-        let mut pending_emotion: Option<(u32, i32, u8, u8, u32)> = None;
+        let mut pending_emotion: Option<DialogueResponseData> = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 QSTI if data.len() >= 4 => {
                     info.quests
@@ -255,15 +273,14 @@ impl DialogueInfo {
                 TRDT => pending_emotion = Some(decode_response_data(data)?),
                 NAM1 => {
                     let text = text(NAM1, data)?;
-                    let (emotion_type, emotion_value, response_number, response_flags, sound) =
-                        pending_emotion.take().unwrap_or((0, 0, 0, 0, 0));
+                    let response = pending_emotion.take().unwrap_or_default();
                     info.lines.push(DialogueResponseLine {
                         text,
-                        emotion_type,
-                        emotion_value,
-                        response_number,
-                        response_flags,
-                        sound: (sound != 0).then(|| FormId::from_raw(sound)),
+                        emotion_type: response.emotion_type,
+                        emotion_value: response.emotion_value,
+                        response_number: response.response_number,
+                        response_flags: response.response_flags,
+                        sound: (response.sound != 0).then(|| FormId::from_raw(response.sound)),
                     });
                 }
                 SNAM if data.len() >= 4 => {
@@ -290,34 +307,30 @@ impl DialogueInfo {
                 }
                 CTDA => info.conditions.push(DialogueCondition::decode(data)?),
                 SCHR => {
-                    if script_fields
-                        .iter()
-                        .any(|(signature, _)| *signature == SCDA)
-                    {
+                    if script_fields.iter().any(|field| field.signature == SCDA) {
                         completed_scripts.push(std::mem::take(&mut script_fields));
                     }
 
-                    script_fields.push((signature, data.to_vec()));
+                    script_fields.push(OwnedRecordField::new(crate::RecordField::new(
+                        signature, data,
+                    )));
                 }
                 SCDA | SCTX | SLSD | SCVR | SCRO | SCRV => {
-                    script_fields.push((signature, data.to_vec()));
+                    script_fields.push(OwnedRecordField::new(crate::RecordField::new(
+                        signature, data,
+                    )));
                 }
                 _ => {}
             }
         }
 
-        if script_fields
-            .iter()
-            .any(|(signature, _)| *signature == SCDA)
-        {
+        if script_fields.iter().any(|field| field.signature == SCDA) {
             completed_scripts.push(script_fields);
         }
 
         for fields in completed_scripts {
             info.scripts.push(Script::decode(
-                fields
-                    .iter()
-                    .map(|(signature, data)| (*signature, data.as_slice())),
+                fields.iter().map(OwnedRecordField::as_field),
             )?);
         }
 

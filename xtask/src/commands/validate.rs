@@ -5,6 +5,9 @@ use std::path::Path;
 
 use super::Definition;
 
+#[path = "../../../crates/openfnv-obscript-derive/src/blockers.rs"]
+mod blockers;
+
 /// Verifies declared commands for duplicates and metadata consistency.
 pub(super) fn validate_definitions(definitions: &[Definition]) -> Vec<String> {
     let mut failures = Vec::new();
@@ -158,7 +161,10 @@ fn check_status_metadata(definition: &Definition, failures: &mut Vec<String>) {
         "blocked" => {
             definition.scope != "parser"
                 && definition.unimplemented
-                && definition.blocker.as_deref().is_some_and(known_blocker)
+                && definition
+                    .blocker
+                    .as_deref()
+                    .is_some_and(blockers::is_known_blocker)
         }
         "implemented" => {
             definition.scope != "parser"
@@ -177,11 +183,6 @@ fn check_status_metadata(definition: &Definition, failures: &mut Vec<String>) {
             definition.path, definition.line, definition.name
         ));
     }
-}
-
-/// Returns whether a blocker identifier names a tracked prerequisite subsystem.
-fn known_blocker(value: &str) -> bool {
-    openfnv_obscript::CommandBlocker::from_id(value).is_some()
 }
 
 /// Requires descriptions for console and implemented declarations.

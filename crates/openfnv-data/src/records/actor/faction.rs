@@ -102,10 +102,10 @@ pub struct Faction {
 
 impl Faction {
     /// Decodes a `FACT` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut faction = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             faction.apply(signature, data)?;
         }
 

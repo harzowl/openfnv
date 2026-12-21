@@ -40,7 +40,6 @@ fn spawn_hud(root: &mut ChildSpawnerCommands<'_>) {
 /// Spawns the centered modal panel with text children.
 fn spawn_modal(root: &mut ChildSpawnerCommands<'_>) {
     root.spawn(panel_node(
-        PositionType::Absolute,
         Val::Percent(50.0),
         Val::Percent(10.0),
         MODAL_WIDTH,
@@ -59,17 +58,43 @@ fn spawn_modal(root: &mut ChildSpawnerCommands<'_>) {
     });
 }
 
-/// Builds a hidden panel node anchored at an absolute position.
-fn panel_node(
-    position: PositionType,
-    left: Val,
-    top: Val,
-    width: f32,
+/// Panel entity bundle with its background, hidden visibility and role marker.
+#[derive(Bundle)]
+struct PanelBundle {
+    /// Absolute panel layout node with its anchored offsets.
+    node: Node,
+
+    /// Panel background colour drawn behind child text.
+    background: BackgroundColor,
+
+    /// Initial hidden visibility until the opening state reveals the panel.
+    visibility: Visibility,
+
+    /// Panel role consumed by the opening visibility system.
     kind: PanelKind,
-) -> (Node, BackgroundColor, Visibility, PanelKind) {
-    (
-        Node {
-            position_type: position,
+}
+
+/// Text entity bundle tagged with the opening text role it displays.
+#[derive(Bundle)]
+struct TextNodeBundle {
+    /// Text payload written by the opening view system.
+    text: Text,
+
+    /// Font size configured for this text role.
+    font: TextFont,
+
+    /// Foreground colour configured for this text role.
+    color: TextColor,
+
+    /// Opening text role consumed by the view system.
+    kind: TextKind,
+}
+
+/// Builds a hidden panel node anchored at an absolute position.
+fn panel_node(left: Val, top: Val, width: f32, kind: PanelKind) -> PanelBundle {
+    PanelBundle {
+        node: Node {
+            position_type: absolute_position(),
             left,
             top,
             width: Val::Px(width),
@@ -80,25 +105,20 @@ fn panel_node(
             display: hidden_display(),
             ..Node::default()
         },
-        BackgroundColor(PANEL),
-        Visibility::Hidden,
+        background: BackgroundColor(PANEL),
+        visibility: Visibility::Hidden,
         kind,
-    )
+    }
 }
 
-/// Builds one marked text tuple.
-fn text_node(
-    content: &str,
-    size: f32,
-    color: Color,
-    kind: TextKind,
-) -> (Text, TextFont, TextColor, TextKind) {
-    (
-        Text::new(content),
-        crate::ui::font(size),
-        TextColor(color),
+/// Builds one marked text bundle for the opening overlay.
+fn text_node(content: &str, size: f32, color: Color, kind: TextKind) -> TextNodeBundle {
+    TextNodeBundle {
+        text: Text::new(content),
+        font: crate::ui::font(size),
+        color: TextColor(color),
         kind,
-    )
+    }
 }
 
 /// Builds one hidden side panel node anchored to the right edge.
@@ -188,11 +208,9 @@ fn spawn_menu(root: &mut ChildSpawnerCommands<'_>) {
         PanelKind::Menu,
     ))
     .with_children(|menu| {
-        menu.spawn((
-            Text::new("Choose a response"),
-            crate::ui::font(18.0),
-            TextColor(ACCENT),
-        ));
+        let mut title = crate::ui::text("Choose a response", 18.0);
+        title.color = TextColor(ACCENT);
+        menu.spawn(title);
         menu.spawn(text_node("", 17.0, Color::WHITE, TextKind::MenuText));
         menu.spawn(text_node(
             "Up/Down select - Enter choose",

@@ -300,11 +300,14 @@ fn build_window(
         textures = tracing::field::Empty
     );
     let _enter = span.enter();
-    let Some((chunks, meshes, textures)) =
-        build_window_chunks(snapshots, assets, models, cache, cancel)
-    else {
+    let Some(built) = build_window_chunks(snapshots, assets, models, cache, cancel) else {
         return JobOutcome::Cancelled;
     };
+    let BuiltWindowChunks {
+        chunks,
+        meshes,
+        textures,
+    } = built;
     openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
     tracing::info!(
         cell = key.cell.raw(),
@@ -320,6 +323,18 @@ fn build_window(
     }
 }
 
+/// Prepared chunks of one window with their asset counts.
+struct BuiltWindowChunks {
+    /// Prepared reusable chunks in window order.
+    chunks: Vec<Arc<PreparedChunk>>,
+
+    /// Total prepared mesh count across the chunks.
+    meshes: usize,
+
+    /// Total prepared texture count across the chunks.
+    textures: usize,
+}
+
 /// Collects and prepares every chunk of one window or stops on cancellation.
 fn build_window_chunks(
     snapshots: Vec<ChunkSnapshot>,
@@ -327,7 +342,7 @@ fn build_window_chunks(
     models: &ModelCache,
     cache: &mut ChunkCache<ChunkKey, PreparedChunk>,
     cancel: &CancelToken,
-) -> Option<(Vec<Arc<PreparedChunk>>, usize, usize)> {
+) -> Option<BuiltWindowChunks> {
     let mut chunks = Vec::with_capacity(snapshots.len());
     let mut meshes = 0usize;
     let mut textures = 0usize;
@@ -347,7 +362,11 @@ fn build_window_chunks(
         return None;
     }
 
-    Some((chunks, meshes, textures))
+    Some(BuiltWindowChunks {
+        chunks,
+        meshes,
+        textures,
+    })
 }
 
 /// Returns one cached or newly prepared chunk, or `None` when cancelled.

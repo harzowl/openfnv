@@ -74,12 +74,12 @@ impl Named {
 
 /// Applies the shared subrecords and passes the rest to `extra`.
 fn decode_named<'a>(
-    fields: impl IntoIterator<Item = (Signature, &'a [u8])>,
+    fields: impl IntoIterator<Item = crate::RecordField<'a>>,
     mut extra: impl FnMut(Signature, &'a [u8]) -> Result<()>,
 ) -> Result<Named> {
     let mut named = Named::default();
 
-    for (signature, data) in fields {
+    for crate::RecordField { signature, data } in fields {
         if !named.apply(signature, data)? {
             extra(signature, data)?;
         }
@@ -118,11 +118,11 @@ pub struct Worldspace {
 
 impl Worldspace {
     /// Decodes a `WRLD` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut worldspace = Self::default();
         let mut parent_flags = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             if worldspace.named.apply(signature, data)? {
                 continue;
             }
@@ -132,8 +132,8 @@ impl Worldspace {
                 INAM => worldspace.image_space = Some(link(signature, data)?),
                 WNAM => worldspace.parent = Some(link(signature, data)?),
                 NAMD => {
-                    let heights = crate::bytes::f32_array::<2>(signature, data)?;
-                    worldspace.default_water_height = heights[1];
+                    let heights = crate::bytes::f32_values(signature, data, 2)?;
+                    worldspace.default_water_height = heights.get(1).copied().unwrap_or_default();
                 }
                 PNAM if data.len() >= 2 => {
                     parent_flags = Some(u16::from_le_bytes([data[0], data[1]]));
@@ -196,11 +196,11 @@ pub struct StaticCollection {
 
 impl StaticCollection {
     /// Decodes an `SCOL` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut collection = Self::default();
         let mut pending = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => collection.editor_id = Some(text(signature, data)?),
                 ONAM => pending = Some(FormId::from_raw(u32_value(signature, data)?)),

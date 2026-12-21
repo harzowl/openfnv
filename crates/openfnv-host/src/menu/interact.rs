@@ -2,6 +2,7 @@
 
 use bevy::app::AppExit;
 use bevy::ecs::message::MessageWriter;
+use bevy::ecs::query::QueryData;
 use bevy::ecs::system::SystemParam;
 use bevy::input::ButtonInput;
 use bevy::input::keyboard::KeyCode;
@@ -22,6 +23,19 @@ const DOC_MITCHELL_HOUSE: u32 = 0x0010_3df9;
 /// Fallback exterior cell when starting a session for a title-menu load.
 const GOODSPRINGS: u32 = 0x000d_aebb;
 
+/// Menu row hit target and enabled state queried together.
+#[derive(QueryData)]
+struct MenuButtonQuery {
+    /// Cursor coordinates normalized within the row.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Action and enabled flag carried by the row.
+    button: &'static MenuButton,
+
+    /// Declared visibility checked before accepting a click.
+    visibility: &'static InheritedVisibility,
+}
+
 /// Pointer and keyboard state read by the menu interaction system.
 #[derive(SystemParam)]
 pub(crate) struct MenuInput<'w, 's> {
@@ -32,15 +46,7 @@ pub(crate) struct MenuInput<'w, 's> {
     mouse: Res<'w, ButtonInput<MouseButton>>,
 
     /// Menu rows under the pointer.
-    buttons: Query<
-        'w,
-        's,
-        (
-            &'static RelativeCursorPosition,
-            &'static MenuButton,
-            &'static InheritedVisibility,
-        ),
-    >,
+    buttons: Query<'w, 's, MenuButtonQuery>,
 }
 
 /// Mutable menu resources used by one interaction pass.
@@ -186,15 +192,11 @@ fn handle_menu_input(
 }
 
 /// Returns the action of the topmost visible clicked row, if any.
-fn clicked_action(
-    buttons: &Query<(&RelativeCursorPosition, &MenuButton, &InheritedVisibility)>,
-) -> Option<Action> {
+fn clicked_action(buttons: &Query<MenuButtonQuery>) -> Option<Action> {
     buttons
         .iter()
-        .find(|(cursor, button, visibility)| {
-            cursor.cursor_over && button.enabled && visibility.get()
-        })
-        .map(|(_, button, _)| button.action)
+        .find(|row| row.cursor.cursor_over && row.button.enabled && row.visibility.get())
+        .map(|row| row.button.action)
 }
 
 /// Runs one menu action against the session and save directory.

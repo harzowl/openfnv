@@ -5,7 +5,7 @@ pub(crate) mod components;
 mod deferred;
 pub(crate) mod group;
 
-pub use deferred::{DeferredCellWorker, DeferredCells};
+pub use deferred::{DeferredCellWorker, DeferredCells, DeferredLoad};
 
 use openfnv_core::FormId;
 use openfnv_data::RecordKind;
@@ -92,7 +92,7 @@ impl Loader {
     pub fn load_library_deferred(
         library: PluginLibrary,
         world: &mut World,
-    ) -> Result<(DeferredCells, LoadStats)> {
+    ) -> Result<DeferredLoad> {
         DeferredCells::load_library(library, world)
     }
 

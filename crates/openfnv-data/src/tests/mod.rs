@@ -5,17 +5,19 @@ use openfnv_core::Radians;
 use openfnv_core::FormId;
 use openfnv_formats_esm::{Plugin, RecordFlags, RecordInfo, Signature};
 
-use crate::{Cell, DataError, RecordKind, Reference, Static, StaticCollection, Worldspace};
+use crate::{
+    Cell, DataError, RecordField, RecordKind, Reference, Static, StaticCollection, Worldspace,
+};
 
 fn sig(value: &[u8; 4]) -> Signature {
-    Signature::new(*value)
+    Signature::new(value[0], value[1], value[2], value[3])
 }
 
-fn field<'a>(signature: &[u8; 4], data: &'a [u8]) -> (Signature, &'a [u8]) {
-    (sig(signature), data)
+fn field<'a>(signature: &[u8; 4], data: &'a [u8]) -> RecordField<'a> {
+    RecordField::new(sig(signature), data)
 }
 
-fn fields<'a, const N: usize>(values: [(&[u8; 4], &'a [u8]); N]) -> Vec<(Signature, &'a [u8])> {
+fn fields<'a, const N: usize>(values: [(&[u8; 4], &'a [u8]); N]) -> Vec<RecordField<'a>> {
     values
         .into_iter()
         .map(|(signature, data)| field(signature, data))
@@ -328,34 +330,22 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 
     let stat = first_record(&plugin, b"STAT");
     let subrecords = plugin.subrecords(&stat).expect("static subrecords");
-    let stat = Static::decode(
-        subrecords
-            .iter()
-            .map(|item| (item.signature(), item.data())),
-    )
-    .expect("static");
+    let stat =
+        Static::decode(subrecords.iter().map(crate::RecordField::from_subrecord)).expect("static");
 
     assert!(stat.model.is_some());
 
     let world = first_record(&plugin, b"WRLD");
     let subrecords = plugin.subrecords(&world).expect("worldspace subrecords");
-    let world = Worldspace::decode(
-        subrecords
-            .iter()
-            .map(|item| (item.signature(), item.data())),
-    )
-    .expect("worldspace");
+    let world = Worldspace::decode(subrecords.iter().map(crate::RecordField::from_subrecord))
+        .expect("worldspace");
 
     assert!(world.named.editor_id.as_deref().is_some());
 
     let cell = first_record(&plugin, b"CELL");
     let subrecords = plugin.subrecords(&cell).expect("cell subrecords");
-    let cell = Cell::decode(
-        subrecords
-            .iter()
-            .map(|item| (item.signature(), item.data())),
-    )
-    .expect("cell");
+    let cell =
+        Cell::decode(subrecords.iter().map(crate::RecordField::from_subrecord)).expect("cell");
 
     assert!(cell.named.editor_id.as_deref().is_some() || cell.named.name.as_deref().is_some());
 
@@ -368,9 +358,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
 
             Reference::decode(
                 record.flags,
-                subrecords
-                    .iter()
-                    .map(|item| (item.signature(), item.data())),
+                subrecords.iter().map(crate::RecordField::from_subrecord),
             )
             .ok()
         })

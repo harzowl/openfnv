@@ -6,7 +6,8 @@ use openfnv_world::World;
 use super::ScriptRuntime;
 use crate::host::ensure_inventory;
 use crate::inventory::{
-    InventorySnapshot, InventoryStack, InventoryState, ReferenceInventorySnapshot,
+    InventoryHolderSnapshot, InventorySnapshot, InventoryStack, InventoryState, ItemValueSnapshot,
+    ReferenceInventoryEntry, ReferenceInventorySnapshot,
 };
 
 impl ScriptRuntime {
@@ -28,13 +29,19 @@ impl ScriptRuntime {
             .shared
             .inventories
             .iter()
-            .map(|(form, inventory)| (*form, inventory.stacks().to_vec()))
+            .map(|(form, inventory)| InventoryHolderSnapshot {
+                holder: *form,
+                stacks: inventory.stacks().to_vec(),
+            })
             .collect();
         let item_values = self
             .shared
             .item_values
             .iter()
-            .map(|(form, value)| (*form, *value))
+            .map(|(form, value)| ItemValueSnapshot {
+                item: *form,
+                value: *value,
+            })
             .collect();
         let references = self
             .shared
@@ -47,7 +54,12 @@ impl ScriptRuntime {
                     minimal_use: state.minimal_use,
                 };
 
-                (snapshot != ReferenceInventorySnapshot::default()).then_some((*form, snapshot))
+                (snapshot != ReferenceInventorySnapshot::default()).then_some(
+                    ReferenceInventoryEntry {
+                        form: *form,
+                        overrides: snapshot,
+                    },
+                )
             })
             .collect();
 
@@ -64,16 +76,17 @@ impl ScriptRuntime {
     pub fn restore_inventory_snapshot(&mut self, snapshot: &InventorySnapshot) {
         self.shared.inventories.clear();
 
-        for (form, stacks) in &snapshot.inventories {
-            self.shared
-                .inventories
-                .insert(*form, InventoryState::from_stacks(stacks.clone()));
+        for entry in &snapshot.inventories {
+            self.shared.inventories.insert(
+                entry.holder,
+                InventoryState::from_stacks(entry.stacks.clone()),
+            );
         }
 
         self.shared.item_values.clear();
 
-        for (form, value) in &snapshot.item_values {
-            self.shared.item_values.insert(*form, *value);
+        for entry in &snapshot.item_values {
+            self.shared.item_values.insert(entry.item, entry.value);
         }
 
         for state in self.shared.references.values_mut() {
@@ -82,11 +95,11 @@ impl ScriptRuntime {
             state.minimal_use = None;
         }
 
-        for (form, saved) in &snapshot.references {
-            let state = self.shared.references.entry(*form).or_default();
-            state.barter_gold = saved.barter_gold;
-            state.merchant_container = saved.merchant_container;
-            state.minimal_use = saved.minimal_use;
+        for entry in &snapshot.references {
+            let state = self.shared.references.entry(entry.form).or_default();
+            state.barter_gold = entry.overrides.barter_gold;
+            state.merchant_container = entry.overrides.merchant_container;
+            state.minimal_use = entry.overrides.minimal_use;
         }
 
         self.shared.amount_sold_stolen = snapshot.amount_sold_stolen;

@@ -23,16 +23,25 @@ const IF_ACTIVE: u8 = 1;
 const IF_PASSED: u8 = 2;
 
 /// Runner state carried while one script body executes.
-#[derive(Default)]
 struct RunnerState {
     /// Lines still skipped by the active branch.
     skip_lines: i32,
 
-    /// Per-level conditional active and passed flags.
-    if_flags: [u8; IF_STACK_DEPTH],
+    /// Per-level conditional active and passed flags in `IF_STACK_DEPTH` slots.
+    if_flags: Vec<u8>,
 
     /// Current conditional nesting level.
     if_nested: usize,
+}
+
+impl Default for RunnerState {
+    fn default() -> Self {
+        Self {
+            skip_lines: 0,
+            if_flags: vec![0; IF_STACK_DEPTH],
+            if_nested: 0,
+        }
+    }
 }
 
 /// Fetches the next bytecode line while advancing skip state.
@@ -215,7 +224,7 @@ fn execute_conditional(
     host: &mut dyn ScriptHost,
     state: &mut RunnerState,
 ) -> Result<(), ScriptError> {
-    let (skip, expression) = condition_parts(data)?;
+    let parts = condition_parts(data)?;
 
     if opens_nesting && state.if_flags[state.if_nested] != 0 {
         state.if_nested += 1;
@@ -228,13 +237,13 @@ fn execute_conditional(
     if opens_nesting {
         state.if_flags[state.if_nested] = IF_ACTIVE;
     } else if state.if_flags[state.if_nested] & IF_PASSED != 0 {
-        state.skip_lines += i32::from(skip);
+        state.skip_lines += i32::from(parts.skip);
 
         return Ok(());
     }
 
-    let passed = expression::evaluate(script, locals, host, expression)?.truthy();
-    update_branch(state, passed, skip);
+    let passed = expression::evaluate(script, locals, host, parts.expression)?.truthy();
+    update_branch(state, passed, parts.skip);
 
     Ok(())
 }
@@ -276,14 +285,23 @@ fn update_branch(state: &mut RunnerState, passed: bool, skip: i16) {
     }
 }
 
+/// Skip count and postfix expression bytes read from an `If` or `ElseIf` line.
+struct ConditionParts<'a> {
+    /// Relative line skip count applied when the branch is not taken.
+    skip: i16,
+
+    /// Compiled postfix expression bytes deciding the branch result.
+    expression: &'a [u8],
+}
+
 /// Reads an `If` or `ElseIf` skip count and condition expression.
-fn condition_parts(data: &[u8]) -> Result<(i16, &[u8]), ScriptError> {
+fn condition_parts(data: &[u8]) -> Result<ConditionParts<'_>, ScriptError> {
     let mut cursor = Cursor::new(data);
     let skip = cursor.i16()?;
     let length = usize::from(cursor.u16()?);
     let expression = cursor.bytes(length)?;
 
-    Ok((skip, expression))
+    Ok(ConditionParts { skip, expression })
 }
 
 /// Executes a function call line, resolving its optional reference owner.
@@ -339,11 +357,13 @@ pub(crate) fn run_event_block_owned(
             continue;
         }
 
-        let (id, skip, filter) = begin_block(line.data)?;
+        let block = begin_block(line.data)?;
 
-        if id != block_id || (block_id == 1 && int_filter.is_some() && filter != int_filter) {
+        if block.block_id != block_id
+            || (block_id == 1 && int_filter.is_some() && block.filter != int_filter)
+        {
             offset = offset
-                .checked_add(skip as usize)
+                .checked_add(block.skip as usize)
                 .ok_or(ScriptError::BadBytecode)?;
             continue;
         }
@@ -351,7 +371,7 @@ pub(crate) fn run_event_block_owned(
         found = true;
 
         let end = offset
-            .checked_add(skip as usize)
+            .checked_add(block.skip as usize)
             .ok_or(ScriptError::BadBytecode)?;
 
         if end > script.bytecode.len() {
@@ -365,8 +385,20 @@ pub(crate) fn run_event_block_owned(
     Ok(found)
 }
 
+/// Decoded `Begin` block header and its optional integer filter argument.
+struct BeginBlock {
+    /// Event block identifier compared against the requested block id.
+    block_id: i16,
+
+    /// Body byte length skipped for non-matching blocks or after execution.
+    skip: u32,
+
+    /// Integer event filter from the argument list, when one is present.
+    filter: Option<i32>,
+}
+
 /// Decodes a `Begin` block header and its optional integer filter argument.
-fn begin_block(data: &[u8]) -> Result<(i16, u32, Option<i32>), ScriptError> {
+fn begin_block(data: &[u8]) -> Result<BeginBlock, ScriptError> {
     let mut cursor = Cursor::new(data);
     let block_id = cursor.i16()?;
     let skip = cursor.u32()?;
@@ -388,7 +420,11 @@ fn begin_block(data: &[u8]) -> Result<(i16, u32, Option<i32>), ScriptError> {
         }
     };
 
-    Ok((block_id, skip, filter))
+    Ok(BeginBlock {
+        block_id,
+        skip,
+        filter,
+    })
 }
 
 /// Executes compiled lines with an implicit owner for unprefixed command calls.

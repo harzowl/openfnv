@@ -18,13 +18,25 @@ const MAX_FUZZY_CHECKS: u32 = 5;
 /// Extra reach when confirming a fuzzy candidate's line of sight.
 const LINE_EPSILON: f32 = 1.0e-3;
 
+/// Eye position and unit direction used for one activation view cast.
+struct ViewRay {
+    /// Eye position above the character's capsule centre, in game coordinates.
+    origin: Position,
+
+    /// Unit view direction derived from the camera yaw and pitch.
+    direction: Direction,
+}
+
+/// One reference picked by the exact ray or fuzzy sphere sweep.
+struct ActivationPick {
+    /// Picked reference handle before eligibility confirmation.
+    reference: ReferenceHandle,
+}
+
 /// One fuzzy candidate found by the sphere sweep.
 struct FuzzyCandidate {
     /// Candidate reference.
     reference: ReferenceHandle,
-
-    /// Distance from the eye to the touching point.
-    distance: f32,
 
     /// Perpendicular distance from the view line to the touching point.
     offset: f32,
@@ -78,11 +90,7 @@ impl FuzzySearch<'_> {
             }
         }
 
-        self.best = Some(FuzzyCandidate {
-            reference,
-            distance: distance(self.origin, point),
-            offset,
-        });
+        self.best = Some(FuzzyCandidate { reference, offset });
     }
 }
 
@@ -95,14 +103,15 @@ impl Session {
     /// an activation target.
     #[must_use]
     pub fn activation_target(&self) -> Option<ReferenceHandle> {
-        let (origin, direction) = self.view_ray()?;
+        let view = self.view_ray()?;
         let length = self.activation_pick_length();
         let radius = self.activation_pick_radius();
-        let exact = self.exact_pick(origin, direction, length);
-        let fuzzy = self.fuzzy_pick(origin, direction, length, radius);
+        let exact = self.exact_pick(view.origin, view.direction, length);
+        let fuzzy = self.fuzzy_pick(view.origin, view.direction, length, radius);
         let chosen = self.choose_pick(exact, fuzzy)?;
 
-        self.can_activate(chosen.0).then_some(chosen.0)
+        self.can_activate(chosen.reference)
+            .then_some(chosen.reference)
     }
 
     /// Returns the activation pick reach from the game settings.
@@ -144,7 +153,7 @@ impl Session {
     }
 
     /// Returns the eye position and unit view direction.
-    fn view_ray(&self) -> Option<(Position, Direction)> {
+    fn view_ray(&self) -> Option<ViewRay> {
         let position = self.physics.character_position(&self.player.character)?;
         let origin = Position::new(
             position.x,
@@ -159,7 +168,7 @@ impl Session {
             pitch_sine,
         );
 
-        Some((origin, direction))
+        Some(ViewRay { origin, direction })
     }
 
     /// Returns the first unobstructed reference on the view ray.
@@ -168,7 +177,7 @@ impl Session {
         origin: Position,
         direction: Direction,
         length: f32,
-    ) -> Option<(ReferenceHandle, f32)> {
+    ) -> Option<ActivationPick> {
         let hit = self.physics.ray_hit(
             origin,
             direction,
@@ -178,7 +187,7 @@ impl Session {
         let owner = hit.owner?;
         let reference = self.reference_handle(owner)?;
 
-        Some((reference, hit.distance))
+        Some(ActivationPick { reference })
     }
 
     /// Sweeps the pick sphere and returns the best visible fuzzy candidate.
@@ -192,7 +201,7 @@ impl Session {
         direction: Direction,
         length: f32,
         radius: f32,
-    ) -> Option<(ReferenceHandle, f32)> {
+    ) -> Option<ActivationPick> {
         let hits = self.physics.sphere_sweep(
             origin,
             direction,
@@ -223,9 +232,9 @@ impl Session {
             search.consider(reference, owner, hit.point);
         }
 
-        search
-            .best
-            .map(|candidate| (candidate.reference, candidate.distance))
+        search.best.map(|candidate| ActivationPick {
+            reference: candidate.reference,
+        })
     }
 
     /// Returns whether a fuzzy candidate's touching point is unobstructed.
@@ -254,14 +263,14 @@ impl Session {
     /// Chooses the exact pick unless a fuzzy candidate may replace it.
     fn choose_pick(
         &self,
-        exact: Option<(ReferenceHandle, f32)>,
-        fuzzy: Option<(ReferenceHandle, f32)>,
-    ) -> Option<(ReferenceHandle, f32)> {
+        exact: Option<ActivationPick>,
+        fuzzy: Option<ActivationPick>,
+    ) -> Option<ActivationPick> {
         match (exact, fuzzy) {
-            (Some((exact_ref, _)), Some((fuzzy_ref, fuzzy_distance)))
-                if exact_ref != fuzzy_ref && self.fuzzy_replaces(exact_ref) =>
+            (Some(exact), Some(fuzzy))
+                if exact.reference != fuzzy.reference && self.fuzzy_replaces(exact.reference) =>
             {
-                Some((fuzzy_ref, fuzzy_distance))
+                Some(fuzzy)
             }
             (None, Some(fuzzy)) => Some(fuzzy),
             (exact, _) => exact,
@@ -322,11 +331,6 @@ fn line_offset(origin: Position, direction: Direction, point: Position) -> f32 {
     let perpendicular = delta.offset_by(nearest.scaled(-1.0));
 
     vector_length(perpendicular)
-}
-
-/// Returns the distance between two game-space points.
-fn distance(left: Position, right: Position) -> f32 {
-    vector_length(left.offset_to(right))
 }
 
 /// Returns the dot product of a displacement and a direction.

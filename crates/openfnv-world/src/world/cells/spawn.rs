@@ -6,7 +6,7 @@ use openfnv_data::{CellGrid, Position, Rotation, Transform};
 use crate::cell::{Cell, CellHandle, Spawn};
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
-use crate::world::World;
+use crate::world::{GridKey, World};
 
 /// Form flag marking a deleted reference.
 const DELETED_FORM_FLAG: u32 = 0x20;
@@ -179,10 +179,11 @@ impl World {
         let mut handles = cell.references().to_vec();
 
         if let Some(grid) = grid
-            && let Some(bucket) =
-                self.references
-                    .reference_buckets
-                    .get(&(cell.worldspace(), grid.x, grid.y))
+            && let Some(bucket) = self.references.reference_buckets.get(&GridKey::new(
+                cell.worldspace(),
+                grid.x,
+                grid.y,
+            ))
         {
             handles.extend_from_slice(bucket);
         }

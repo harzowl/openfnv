@@ -90,8 +90,8 @@ impl Nif {
         } else {
             (Vec::new(), Vec::new())
         };
-        let (x, y, z) = read_components(&mut cursor)?;
-        let bound_center = Position::new(x, y, z);
+        let center = read_components(&mut cursor)?;
+        let bound_center = Position::new(center.x, center.y, center.z);
         let bound_radius = cursor.f32()?;
         let has_colors = cursor.u8()? != 0;
         let colors = if has_colors {
@@ -154,8 +154,8 @@ fn read_named<T>(
     let mut out = Vec::with_capacity(count);
 
     for _ in 0..count {
-        let (x, y, z) = read_components(cursor)?;
-        out.push(build(x, y, z));
+        let components = read_components(cursor)?;
+        out.push(build(components.x, components.y, components.z));
     }
 
     Ok(out)

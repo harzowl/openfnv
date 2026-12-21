@@ -380,14 +380,6 @@ fn push(stack: &mut Vec<Value>, value: Value) -> Result<(), ScriptError> {
     Ok(())
 }
 
-/// Pops two operands, or returns an expression error.
-fn pop_binary(stack: &mut Vec<Value>) -> Result<(Value, Value), ScriptError> {
-    let right = stack.pop().ok_or(ScriptError::BadExpression)?;
-    let left = stack.pop().ok_or(ScriptError::BadExpression)?;
-
-    Ok((left, right))
-}
-
 /// Applies one postfix operator to the operand stack.
 fn apply_operator(text: &str, stack: &mut Vec<Value>) -> Result<(), ScriptError> {
     if text == "~" || text == "!" {
@@ -404,7 +396,8 @@ fn apply_operator(text: &str, stack: &mut Vec<Value>) -> Result<(), ScriptError>
     }
 
     let operator = BinaryOp::from_text(text).ok_or(ScriptError::BadExpression)?;
-    let (left, right) = pop_binary(stack)?;
+    let right = stack.pop().ok_or(ScriptError::BadExpression)?;
+    let left = stack.pop().ok_or(ScriptError::BadExpression)?;
     let result = apply_binary(operator, left, right)?;
 
     push(stack, result)

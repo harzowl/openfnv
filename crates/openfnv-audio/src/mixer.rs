@@ -34,18 +34,6 @@ impl SoundCategory {
         Self::Music,
         Self::Radio,
     ];
-
-    /// Returns the category's slot in the gain table.
-    const fn index(self) -> usize {
-        match self {
-            Self::Master => 0,
-            Self::Footsteps => 1,
-            Self::Voice => 2,
-            Self::Effects => 3,
-            Self::Music => 4,
-            Self::Radio => 5,
-        }
-    }
 }
 
 /// Identifier of one scheduled mixer voice.
@@ -83,6 +71,54 @@ impl CategoryGain {
     }
 }
 
+/// Gain state for every mixer category keyed by its named role.
+#[derive(Debug, Clone, Copy, Default)]
+struct CategoryGains {
+    /// Gain applied to the master category.
+    master: CategoryGain,
+
+    /// Gain applied to footstep categories.
+    footsteps: CategoryGain,
+
+    /// Gain applied to spoken dialogue and voice categories.
+    voice: CategoryGain,
+
+    /// Gain applied to effects categories.
+    effects: CategoryGain,
+
+    /// Gain applied to music categories.
+    music: CategoryGain,
+
+    /// Gain applied to radio categories.
+    radio: CategoryGain,
+}
+
+impl CategoryGains {
+    /// Returns the gain state for one category.
+    fn get(&self, category: SoundCategory) -> CategoryGain {
+        match category {
+            SoundCategory::Master => self.master,
+            SoundCategory::Footsteps => self.footsteps,
+            SoundCategory::Voice => self.voice,
+            SoundCategory::Effects => self.effects,
+            SoundCategory::Music => self.music,
+            SoundCategory::Radio => self.radio,
+        }
+    }
+
+    /// Returns mutable gain state for one category.
+    fn get_mut(&mut self, category: SoundCategory) -> &mut CategoryGain {
+        match category {
+            SoundCategory::Master => &mut self.master,
+            SoundCategory::Footsteps => &mut self.footsteps,
+            SoundCategory::Voice => &mut self.voice,
+            SoundCategory::Effects => &mut self.effects,
+            SoundCategory::Music => &mut self.music,
+            SoundCategory::Radio => &mut self.radio,
+        }
+    }
+}
+
 /// One playing buffer with its cursor advanced on the output clock.
 #[derive(Debug)]
 struct Voice {
@@ -111,8 +147,8 @@ pub struct Mixer {
     /// Output sample rate and channel count.
     format: AudioFormat,
 
-    /// Category gains.
-    categories: [CategoryGain; SoundCategory::ALL.len()],
+    /// Category gains addressable by their named mixer category.
+    categories: CategoryGains,
 
     /// Scheduled voices in insertion order.
     voices: Vec<Voice>,
@@ -127,7 +163,7 @@ impl Mixer {
     pub fn new(format: AudioFormat) -> Self {
         Self {
             format,
-            categories: [CategoryGain::default(); SoundCategory::ALL.len()],
+            categories: CategoryGains::default(),
             voices: Vec::new(),
             next_voice: 1,
         }
@@ -196,18 +232,18 @@ impl Mixer {
 
     /// Sets the base gain for one category.
     pub fn set_category_gain(&mut self, category: SoundCategory, gain: f32) {
-        self.categories[category.index()].base = gain.max(0.0);
+        self.categories.get_mut(category).base = gain.max(0.0);
     }
 
     /// Sets the multiplier applied on top of one category's base gain.
     pub fn set_category_secondary_gain(&mut self, category: SoundCategory, gain: f32) {
-        self.categories[category.index()].secondary = gain.max(0.0);
+        self.categories.get_mut(category).secondary = gain.max(0.0);
     }
 
     /// Returns the combined gain for one category.
     #[must_use]
     pub fn category_gain(&self, category: SoundCategory) -> f32 {
-        self.categories[category.index()].total()
+        self.categories.get(category).total()
     }
 
     /// Mixes the next output block, replacing the previous contents.
@@ -238,7 +274,7 @@ fn mix_frame(mixer: &mut Mixer, output: &mut [f32]) {
 
     for index in 0..mixer.voices.len() {
         let category = mixer.voices[index].category;
-        let gain = mixer.categories[category.index()].total();
+        let gain = mixer.categories.get(category).total();
         let output_rate = mixer.format.sample_rate_hz();
         let voice = &mut mixer.voices[index];
 

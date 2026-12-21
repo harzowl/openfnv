@@ -1,11 +1,13 @@
 //! Full-screen HDR bloom and weather image-space post-processing.
 
+use crate::math::shader_vec4;
 use core::marker::PhantomData;
 
 use bevy::asset::load_internal_asset;
 use bevy::asset::uuid::Uuid;
 use bevy::core_pipeline::FullscreenShader;
 use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 use bevy::render::extract_component::{
     ExtractComponent, ExtractComponentPlugin, UniformComponentPlugin,
@@ -119,14 +121,14 @@ impl ImageSpaceUniform {
                 look.fade.blue,
                 look.fade.alpha,
             ),
-            cinematic: Vec4::new(
+            cinematic: shader_vec4(
                 look.saturation,
                 look.contrast_pivot,
                 look.contrast,
                 look.brightness,
             ),
-            enables: Vec4::new(enabled(0x1), enabled(0x2), enabled(0x4), enabled(0x8)),
-            bloom: Vec4::new(
+            enables: shader_vec4(enabled(0x1), enabled(0x2), enabled(0x4), enabled(0x8)),
+            bloom: shader_vec4(
                 look.bright_clamp,
                 bright_scale,
                 look.blur_radius.clamp(0.0, MAX_BLUR_RADIUS),
@@ -395,27 +397,39 @@ fn specialize_pipelines(
     }
 }
 
+/// Per-view components read while specializing image-space pipelines.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct ImageSpacePipelineView {
+    /// View entity receiving specialized pipelines.
+    entity: Entity,
+
+    /// Extracted view supplying the target format.
+    view: &'static ExtractedView,
+
+    /// Existing specialized pipelines replaced when already present.
+    existing: Option<&'static mut ImageSpacePipelines>,
+}
+
 /// Specializes all bloom and grade pipelines for every camera view.
 fn prepare_image_space_pipelines(
     mut commands: Commands,
     pipeline_cache: Res<bevy::render::render_resource::PipelineCache>,
     mut pipelines: ResMut<SpecializedRenderPipelines<ImageSpacePipeline>>,
     pipeline: Res<ImageSpacePipeline>,
-    views: Query<
-        (Entity, &ExtractedView, Option<&mut ImageSpacePipelines>),
-        With<ImageSpaceUniform>,
-    >,
+    mut views: Query<ImageSpacePipelineView, With<ImageSpaceUniform>>,
 ) {
-    for (entity, view, existing) in views {
+    for mut view in &mut views {
+        let entity = view.entity;
         let ids = specialize_pipelines(
             &mut pipelines,
             &pipeline_cache,
             &pipeline,
-            view.target_format,
+            view.view.target_format,
         );
 
-        if let Some(mut existing) = existing {
-            *existing = ids;
+        if let Some(existing) = view.existing.as_mut() {
+            **existing = ids;
         } else {
             commands.entity(entity).insert(ids);
         }

@@ -114,14 +114,15 @@ pub(crate) fn window_chunk_sources(
 ) -> Option<Vec<ChunkSource>> {
     let center = world.cell_by_id(cell)?;
     let center_grid = world.cell(center).and_then(openfnv_world::Cell::grid);
-    let (mut sources, in_cells) = ordered_cell_sources(world, center, radius, center_grid);
+    let ordered = ordered_cell_sources(world, center, radius, center_grid);
+    let mut sources = ordered.sources;
 
     sources.extend(ordered_reference_sources(
         world,
         center,
         radius,
         center_grid,
-        &in_cells,
+        &ordered.in_cells,
     ));
 
     Some(sources)
@@ -152,13 +153,22 @@ fn sort_center_out<T>(
     ordered.into_iter().map(|(_, item)| item).collect()
 }
 
+/// Ordered cell chunk sources and the reference handles covered by those cells.
+struct OrderedCellSources {
+    /// Cell chunks ordered from the center cell outward.
+    sources: Vec<ChunkSource>,
+
+    /// References owned by the selected cells for outside-reference filtering.
+    in_cells: HashSet<openfnv_world::ReferenceHandle>,
+}
+
 /// Orders a window's cell chunks from the center cell outward.
 fn ordered_cell_sources(
     world: &World,
     center: openfnv_world::CellHandle,
     radius: i32,
     center_grid: Option<openfnv_data::CellGrid>,
-) -> (Vec<ChunkSource>, HashSet<openfnv_world::ReferenceHandle>) {
+) -> OrderedCellSources {
     let cells = world.cells_around(center, radius);
     let ordered = match center_grid {
         Some(center_grid) => sort_center_out(cells, center_grid, |handle| {
@@ -183,7 +193,7 @@ fn ordered_cell_sources(
         sources.push(ChunkSource::Cell { cell: form, handle });
     }
 
-    (sources, in_cells)
+    OrderedCellSources { sources, in_cells }
 }
 
 /// Orders persistent references outside loaded cell lists from the center outward.

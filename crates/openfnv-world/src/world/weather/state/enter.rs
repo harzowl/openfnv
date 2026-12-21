@@ -51,7 +51,7 @@ impl WeatherState {
 
         self.region = world
             .cell_region_at_handle(cell, space, position)
-            .map(|(handle, _)| handle);
+            .map(|hit| hit.handle);
         self.entered_cell = Some(cell);
         self.entered_worldspace = worldspace;
     }
@@ -124,11 +124,8 @@ impl WeatherState {
         };
 
         if self.entered_worldspace != Some(space) || self.entered_cell.is_some() {
-            self.region = position.and_then(|point| {
-                world
-                    .region_at_handle(space, point)
-                    .map(|(handle, _)| handle)
-            });
+            self.region = position
+                .and_then(|point| world.region_at_handle(space, point).map(|hit| hit.handle));
             self.entered_cell = None;
             self.entered_worldspace = Some(space);
         }
@@ -150,6 +147,6 @@ impl WeatherState {
 
         self.region = world
             .cell_region_at_handle(cell, space, point)
-            .map(|(handle, _)| handle);
+            .map(|hit| hit.handle);
     }
 }

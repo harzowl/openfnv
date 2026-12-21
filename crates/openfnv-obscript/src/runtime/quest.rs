@@ -12,7 +12,7 @@ use crate::state::{QuestRuntime, QueuedStage};
 use crate::vm;
 
 impl QuestScript {
-    /// Builds one quest script instance with reset timing and failure state.
+    /// Builds one quest script instance with reset timing, buffers and failure state.
     pub(crate) fn from_parts(
         quest: FormId,
         script: FormId,

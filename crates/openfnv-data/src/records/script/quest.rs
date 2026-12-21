@@ -1,14 +1,13 @@
 //! Quest records (`QUST`): flags, stages, objectives and script links.
 
-use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
-
 use super::record::Script;
 use crate::bytes::{f32_value, flag, text, u32_value};
 use crate::error::Result;
+use crate::field::OwnedRecordField;
 use crate::signature::{
     DATA, EDID, FULL, INDX, NNAM, QOBJ, QSDT, QSTA, SCDA, SCHR, SCRI, SCRO, SCRV, SCTX, SCVR, SLSD,
 };
+use openfnv_core::FormId;
 
 /// `DATA` flag marking a quest enabled at new-game start.
 const START_GAME_ENABLED: u8 = 0x01;
@@ -78,12 +77,12 @@ pub struct QuestObjective {
 
 impl Quest {
     /// Decodes a `QUST` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut quest = Self::default();
         let mut current_stage: Option<StageBuilder> = None;
         let mut current_objective: Option<QuestObjective> = None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => quest.editor_id = Some(text(signature, data)?),
                 FULL => quest.name = Some(text(signature, data)?),
@@ -123,7 +122,11 @@ impl Quest {
                 }
                 SCHR | SCDA | SCTX | SLSD | SCVR | SCRO | SCRV => {
                     if let Some(stage) = current_stage.as_mut() {
-                        stage.script_fields.push((signature, data.to_vec()));
+                        stage
+                            .script_fields
+                            .push(OwnedRecordField::new(crate::RecordField::new(
+                                signature, data,
+                            )));
                     }
                 }
                 _ => {}
@@ -166,8 +169,8 @@ struct StageBuilder {
     /// Stage flags byte.
     flags: u8,
 
-    /// Script subrecords in file order.
-    script_fields: Vec<(Signature, Vec<u8>)>,
+    /// Script subrecords collected in file order for one stage.
+    script_fields: Vec<OwnedRecordField>,
 }
 
 /// Finishes one collected stage and decodes its embedded script when present.
@@ -175,12 +178,13 @@ fn flush_stage(quest: &mut Quest, current: &mut Option<StageBuilder>) -> Result<
     let Some(stage) = current.take() else {
         return Ok(());
     };
-    let script = if stage.script_fields.iter().any(|(sig, _)| *sig == SCDA) {
+    let script = if stage
+        .script_fields
+        .iter()
+        .any(|field| field.signature == SCDA)
+    {
         Some(Script::decode(
-            stage
-                .script_fields
-                .iter()
-                .map(|(signature, data)| (*signature, data.as_slice())),
+            stage.script_fields.iter().map(OwnedRecordField::as_field),
         )?)
     } else {
         None

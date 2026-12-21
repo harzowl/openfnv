@@ -14,7 +14,7 @@ pub(super) fn load_global(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = Global::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_global(context.form, data)?;
 
@@ -31,7 +31,7 @@ pub(super) fn load_item(context: &mut ComponentLoad<'_>) -> Result<()> {
         kind,
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for entry in &mut data.contained_items {
@@ -55,7 +55,7 @@ pub(super) fn load_form_list(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = FormList::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for form in &mut data.forms {
@@ -73,7 +73,7 @@ pub(super) fn load_leveled_item(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = LeveledItem::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     data.chance_global = context.resolve_link(data.chance_global)?;
@@ -97,7 +97,7 @@ pub(super) fn load_armor_addon(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = ArmorAddon::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_armor_addon(context.form, data)?;
 
@@ -111,7 +111,7 @@ pub(super) fn load_actor_base(context: &mut ComponentLoad<'_>) -> Result<()> {
         context.info.signature,
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     data.script = context.resolve_link(data.script)?;
     data.race = context.resolve_link(data.race)?;
@@ -137,7 +137,7 @@ pub(super) fn load_faction(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Faction::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for relation in &mut data.relations {
@@ -155,7 +155,7 @@ pub(super) fn load_race(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Race::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     data.male_voice = context.resolve_link(data.male_voice)?;
     data.female_voice = context.resolve_link(data.female_voice)?;
@@ -179,7 +179,7 @@ pub(super) fn load_hair(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = Hair::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_hair(context.form, data)?;
 
@@ -192,7 +192,7 @@ pub(super) fn load_eyes(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = Eyes::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_eyes(context.form, data)?;
 
@@ -205,7 +205,7 @@ pub(super) fn load_class(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = Class::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_class(context.form, data)?;
 
@@ -218,7 +218,7 @@ pub(super) fn load_perk(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = Perk::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_perk(context.form, data)?;
 
@@ -231,7 +231,7 @@ pub(super) fn load_voice_type(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = VoiceType::decode(
         subrecords
             .iter()
-            .map(|entry| (entry.signature(), entry.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_voice_type(context.form, data)?;
 
@@ -244,7 +244,7 @@ pub(super) fn load_game_setting(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = GameSetting::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_game_setting(context.form, data)?;
 
@@ -257,7 +257,7 @@ pub(super) fn load_image_space_modifier(context: &mut ComponentLoad<'_>) -> Resu
     let data = ImageSpaceModifier::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_image_space_modifier(context.form, data)?;
 
@@ -270,7 +270,7 @@ pub(super) fn load_image_space(context: &mut ComponentLoad<'_>) -> Result<()> {
     let data = ImageSpace::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     context.world.set_image_space(context.form, data)?;
 

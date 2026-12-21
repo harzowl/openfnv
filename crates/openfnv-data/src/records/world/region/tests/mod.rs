@@ -1,5 +1,11 @@
 use super::*;
+use openfnv_formats_esm::Signature;
+
 use crate::tests::list::weather_list;
+
+fn field<'a>(signature: Signature, data: &'a [u8]) -> crate::RecordField<'a> {
+    crate::RecordField::new(signature, data)
+}
 
 #[test]
 fn decodes_a_region_polygon() {
@@ -11,10 +17,19 @@ fn decodes_a_region_polygon() {
     }
 
     let region = Region::decode([
-        (Signature::new(*b"EDID"), b"TestRegion\0".as_slice()),
-        (Signature::new(*b"WNAM"), 0x800u32.to_le_bytes().as_slice()),
-        (Signature::new(*b"RPLI"), 4u32.to_le_bytes().as_slice()),
-        (Signature::new(*b"RPLD"), points.as_slice()),
+        field(
+            Signature::new(b'E', b'D', b'I', b'D'),
+            b"TestRegion\0".as_slice(),
+        ),
+        field(
+            Signature::new(b'W', b'N', b'A', b'M'),
+            0x800u32.to_le_bytes().as_slice(),
+        ),
+        field(
+            Signature::new(b'R', b'P', b'L', b'I'),
+            4u32.to_le_bytes().as_slice(),
+        ),
+        field(Signature::new(b'R', b'P', b'L', b'D'), points.as_slice()),
     ])
     .expect("region");
 
@@ -37,9 +52,12 @@ fn decodes_region_weather_data() {
     weather.extend_from_slice(&0x801u32.to_le_bytes());
 
     let region = Region::decode([
-        (Signature::new(*b"EDID"), b"WeatherRegion\0".as_slice()),
-        (Signature::new(*b"RDAT"), &data_entry),
-        (Signature::new(*b"RDWT"), &weather),
+        field(
+            Signature::new(b'E', b'D', b'I', b'D'),
+            b"WeatherRegion\0".as_slice(),
+        ),
+        field(Signature::new(b'R', b'D', b'A', b'T'), &data_entry),
+        field(Signature::new(b'R', b'D', b'W', b'T'), &weather),
     ])
     .expect("region");
 
@@ -68,11 +86,14 @@ fn decodes_region_imposter_references() {
     weather_entry.extend_from_slice(&[0, 100, 0, 0]);
 
     let region = Region::decode([
-        (Signature::new(*b"EDID"), b"ImposterRegion\0".as_slice()),
-        (Signature::new(*b"RDAT"), &weather_entry),
-        (Signature::new(*b"RDID"), refs.as_slice()),
-        (Signature::new(*b"RDAT"), &imposter_entry),
-        (Signature::new(*b"RDID"), refs.as_slice()),
+        field(
+            Signature::new(b'E', b'D', b'I', b'D'),
+            b"ImposterRegion\0".as_slice(),
+        ),
+        field(Signature::new(b'R', b'D', b'A', b'T'), &weather_entry),
+        field(Signature::new(b'R', b'D', b'I', b'D'), refs.as_slice()),
+        field(Signature::new(b'R', b'D', b'A', b'T'), &imposter_entry),
+        field(Signature::new(b'R', b'D', b'I', b'D'), refs.as_slice()),
     ])
     .expect("region");
 
@@ -91,8 +112,15 @@ fn region_weather_list_replaces_and_sorts() {
     let first = weather_list(&[(0x810, 10), (0x811, 80)]);
     let second = weather_list(&[(0x812, 5)]);
     let decode = |lists: &[&[u8]]| {
-        let mut fields = vec![(Signature::new(*b"RDAT"), data_entry.as_slice())];
-        fields.extend(lists.iter().map(|list| (Signature::new(*b"RDWT"), *list)));
+        let mut fields = vec![field(
+            Signature::new(b'R', b'D', b'A', b'T'),
+            data_entry.as_slice(),
+        )];
+        fields.extend(
+            lists
+                .iter()
+                .map(|list| field(Signature::new(b'R', b'D', b'W', b'T'), list)),
+        );
 
         let region = Region::decode(fields).expect("region");
 

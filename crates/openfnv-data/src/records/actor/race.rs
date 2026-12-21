@@ -102,12 +102,12 @@ enum PartSide {
 
 impl Race {
     /// Decodes a `RACE` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut race = Self::default();
         let mut phase = PartPhase::None;
         let mut side = PartSide::None;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             race.apply(signature, data)?;
 
             if signature == NAM0 {

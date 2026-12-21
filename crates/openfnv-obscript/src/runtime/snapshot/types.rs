@@ -63,6 +63,19 @@ pub struct QuestSnapshot {
     pub locals: Vec<LocalSnapshot>,
 }
 
+/// Saved door lock override for one placed reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReferenceLockSnapshot {
+    /// Lock difficulty level byte reported by `GetLockLevel`.
+    pub level: u8,
+
+    /// Whether the lock currently blocks activation.
+    pub locked: bool,
+
+    /// Broken-lock progress word retained across unlock operations.
+    pub broken_stage: u32,
+}
+
 /// Saved reference override state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReferenceSnapshot {
@@ -87,8 +100,8 @@ pub struct ReferenceSnapshot {
     /// Default open override.
     pub default_open: Option<bool>,
 
-    /// Lock override as `(level, locked, broken_stage)`.
-    pub lock: Option<(u8, bool, u32)>,
+    /// Lock override recorded by `Lock` or `UnLock`.
+    pub lock: Option<ReferenceLockSnapshot>,
 
     /// Health override.
     pub health: Option<f32>,
@@ -103,11 +116,31 @@ pub struct ReferenceSnapshot {
     pub minimal_use: Option<bool>,
 }
 
+/// Saved global variable override for one global form.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlobalSnapshot {
+    /// Global form whose runtime value was overridden.
+    pub form: FormId,
+
+    /// Floating-point value stored by the script.
+    pub value: f32,
+}
+
+/// Saved furniture assignment for one actor reference.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FurnitureSnapshot {
+    /// Actor reference using the furniture.
+    pub actor: FormId,
+
+    /// Furniture reference assigned to the actor.
+    pub furniture: FormId,
+}
+
 /// Saved script runtime state.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ScriptSnapshot {
-    /// Script global overrides.
-    pub globals: Vec<(FormId, f32)>,
+    /// Script global overrides in form-key order.
+    pub globals: Vec<GlobalSnapshot>,
 
     /// Quest states.
     pub quests: Vec<QuestSnapshot>,
@@ -121,8 +154,8 @@ pub struct ScriptSnapshot {
     /// Reference overrides.
     pub references: Vec<ReferenceSnapshot>,
 
-    /// Furniture assignments.
-    pub furniture: Vec<(FormId, FormId)>,
+    /// Furniture assignments in actor-key order.
+    pub furniture: Vec<FurnitureSnapshot>,
 
     /// Disabled controls.
     pub controls: DisabledControls,

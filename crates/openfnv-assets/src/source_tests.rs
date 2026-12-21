@@ -3,13 +3,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use openfnv_formats_bsa::ArchivePath;
 
-use crate::cache::{BoundedCache, Lookup, LookupOutcome, MAX_CACHE_BYTES, MAX_CACHE_ENTRIES};
+use crate::cache::{
+    BoundedCache, CacheKey, Lookup, LookupOutcome, MAX_CACHE_BYTES, MAX_CACHE_ENTRIES,
+};
 
 #[test]
 fn shares_loaded_bytes_and_caches_misses() {
     let cache = BoundedCache::default();
     let path = ArchivePath::parse(r"textures\shared.dds").expect("path");
-    let key = (Lookup::Archive, path.clone());
+    let key = CacheKey::new(Lookup::Archive, path.clone());
     let loads = AtomicUsize::new(0);
 
     let first = cache
@@ -49,7 +51,7 @@ fn shares_loaded_bytes_and_caches_misses() {
 fn caches_archive_misses() {
     let cache = BoundedCache::default();
     let loads = AtomicUsize::new(0);
-    let missing_key = (
+    let missing_key = CacheKey::new(
         Lookup::Archive,
         ArchivePath::parse(r"textures\missing.dds").expect("path"),
     );
@@ -79,7 +81,7 @@ fn caches_archive_misses() {
 fn evicts_oldest_entries_when_the_cache_is_full() {
     let cache = BoundedCache::default();
     let key = |index: usize| {
-        (
+        CacheKey::new(
             Lookup::Archive,
             ArchivePath::parse(&format!("textures\\{index}.dds")).expect("path"),
         )
@@ -112,7 +114,7 @@ fn evicts_oldest_entries_when_the_cache_is_full() {
 fn spawn_lookup(
     name: &str,
     cache: Arc<BoundedCache>,
-    key: (Lookup, ArchivePath),
+    key: CacheKey,
     load: impl FnOnce() -> LookupOutcome + Send + 'static,
 ) -> std::thread::JoinHandle<Option<Arc<[u8]>>> {
     let thread_name = format!("asset-cache-{name}");
@@ -127,7 +129,7 @@ fn spawn_lookup(
 fn coalesces_concurrent_loads_for_one_key() {
     let cache = Arc::new(BoundedCache::default());
     let path = ArchivePath::parse(r"textures\shared.dds").expect("path");
-    let key = (Lookup::Archive, path);
+    let key = CacheKey::new(Lookup::Archive, path);
     let loads = Arc::new(AtomicUsize::new(0));
     let (started_tx, started_rx) = std::sync::mpsc::sync_channel(1);
     let (release_tx, release_rx) = std::sync::mpsc::sync_channel(1);
@@ -171,7 +173,7 @@ fn coalesces_concurrent_loads_for_one_key() {
 #[test]
 fn classifies_archive_errors_without_caching_failures() {
     let cache = BoundedCache::default();
-    let key = (
+    let key = CacheKey::new(
         Lookup::Archive,
         ArchivePath::parse(r"textures\broken.dds").expect("path"),
     );

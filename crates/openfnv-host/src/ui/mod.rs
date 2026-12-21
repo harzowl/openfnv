@@ -3,7 +3,26 @@
 pub(crate) mod reticle;
 pub(crate) mod toast;
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
+
+/// Text entity bundle with the shared white colour used by static labels.
+#[derive(Bundle)]
+pub(crate) struct UiText {
+    /// Text payload displayed by the label.
+    pub(crate) text: Text,
+
+    /// Font family and logical pixel size applied to the label.
+    pub(crate) font: TextFont,
+
+    /// Foreground colour, white unless the caller overrides it.
+    pub(crate) color: TextColor,
+}
+
+/// Empty text node body used by pooled labels and editable fields.
+pub(crate) fn empty_text() -> Text {
+    Text::new("")
+}
 
 /// Returns absolute positioning for overlay nodes.
 pub(crate) fn absolute_position() -> PositionType {
@@ -64,8 +83,12 @@ pub(crate) fn font(size: f32) -> TextFont {
 }
 
 /// Builds white text with the given logical pixel size.
-pub(crate) fn text(content: impl Into<String>, size: f32) -> (Text, TextFont, TextColor) {
-    (Text::new(content), font(size), TextColor(Color::WHITE))
+pub(crate) fn text(content: impl Into<String>, size: f32) -> UiText {
+    UiText {
+        text: Text::new(content),
+        font: font(size),
+        color: TextColor(Color::WHITE),
+    }
 }
 
 /// Builds an absolute full-viewport node.
@@ -87,6 +110,27 @@ pub(crate) fn centered_overlay() -> Node {
         align_items: center_align(),
         ..fullscreen_overlay()
     }
+}
+
+/// Builds an absolute node relative to its parent's top-left corner.
+pub(crate) fn absolute_node(left: Val, top: Val) -> Node {
+    Node {
+        position_type: absolute_position(),
+        left,
+        top,
+        ..Node::default()
+    }
+}
+
+/// Mutable layout node and visibility pair queried by overlay systems.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct NodeVisibilityQuery {
+    /// Layout node whose display property follows overlay visibility.
+    pub(crate) node: &'static mut Node,
+
+    /// Bevy visibility state paired with the layout node.
+    pub(crate) visibility: &'static mut Visibility,
 }
 
 /// Shows or hides one UI root without triggering layout when unchanged.

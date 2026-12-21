@@ -42,7 +42,8 @@ fn open_header_rejects_an_oversized_declared_size_before_allocating() {
     bytes[..4].copy_from_slice(b"TES4");
     bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
 
-    let (_dir, path) = write_temp("huge-header.esp", &bytes);
+    let temp = write_temp("huge-header.esp", &bytes);
+    let path = temp.path.clone();
 
     assert!(matches!(
         Plugin::open_header(&path),
@@ -55,8 +56,8 @@ fn open_header_rejects_an_oversized_declared_size_before_allocating() {
     let mut follows = spec(0);
     follows.author = Some("author".to_string());
 
-    let (_dir, valid) = write_temp("valid-header.esp", &header(follows));
-    let parsed = Plugin::open_header(&valid).expect("header");
+    let valid = write_temp("valid-header.esp", &header(follows));
+    let parsed = Plugin::open_header(&valid.path).expect("header");
 
     assert_eq!(parsed.author.as_deref(), Some("author"));
 }

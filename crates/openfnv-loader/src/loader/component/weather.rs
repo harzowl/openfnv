@@ -12,7 +12,7 @@ pub(super) fn load_weather(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Weather::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
 
     for modifier in data.image_space_modifiers.iter_mut() {
@@ -34,7 +34,7 @@ pub(super) fn load_climate(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Climate::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     components::resolve_weathers(context.plugin, context.load_order, &mut data.weathers)?;
     context.world.set_climate(context.form, data)?;
@@ -48,7 +48,7 @@ pub(super) fn load_region(context: &mut ComponentLoad<'_>) -> Result<()> {
     let mut data = Region::decode(
         subrecords
             .iter()
-            .map(|item| (item.signature(), item.data())),
+            .map(openfnv_data::RecordField::from_subrecord),
     )?;
     data.worldspace = context.resolve_link(data.worldspace)?;
     components::resolve_weathers(context.plugin, context.load_order, &mut data.weathers)?;

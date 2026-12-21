@@ -182,12 +182,21 @@ fn extreme_special_uses_script_comparison_order() {
 
     assert_eq!(
         sheet.most_extreme_special(),
-        (ActorValue::Intelligence, 2.5)
+        crate::ExtremeSpecial {
+            attribute: ActorValue::Intelligence,
+            deviation: 2.5,
+        }
     );
 
     sheet.special_mut().agility = 1;
 
-    assert_eq!(sheet.most_extreme_special(), (ActorValue::Agility, -4.5));
+    assert_eq!(
+        sheet.most_extreme_special(),
+        crate::ExtremeSpecial {
+            attribute: ActorValue::Agility,
+            deviation: -4.5,
+        }
+    );
 }
 
 #[test]

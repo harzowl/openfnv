@@ -1,5 +1,6 @@
 //! Console scrollback text, highlight and gutter marker rendering.
 
+use bevy::ecs::query::{QueryData, QueryFilter};
 use bevy::prelude::*;
 
 use super::super::ConsoleState;
@@ -8,36 +9,62 @@ use super::super::output::OutputMarker;
 use super::layout;
 use super::update::set_text_kind;
 use super::{
-    CONSOLE_GUTTER_COLUMNS, ConsoleNodeKind, ConsoleOutputMarker, ConsoleRoot,
-    ConsoleScrollbarThumb, ConsoleTextKind, OUTPUT_MARKER_SIZE,
+    CONSOLE_GUTTER_COLUMNS, ConsoleNodeKind, ConsoleNodeQuery, ConsoleOutputMarker, ConsoleRoot,
+    ConsoleScrollbarThumb, ConsoleTextKind, ConsoleTextQuery, OUTPUT_MARKER_SIZE,
 };
 
-/// One visible selection highlight rectangle: left, top, width and height.
-type HighlightRect = (f32, f32, f32, f32);
+/// One visible selection highlight rectangle in viewport logical pixels.
+struct HighlightRect {
+    /// Left edge offset from the viewport's left edge.
+    left: f32,
+
+    /// Top edge offset from the viewport's top edge.
+    top: f32,
+
+    /// Highlight width covering the selected characters.
+    width: f32,
+
+    /// Highlight height spanning one console line.
+    height: f32,
+}
+
+/// Pooled gutter marker node, background and row index queried together.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(super) struct OutputMarkerData {
+    /// Marker layout node positioned in the scrollback gutter.
+    pub(super) node: &'static mut Node,
+
+    /// Marker colour showing success, failure or hidden state.
+    pub(super) background: &'static mut BackgroundColor,
+
+    /// Pool row marker linking the node to one visible output line.
+    pub(super) marker: &'static ConsoleOutputMarker,
+}
+
+/// Filter excluding console nodes owned by other rendering queries.
+#[derive(QueryFilter)]
+pub(super) struct OutputMarkerFilter {
+    /// Excludes nodes carrying a console geometry role.
+    no_kind: Without<ConsoleNodeKind>,
+
+    /// Excludes the console panel root node.
+    no_root: Without<ConsoleRoot>,
+
+    /// Excludes the scrollbar thumb background node.
+    no_thumb: Without<ConsoleScrollbarThumb>,
+}
 
 /// Query of pooled scrollback status circles disjoint from other node queries.
-pub(super) type OutputMarkerQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static mut Node,
-        &'static mut BackgroundColor,
-        &'static ConsoleOutputMarker,
-    ),
-    (
-        Without<ConsoleNodeKind>,
-        Without<ConsoleRoot>,
-        Without<ConsoleScrollbarThumb>,
-    ),
->;
+pub(super) type OutputMarkerQuery<'w, 's> = Query<'w, 's, OutputMarkerData, OutputMarkerFilter>;
 
 /// Renders visible scrollback text, highlights and gutter status circles.
 pub(super) fn render_output(
     console: &ConsoleState,
     cell_width: f32,
     line_height: f32,
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
-    texts: &mut Query<(&mut Text, &ConsoleTextKind)>,
+    nodes: &mut Query<ConsoleNodeQuery>,
+    texts: &mut Query<ConsoleTextQuery>,
     markers: &mut OutputMarkerQuery<'_, '_>,
 ) {
     let output_text = console.visible_output_text();
@@ -80,13 +107,11 @@ fn selected_rects(
             console
                 .output_selected_range(start_line + row)
                 .filter(|range| range.end > range.start)
-                .map(|range| {
-                    (
-                        gutter_width + range.start as f32 * cell_width,
-                        row as f32 * line_height,
-                        (range.end - range.start) as f32 * cell_width,
-                        line_height,
-                    )
+                .map(|range| HighlightRect {
+                    left: gutter_width + range.start as f32 * cell_width,
+                    top: row as f32 * line_height,
+                    width: (range.end - range.start) as f32 * cell_width,
+                    height: line_height,
                 })
         })
         .collect()
@@ -94,20 +119,20 @@ fn selected_rects(
 
 /// Applies highlight, output text and outline horizontal positions.
 fn update_output_nodes(
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
+    nodes: &mut Query<ConsoleNodeQuery>,
     rects: &[Option<HighlightRect>],
     gutter_width: f32,
 ) {
-    for (mut node, kind) in nodes.iter_mut() {
-        match *kind {
+    for mut item in nodes.iter_mut() {
+        match *item.kind {
             ConsoleNodeKind::Highlight { index } => {
-                update_output_highlight(&mut node, index, rects);
+                update_output_highlight(&mut item.node, index, rects);
             }
-            ConsoleNodeKind::OutputText => node.left = Val::Px(gutter_width),
+            ConsoleNodeKind::OutputText => item.node.left = Val::Px(gutter_width),
             ConsoleNodeKind::OutputOutline { index } => {
                 let offset = layout::outline_offset(index);
-                node.left = Val::Px(gutter_width + offset.x);
-                node.top = Val::Px(offset.y);
+                item.node.left = Val::Px(gutter_width + offset.x);
+                item.node.top = Val::Px(offset.y);
             }
             _ => {}
         }
@@ -116,17 +141,17 @@ fn update_output_nodes(
 
 /// Applies one pooled output selection highlight's geometry.
 fn update_output_highlight(node: &mut Node, index: usize, rects: &[Option<HighlightRect>]) {
-    let Some(Some((left, top, width, height))) = rects.get(index) else {
+    let Some(Some(rect)) = rects.get(index) else {
         node.display = Display::None;
 
         return;
     };
 
     node.display = Display::Flex;
-    node.left = Val::Px(*left);
-    node.top = Val::Px(*top);
-    node.width = Val::Px(*width);
-    node.height = Val::Px(*height);
+    node.left = Val::Px(rect.left);
+    node.top = Val::Px(rect.top);
+    node.width = Val::Px(rect.width);
+    node.height = Val::Px(rect.height);
 }
 
 /// Positions and colors the pooled command-status circles in the gutter.
@@ -138,18 +163,18 @@ fn update_output_markers(
     cell_width: f32,
     line_height: f32,
 ) {
-    for (mut node, mut background, marker) in markers.iter_mut() {
-        if marker.row >= visible {
-            node.display = Display::None;
+    for mut item in markers.iter_mut() {
+        if item.marker.row >= visible {
+            item.node.display = Display::None;
 
             continue;
         }
 
-        let kind = console.output_marker(start_line + marker.row);
+        let kind = console.output_marker(start_line + item.marker.row);
         update_output_marker(
-            &mut node,
-            &mut background,
-            marker.row,
+            &mut item.node,
+            &mut item.background,
+            item.marker.row,
             kind,
             cell_width,
             line_height,

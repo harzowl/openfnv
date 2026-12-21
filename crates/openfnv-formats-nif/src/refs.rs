@@ -20,9 +20,25 @@ pub(crate) fn read_object_net(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<()> 
     Ok(())
 }
 
+/// Three little-endian floats read from one cursor position.
+pub(crate) struct Components {
+    /// X axis component read first from the cursor.
+    pub(crate) x: f32,
+
+    /// Y axis component read after X.
+    pub(crate) y: f32,
+
+    /// Z axis component read after Y.
+    pub(crate) z: f32,
+}
+
 /// Reads three little-endian floats as named components.
-pub(crate) fn read_components(cursor: &mut Cursor<'_>) -> Result<(f32, f32, f32)> {
-    Ok((cursor.f32()?, cursor.f32()?, cursor.f32()?))
+pub(crate) fn read_components(cursor: &mut Cursor<'_>) -> Result<Components> {
+    Ok(Components {
+        x: cursor.f32()?,
+        y: cursor.f32()?,
+        z: cursor.f32()?,
+    })
 }
 
 /// Reads a block reference; `u32::MAX` and out-of-range indices are rejected.

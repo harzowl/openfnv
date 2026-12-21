@@ -8,7 +8,7 @@ use openfnv_core::{Direction, Extents, GameUnits, GameUnitsPerSecond, Position};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_position};
+use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_point};
 
 /// Game units per Havok unit in the retail executable.
 const HAVOK_UNIT: f32 = 6.999_125_7;
@@ -203,6 +203,15 @@ pub struct CharacterState {
     pub vertical_velocity: f32,
 }
 
+/// One collider returned by a shape cast together with its impact data.
+pub(crate) struct ColliderCastHit {
+    /// Collider that stopped the cast.
+    pub(crate) handle: ColliderHandle,
+
+    /// Rapier impact geometry and time of impact for that collider.
+    pub(crate) hit: ShapeCastHit,
+}
+
 /// Builds the query filter that skips the character capsule and sensors.
 pub(crate) fn character_query_filter(character: &Character) -> QueryFilter<'static> {
     QueryFilter::default()
@@ -269,7 +278,7 @@ impl PhysicsWorld {
     pub fn add_character(&mut self, position: Position, config: CharacterConfig) -> Character {
         let body = self.bodies.insert(
             RigidBodyBuilder::kinematic_position_based()
-                .translation(to_rapier_position(position))
+                .translation(to_rapier_point(position))
                 .build(),
         );
         let collider = self.colliders.insert_with_parent(
@@ -311,7 +320,7 @@ impl PhysicsWorld {
         direction: Vector,
         shape: &dyn Shape,
         options: ShapeCastOptions,
-    ) -> Option<(ColliderHandle, ShapeCastHit)> {
+    ) -> Option<ColliderCastHit> {
         let predicate = |handle: ColliderHandle, _: &Collider| !ignored.contains(&handle);
         let filter = character_query_filter(character).predicate(&predicate);
         let pipeline = self.broad_phase.as_query_pipeline(
@@ -320,13 +329,14 @@ impl PhysicsWorld {
             &self.colliders,
             filter,
         );
+        let (handle, hit) = pipeline.cast_shape(start, direction, shape, options)?;
 
-        pipeline.cast_shape(start, direction, shape, options)
+        Some(ColliderCastHit { handle, hit })
     }
 
     /// Teleports a character and clears its velocity and support.
     pub fn teleport_character(&mut self, character: &mut Character, position: Position) {
-        let target = to_rapier_position(position);
+        let target = to_rapier_point(position);
 
         if let Some(body) = self.bodies.get_mut(character.body) {
             body.set_translation(target, true);
@@ -345,9 +355,8 @@ impl PhysicsWorld {
     #[must_use]
     pub fn character_position(&self, character: &Character) -> Option<Position> {
         let body = self.bodies.get(character.body)?;
-        let position = from_rapier_point(body.translation());
 
-        Some(Position::new(position[0], position[1], position[2]))
+        Some(from_rapier_point(body.translation()))
     }
 
     /// Returns whether a ray from a game-space point along a direction hits static collision.
@@ -363,7 +372,7 @@ impl PhysicsWorld {
         let Some(direction) = to_rapier_direction(direction) else {
             return false;
         };
-        let ray = Ray::new(to_rapier_position(origin), direction);
+        let ray = Ray::new(to_rapier_point(origin), direction);
         let pipeline = self.character_query_pipeline(character);
 
         pipeline.cast_ray(&ray, f32::INFINITY, true).is_some()

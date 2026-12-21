@@ -42,15 +42,16 @@ pub struct SkyShader {
 impl Nif {
     /// Parses a `SkyShaderProperty`; returns `None` for another block type.
     pub fn parse_sky_shader(&self, block: Block) -> Result<Option<SkyShader>> {
-        let Some((mut cursor, header)) =
-            read_shader_block(self, block, BlockKind::SkyShaderProperty)?
+        let Some(shader_block) = read_shader_block(self, block, BlockKind::SkyShaderProperty)?
         else {
             return Ok(None);
         };
+        let mut cursor = shader_block.cursor;
+        let header = shader_block.header;
 
         let sky_type = cursor.u32()?;
-        let (raw, offset) = cursor.string_u32()?;
-        let texture = decode_text(raw, offset)?;
+        let encoded = cursor.string_u32()?;
+        let texture = decode_text(encoded.bytes, encoded.prefix_offset)?;
         let kind = cursor.u32()?;
 
         Ok(Some(SkyShader {

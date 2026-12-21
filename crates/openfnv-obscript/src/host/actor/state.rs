@@ -52,8 +52,8 @@ impl ActorStateEditHost for HostAdapter<'_> {
         let mut actors: Vec<FormId> = self
             .world
             .references()
-            .filter_map(|(_, reference)| {
-                let form = self.world.form_data(reference.form())?.id();
+            .filter_map(|entry| {
+                let form = self.world.form_data(entry.reference.form())?.id();
 
                 target_is_actor(self.world, form).then_some(form)
             })
@@ -80,7 +80,7 @@ impl ActorStateEditHost for HostAdapter<'_> {
         state.cause_of_death = None;
         state.unconscious = false;
 
-        for value in condition_values() {
+        for &value in condition_values() {
             state.layers(value).damage = 0.0;
         }
 

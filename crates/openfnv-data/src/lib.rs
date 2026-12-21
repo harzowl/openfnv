@@ -8,6 +8,7 @@
 
 mod bytes;
 mod error;
+mod field;
 mod records;
 mod rotation;
 mod signature;
@@ -17,6 +18,7 @@ mod transform;
 mod tests;
 
 pub use error::{DataError, Result};
+pub use field::RecordField;
 pub use openfnv_core::{
     Acceleration, ByteRgba, Degrees, Direction, Extents, GameTime, GameUnits, GameUnitsPerSecond,
     Offset, PlanarDirection, Position, Radians, Seconds, TextureCoordinate, Velocity,
@@ -37,7 +39,7 @@ pub use records::image_space::{
 pub use records::item::{ContainerEntry, Item, ItemKind};
 pub use records::landscape::{
     AlphaLayer, BaseLayer, ColorGrid, HeightGrid, Landscape, LandscapeFlags, NormalGrid, Quadrant,
-    VertexWeight,
+    QuadrantStart, VertexWeight,
 };
 pub use records::leveled_item::{LeveledItem, LeveledItemEntry};
 pub use records::message::Message;

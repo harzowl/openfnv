@@ -3,14 +3,16 @@
 use openfnv_core::FormId;
 use openfnv_data::RecordKind;
 use openfnv_formats_esm::{PluginLibrary, PluginRecordSource, RecordInfo};
-use openfnv_world::{CellHandle, World};
+use openfnv_world::World;
 
 use crate::LoadStats;
 use crate::error::{LoadError, Result};
 use crate::loader::components;
 use crate::loader::group;
 
-use super::{DecodedBatch, DecodedPayload, DeferredCells, DeferredKind, DeferredRecord};
+use super::{
+    DecodedBatch, DecodedPayload, DeferredCells, DeferredKind, DeferredLoad, DeferredRecord,
+};
 
 /// Resolves a file-local FormID using a library and plugin index.
 fn resolve_library(library: &PluginLibrary, plugin: usize, id: FormId) -> Result<FormId> {
@@ -22,31 +24,29 @@ fn resolve_library(library: &PluginLibrary, plugin: usize, id: FormId) -> Result
     ))
 }
 
-/// Resolves the cell handle and resolved FormID owning a child record.
-fn cell_of_library(
+/// Resolves and validates the cell FormID owning a child record.
+fn cell_id_of_library(
     plugin: &openfnv_formats_esm::Plugin,
     library: &PluginLibrary,
     plugin_index: usize,
     world: &World,
     id: FormId,
     group_index: Option<usize>,
-) -> Result<(CellHandle, FormId)> {
+) -> Result<FormId> {
     let cell_label = group::cell(plugin.groups(), group_index)
         .ok_or(LoadError::MissingCellGroup { record: id })?;
     let cell_id = resolve_library(library, plugin_index, cell_label)?;
-    let cell = world
+
+    world
         .cell_by_id(cell_id)
         .ok_or(LoadError::MissingCell { cell: cell_id })?;
 
-    Ok((cell, cell_id))
+    Ok(cell_id)
 }
 
 impl DeferredCells {
     /// Indexes the library eagerly while recording per-cell payload ranges.
-    pub(crate) fn load_library(
-        library: PluginLibrary,
-        world: &mut World,
-    ) -> Result<(Self, LoadStats)> {
+    pub(crate) fn load_library(library: PluginLibrary, world: &mut World) -> Result<DeferredLoad> {
         let _span = tracing::info_span!("load_plugins").entered();
         let plugin_count = library.len();
         let mut deferred = Self::new(library);
@@ -80,7 +80,10 @@ impl DeferredCells {
             "cell payload deferred"
         );
 
-        Ok((deferred, stats))
+        Ok(DeferredLoad {
+            cells: deferred,
+            stats,
+        })
     }
 
     /// Scans one plugin body's shared components and queues landscapes.
@@ -100,8 +103,8 @@ impl DeferredCells {
             match kind {
                 kind if kind.is_reference() => {}
                 RecordKind::Landscape => {
-                    let (_, cell_id) =
-                        cell_of_library(plugin, &self.library, index, world, id, info.group)?;
+                    let cell_id =
+                        cell_id_of_library(plugin, &self.library, index, world, id, info.group)?;
                     self.record_landscape(index, *info, cell_id, id);
                 }
                 _ => crate::loader::Loader::load_component(
@@ -130,8 +133,7 @@ impl DeferredCells {
             }
 
             let id = resolve_library(&self.library, index, info.form_id)?;
-            let (_, cell_id) =
-                cell_of_library(plugin, &self.library, index, world, id, info.group)?;
+            let cell_id = cell_id_of_library(plugin, &self.library, index, world, id, info.group)?;
             let persistent = group::persistent(plugin.groups(), info.group);
             self.record_reference(index, *info, cell_id, id, persistent);
         }
@@ -164,16 +166,16 @@ impl DeferredCells {
     /// Validates and applies one decoded batch atomically, committing stats on success.
     pub(super) fn apply_decoded(&mut self, world: &mut World, batch: DecodedBatch) -> Result<()> {
         let _span = tracing::trace_span!("apply_cell_payload").entered();
-        let (references, skipped_references) = self.validate_payloads(world, &batch.payloads)?;
+        let counts = self.validate_payloads(world, &batch.payloads)?;
         let landscapes = self.apply_payloads(world, batch.payloads)?;
-        self.stats.references += references;
+        self.stats.references += counts.references;
         self.stats.landscapes += landscapes;
-        self.stats.skipped_references += batch.skipped_references + skipped_references;
+        self.stats.skipped_references += batch.skipped_references + counts.skipped_references;
         self.stats.skipped_landscapes += batch.skipped_landscapes;
         tracing::trace!(
-            references,
+            references = counts.references,
             landscapes,
-            skipped_references = batch.skipped_references + skipped_references,
+            skipped_references = batch.skipped_references + counts.skipped_references,
             skipped_landscapes = batch.skipped_landscapes,
             "cell payload applied"
         );
@@ -182,13 +184,8 @@ impl DeferredCells {
     }
 
     /// Validates every decoded payload before mutating the world.
-    fn validate_payloads(
-        &self,
-        world: &World,
-        payloads: &[DecodedPayload],
-    ) -> Result<(usize, usize)> {
-        let mut references = 0usize;
-        let mut skipped = 0usize;
+    fn validate_payloads(&self, world: &World, payloads: &[DecodedPayload]) -> Result<LoadStats> {
+        let mut counts = LoadStats::default();
 
         for payload in payloads {
             match payload {
@@ -212,15 +209,15 @@ impl DeferredCells {
                     }
 
                     if self.reference_available(world, *plugin, data.base) {
-                        references += 1;
+                        counts.references += 1;
                     } else {
-                        skipped += 1;
+                        counts.skipped_references += 1;
                     }
                 }
             }
         }
 
-        Ok((references, skipped))
+        Ok(counts)
     }
 
     /// Applies validated payloads, returning the placed landscape count.

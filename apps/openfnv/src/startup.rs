@@ -137,8 +137,17 @@ fn archive_reason(source: &BsaError) -> String {
     }
 }
 
+/// World and archive source opened from one startup settings snapshot.
+pub(crate) struct LoadedWorld {
+    /// Startup world containing the loaded plugin records and cells.
+    pub(crate) startup: StartupWorld,
+
+    /// Archive source used for models, textures and other game assets.
+    pub(crate) assets: AssetSource,
+}
+
 /// Opens the startup plugin set and game archives, deferring session start.
-pub(crate) fn load_world(settings: &Settings) -> Result<(StartupWorld, AssetSource), StartupError> {
+pub(crate) fn load_world(settings: &Settings) -> Result<LoadedWorld, StartupError> {
     let data_dir = settings.paths.game_data_dir.clone();
     let base_path = data_dir.join(BASE_PLUGIN);
     Plugin::open_header(&base_path).map_err(|source| StartupError::Plugin {
@@ -152,19 +161,20 @@ pub(crate) fn load_world(settings: &Settings) -> Result<(StartupWorld, AssetSour
     let plugin_names: Vec<String> = library.names().map(str::to_string).collect();
     let mut world = World::new();
 
-    let (cells, _stats) = Loader::load_library_deferred(library, &mut world).map_err(|source| {
+    let loaded = Loader::load_library_deferred(library, &mut world).map_err(|source| {
         StartupError::Load {
             plugins: "the installed plugin set",
             source,
         }
     })?;
+    let cells = loaded.cells;
 
     let assets = AssetSource::open_with_plugins(&data_dir, plugin_names.clone())
         .map_err(|source| StartupError::Assets { source })?;
     let half_extents = player_bound(&assets);
     let startup = StartupWorld::new(world, cells, plugin_names, half_extents);
 
-    Ok((startup, assets))
+    Ok(LoadedWorld { startup, assets })
 }
 
 /// Opens the startup plugin set, world session and game archives.
@@ -174,12 +184,13 @@ pub(crate) fn open(
     cell: FormId,
     cell_radius: i32,
 ) -> Result<(Session, AssetSource), StartupError> {
-    let (startup, assets) = load_world(settings)?;
-    let session = startup
+    let loaded = load_world(settings)?;
+    let session = loaded
+        .startup
         .start_session(cell, cell_radius)
         .map_err(|source| StartupError::Session { source })?;
 
-    Ok((session, assets))
+    Ok((session, loaded.assets))
 }
 
 #[cfg(test)]

@@ -1,10 +1,12 @@
 //! Bevy asset conversion from extracted scene data.
 
+use crate::math::shader_vec4;
 use openfnv_core::{Direction, Offset, Position, Rgba};
 
 use crate::Vertex;
 use crate::material::RenderMaterial;
 use crate::material::world::{CoverageMode, WorldAlphaPolicy, WorldMaterial};
+use crate::scene::mesh::{insert_vec4_attribute, triangle_mesh};
 use crate::scene::world::{SceneMesh, TerrainSurface};
 use crate::state::{BlendMode, Compare, CullMode, ShaderModel};
 use crate::terrain::material::{
@@ -13,7 +15,7 @@ use crate::terrain::material::{
 };
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{Image, ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
-use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use bevy::mesh::{Mesh, MeshVertexAttribute};
 use bevy::pbr::StandardMaterial;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, Face, TextureDimension, TextureFormat};
@@ -28,25 +30,50 @@ pub(crate) fn mesh_from_scene(scene: &SceneMesh) -> Option<Mesh> {
     if let Some(terrain) = &scene.terrain {
         let vertex_count = scene.vertices.len();
 
-        mesh.insert_attribute(
+        insert_terrain_weight_channel(
+            &mut mesh,
             ATTRIBUTE_TERRAIN_WEIGHTS_0,
-            terrain_weight_channel(terrain, vertex_count, 0),
+            terrain,
+            vertex_count,
+            0,
         );
-        mesh.insert_attribute(
+        insert_terrain_weight_channel(
+            &mut mesh,
             ATTRIBUTE_TERRAIN_WEIGHTS_1,
-            terrain_weight_channel(terrain, vertex_count, 4),
+            terrain,
+            vertex_count,
+            4,
         );
-        mesh.insert_attribute(
+        insert_terrain_weight_channel(
+            &mut mesh,
             ATTRIBUTE_TERRAIN_WEIGHTS_2,
-            terrain_weight_channel(terrain, vertex_count, 8),
+            terrain,
+            vertex_count,
+            8,
         );
-        mesh.insert_attribute(
+        insert_terrain_weight_channel(
+            &mut mesh,
             ATTRIBUTE_TERRAIN_WEIGHTS_3,
-            terrain_weight_channel(terrain, vertex_count, 12),
+            terrain,
+            vertex_count,
+            12,
         );
     }
 
     Some(mesh)
+}
+
+/// Inserts one packed four-layer terrain weight channel into a mesh.
+fn insert_terrain_weight_channel(
+    mesh: &mut Mesh,
+    attribute: MeshVertexAttribute,
+    terrain: &TerrainSurface,
+    vertex_count: usize,
+    offset: usize,
+) {
+    let channel = terrain_weight_channel(terrain, vertex_count, offset);
+
+    insert_vec4_attribute(mesh, attribute, &channel);
 }
 
 /// Packs one four-layer terrain weight channel for every vertex.
@@ -54,26 +81,31 @@ fn terrain_weight_channel(
     terrain: &TerrainSurface,
     vertex_count: usize,
     offset: usize,
-) -> Vec<[f32; 4]> {
+) -> Vec<Vec4> {
     let layer_count = terrain.layers.len();
 
     (0..vertex_count)
         .map(|vertex| {
-            let mut values = [0.0f32; 4];
-
-            for (component, value) in values.iter_mut().enumerate() {
+            let layer_weight = |component: usize| {
                 let layer = offset + component;
 
                 if layer < layer_count {
-                    *value = terrain
+                    terrain
                         .weights
                         .get(vertex * layer_count + layer)
                         .copied()
-                        .unwrap_or(0.0);
+                        .unwrap_or(0.0)
+                } else {
+                    0.0
                 }
-            }
+            };
 
-            values
+            shader_vec4(
+                layer_weight(0),
+                layer_weight(1),
+                layer_weight(2),
+                layer_weight(3),
+            )
         })
         .collect()
 }
@@ -92,22 +124,22 @@ pub(crate) fn mesh_from_vertices(
         return None;
     }
 
-    let positions: Vec<[f32; 3]> = vertices
+    let positions: Vec<Vec3> = vertices
         .iter()
         .map(|vertex| to_bevy(vertex.position))
         .collect();
-    let normals: Vec<[f32; 3]> = vertices
+    let normals: Vec<Vec3> = vertices
         .iter()
         .map(|vertex| to_bevy_direction(vertex.normal))
         .collect();
-    let uvs: Vec<[f32; 2]> = vertices
+    let uvs: Vec<Vec2> = vertices
         .iter()
-        .map(|vertex| [vertex.uv.x, vertex.uv.y])
+        .map(|vertex| Vec2::new(vertex.uv.x, vertex.uv.y))
         .collect();
-    let colors: Vec<[f32; 4]> = vertices
+    let colors: Vec<Vec4> = vertices
         .iter()
         .map(|vertex| color(vertex.color))
-        .map(|value| [value.red, value.green, value.blue, value.alpha])
+        .map(|value| shader_vec4(value.red, value.green, value.blue, value.alpha))
         .collect();
 
     Some(triangle_mesh(positions, normals, uvs, colors, indices))
@@ -115,28 +147,7 @@ pub(crate) fn mesh_from_vertices(
 
 /// Returns an empty triangle-list mesh with default render asset usage.
 pub(crate) fn triangle_mesh_shell() -> Mesh {
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    )
-}
-
-/// Builds a triangle-list mesh from position, normal, UV and colour buffers.
-pub(crate) fn triangle_mesh(
-    positions: Vec<[f32; 3]>,
-    normals: Vec<[f32; 3]>,
-    uvs: Vec<[f32; 2]>,
-    colors: Vec<[f32; 4]>,
-    indices: &[u32],
-) -> Mesh {
-    let mut mesh = crate::scene::assets::triangle_mesh_shell();
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-    mesh.insert_indices(Indices::U32(indices.to_vec()));
-
-    mesh
+    crate::scene::mesh::triangle_list_mesh()
 }
 
 /// Builds an empty scene mesh carrying one NIF material for asset conversion.
@@ -393,35 +404,28 @@ fn texture_format(format: PixelFormat, srgb: bool) -> Option<TextureFormat> {
 }
 
 /// Swaps game Z-up axes into Bevy's Y-up frame.
-fn game_to_bevy(x: f32, y: f32, z: f32) -> [f32; 3] {
-    [x, z, -y]
-}
-
-/// Swaps Bevy Y-up axes into the game's Z-up frame.
-fn bevy_to_game(values: [f32; 3]) -> (f32, f32, f32) {
-    (values[0], -values[2], values[1])
+fn game_to_bevy(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3::new(x, z, -y)
 }
 
 /// Converts a game-space point to Bevy's Y-up frame.
 ///
 /// The axis swap matches the one the physics world applies to Rapier.
-pub(crate) fn to_bevy(point: Position) -> [f32; 3] {
+pub(crate) fn to_bevy(point: Position) -> Vec3 {
     game_to_bevy(point.x, point.y, point.z)
 }
 
 /// Converts a game-space offset to Bevy's Y-up frame.
-pub(crate) fn to_bevy_offset(offset: Offset) -> [f32; 3] {
+pub(crate) fn to_bevy_offset(offset: Offset) -> Vec3 {
     game_to_bevy(offset.x, offset.y, offset.z)
 }
 
 /// Converts a game-space direction to Bevy's Y-up frame.
-pub(crate) fn to_bevy_direction(direction: Direction) -> [f32; 3] {
+pub(crate) fn to_bevy_direction(direction: Direction) -> Vec3 {
     game_to_bevy(direction.x, direction.y, direction.z)
 }
 
 /// Converts a Bevy Y-up direction back to game-space axes.
-pub(crate) fn from_bevy_direction(direction: [f32; 3]) -> Direction {
-    let (x, y, z) = bevy_to_game(direction);
-
-    Direction::new(x, y, z)
+pub(crate) fn from_bevy_direction(direction: Vec3) -> Direction {
+    Direction::new(direction.x, -direction.z, direction.y)
 }

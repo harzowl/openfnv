@@ -10,11 +10,13 @@ use openfnv_core::FormId;
 use super::extract::PreparedLodChunk;
 use super::material::TerrainLodMaterial;
 use super::settings::DlodSettings;
-use super::tree::LodNodeKey;
+use super::tree::{LodNodeKey, TextureCorner};
 
 mod objects;
 mod update;
 
+#[cfg(test)]
+pub(crate) use objects::ObjectBlockSegments;
 pub(crate) use objects::{ObjectLodStream, stream_object_lod};
 pub(crate) use update::{
     TerrainLodNoise, load_terrain_lod_noise, poll_terrain_lod, stream_terrain_lod,
@@ -77,7 +79,7 @@ struct FadeState {
     since: f32,
 
     /// Corner of this quarter in its parent's texture.
-    offset: [f32; 2],
+    offset: TextureCorner,
 
     /// Parent diffuse map sampled while the quarter fades in.
     parent_diffuse: Option<Handle<Image>>,

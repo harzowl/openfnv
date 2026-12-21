@@ -276,23 +276,23 @@ pub(crate) mod option_transform {
         S: Serializer,
     {
         match value {
-            Some(transform) => serializer.serialize_some(&TransformValue(*transform)),
+            Some(transform) => serializer.serialize_some(&TransformValue { value: *transform }),
             None => serializer.serialize_none(),
         }
     }
 
     /// Helper wrapper that delegates to the flat transform adapter.
-    struct TransformValue(
-        /// Wrapped transform value.
-        Transform,
-    );
+    struct TransformValue {
+        /// Wrapped transform value written to the flat wire map.
+        value: Transform,
+    }
 
     impl serde::Serialize for TransformValue {
         fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
         where
             S: Serializer,
         {
-            super::transform::serialize(&self.0, serializer)
+            super::transform::serialize(&self.value, serializer)
         }
     }
 
@@ -303,14 +303,14 @@ pub(crate) mod option_transform {
     {
         let value = Option::<TransformValueOwned>::deserialize(deserializer)?;
 
-        Ok(value.map(|entry| entry.0))
+        Ok(value.map(|entry| entry.value))
     }
 
     /// Owned transform wrapper for optional deserialization.
-    struct TransformValueOwned(
+    struct TransformValueOwned {
         /// Owned transform value read from the wire.
-        Transform,
-    );
+        value: Transform,
+    }
 
     impl<'de> Deserialize<'de> for TransformValueOwned {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -319,7 +319,7 @@ pub(crate) mod option_transform {
         {
             let value = super::transform::deserialize(deserializer)?;
 
-            Ok(Self(value))
+            Ok(Self { value })
         }
     }
 }

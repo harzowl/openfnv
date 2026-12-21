@@ -68,14 +68,17 @@ impl CollisionFilter {
 /// Havok's group filter table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupFilter {
-    /// One 32-bit layer mask per table row.
-    table: [u32; LAYER_COUNT],
+    /// One 32-bit layer mask per table row, always `LAYER_COUNT` entries long.
+    ///
+    /// Row `n` holds the enabled collision bits enabled for layer `n`; entries
+    /// are never added or removed after construction.
+    table: Vec<u32>,
 }
 
 impl Default for GroupFilter {
     fn default() -> Self {
         Self {
-            table: [u32::MAX; LAYER_COUNT],
+            table: vec![u32::MAX; LAYER_COUNT],
         }
     }
 }
@@ -114,7 +117,9 @@ impl GroupFilter {
         let row = (first & TABLE_MASK) as usize;
         let column = second & TABLE_MASK;
 
-        self.table[row] & (1 << column) != 0
+        self.table
+            .get(row)
+            .is_some_and(|mask| mask & (1 << column) != 0)
     }
 
     /// Disables collisions between two table layers in both directions.

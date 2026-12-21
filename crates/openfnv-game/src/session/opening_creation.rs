@@ -149,7 +149,7 @@ impl Session {
         let Some(OpeningModal::Traits { modal }) = self.opening_ui.modal.as_ref() else {
             return false;
         };
-        let Some(form) = modal.eligible.get(modal.row).map(|(form, _)| *form) else {
+        let Some(form) = modal.eligible.get(modal.row).map(|option| option.form) else {
             return false;
         };
 

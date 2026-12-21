@@ -107,7 +107,8 @@ fn build_quadrant(
     layers: Vec<FormId>,
     weights: Vec<f32>,
 ) -> TerrainMesh {
-    let (start_column, start_row) = quadrant.start();
+    let start = quadrant.start();
+    let (start_column, start_row) = (start.column, start.row);
     let cell_size = CellGrid::world_size().value();
     let spacing = HeightGrid::sample_spacing().value();
     let side = Quadrant::sample_side();

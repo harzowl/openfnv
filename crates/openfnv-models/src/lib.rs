@@ -14,7 +14,7 @@ pub mod transform;
 
 pub use actor::{BoneRotation, SkinnedVertices, pose_part_nodes, skin_mesh_vertices};
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
-pub use collision::shapes::{LocalColliders, LocalShape};
+pub use collision::shapes::{LocalCollider, LocalColliders, LocalShape};
 pub use collision::{
     ColliderShape, CollisionCache, CollisionCacheMetrics, CollisionChunkSnapshot,
     CollisionWindowSnapshot, StaticCollider, colliders_for_reference, colliders_from_placements,

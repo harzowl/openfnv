@@ -29,9 +29,11 @@ pub(super) fn parse_system(
     let Some(kind) = nif.block_kind(block) else {
         return Ok(None);
     };
-    let (object, mut cursor) = nif.read_object_prefix(block)?;
-    let (world_space, modifier_refs) = read_system_tail(nif, &mut cursor)?;
-    let modifiers = collect_modifiers(nif, &modifier_refs)?;
+    let prefix = nif.read_object_prefix(block)?;
+    let object = prefix.object;
+    let mut cursor = prefix.cursor;
+    let tail = read_system_tail(nif, &mut cursor)?;
+    let modifiers = collect_modifiers(nif, &tail.modifier_refs)?;
     let Some(controller) = interpolator::first_emitter_controller(nif, object.controller)? else {
         return Ok(None);
     };
@@ -40,7 +42,7 @@ pub(super) fn parse_system(
     else {
         return Ok(None);
     };
-    let world = if world_space {
+    let world = if tail.world_space {
         PrecipitationTransform::scaled(candidate.world.scale)
     } else {
         candidate.world
@@ -68,7 +70,7 @@ pub(super) fn parse_system(
         gravity,
         grow_fade,
         placement: world,
-        world_space,
+        world_space: tail.world_space,
         template,
     }))
 }
@@ -114,8 +116,17 @@ fn build_emitter(
     }))
 }
 
+/// Shape tail marker state and modifier references decoded from a particle system.
+struct SystemTail {
+    /// Whether the system resets its world transform while running.
+    world_space: bool,
+
+    /// Modifier block references in serialized list order.
+    modifier_refs: Vec<u32>,
+}
+
 /// Reads the shape tail, world-space flag and modifier list.
-fn read_system_tail(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<(bool, Vec<u32>)> {
+fn read_system_tail(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<SystemTail> {
     let _data = optional_ref(cursor, nif)?;
     let _skin = optional_ref(cursor, nif)?;
     let material_count = cursor.u32()? as usize;
@@ -129,15 +140,27 @@ fn read_system_tail(nif: &Nif, cursor: &mut Cursor<'_>) -> Result<(bool, Vec<u32
     let _active_material = cursor.u32()?;
     let _needs_update = cursor.u8()?;
     let world_space = cursor.u8()? != 0;
-    let modifiers = read_optional_refs(nif, cursor)?;
+    let modifier_refs = read_optional_refs(nif, cursor)?;
 
-    Ok((world_space, modifiers))
+    Ok(SystemTail {
+        world_space,
+        modifier_refs,
+    })
+}
+
+/// Named emitter modifier before matching against an emitter controller.
+struct NamedEmitter {
+    /// Modifier name from the string table, used by emitter controllers.
+    name: Option<String>,
+
+    /// Decoded emitter scalar parameters and volume shape.
+    emitter: RawEmitter,
 }
 
 /// Modifier data gathered in one pass over the system's modifier list.
 struct CollectedModifiers {
     /// Emitter modifiers in list order.
-    emitters: Vec<(Option<String>, RawEmitter)>,
+    emitters: Vec<NamedEmitter>,
 
     /// Initial speed of the first rotation modifier.
     rotation_speed: f32,
@@ -169,7 +192,10 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
         let active = parsed.active;
 
         match parsed.kind {
-            ParsedModifierKind::Emitter { emitter } => emitters.push((parsed.name, emitter)),
+            ParsedModifierKind::Emitter { emitter } => emitters.push(NamedEmitter {
+                name: parsed.name,
+                emitter,
+            }),
             ParsedModifierKind::Rotation { speed } if !seen_rotation => {
                 rotation_speed = speed;
                 seen_rotation = true;
@@ -279,13 +305,13 @@ fn mesh_from_refs(nif: &Nif, refs: &[u32]) -> Result<Option<PrecipitationMesh>> 
 
 /// Finds the emitter modifier named by the first emitter controller.
 fn emitter_for_controller(
-    emitters: Vec<(Option<String>, RawEmitter)>,
+    emitters: Vec<NamedEmitter>,
     modifier: Option<&str>,
 ) -> Option<RawEmitter> {
     emitters
         .into_iter()
-        .find(|(name, _)| name.as_deref() == modifier)
-        .map(|(_, emitter)| emitter)
+        .find(|entry| entry.name.as_deref() == modifier)
+        .map(|entry| entry.emitter)
 }
 
 /// Selects the template geometry for one system kind.

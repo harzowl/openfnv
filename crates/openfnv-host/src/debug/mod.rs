@@ -7,6 +7,7 @@ pub(crate) mod panel;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
+use crate::ui::NodeVisibilityQuery;
 use bevy::input::{ButtonInput, keyboard::KeyCode};
 use bevy::prelude::*;
 use openfnv_core::Seconds;
@@ -66,7 +67,7 @@ pub(crate) fn setup(mut commands: Commands) {
         ))
         .with_children(|parent| {
             parent.spawn((
-                Text::default(),
+                crate::ui::empty_text(),
                 crate::ui::font(16.0),
                 TextColor(Color::WHITE),
                 DebugText,
@@ -90,13 +91,13 @@ pub(crate) fn update(
     time: Res<Time>,
     host: Option<Res<SessionHost>>,
     mut ui: ResMut<DebugUi>,
-    mut roots: Query<(&mut Node, &mut Visibility), With<DebugOverlayRoot>>,
+    mut roots: Query<NodeVisibilityQuery, With<DebugOverlayRoot>>,
     mut text: Query<&mut Text, With<DebugText>>,
 ) {
     ui.update_fps(Seconds::new(time.delta_secs()));
 
-    if let Ok((mut node, mut visibility)) = roots.single_mut() {
-        crate::ui::set_visibility(ui.overlay_visible, &mut node, &mut visibility);
+    if let Ok(mut root) = roots.single_mut() {
+        crate::ui::set_visibility(ui.overlay_visible, &mut root.node, &mut root.visibility);
     }
 
     if !ui.overlay_visible {

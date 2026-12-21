@@ -5,7 +5,7 @@ use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
 use crate::character::Character;
-use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_position};
+use crate::world::{PhysicsWorld, from_rapier_point, to_rapier_direction, to_rapier_point};
 
 /// Upper bound on colliders returned by one sphere sweep.
 const MAX_SWEEP_HITS: usize = 128;
@@ -55,7 +55,7 @@ impl PhysicsWorld {
             return None;
         }
 
-        let ray = Ray::new(to_rapier_position(origin), direction);
+        let ray = Ray::new(to_rapier_point(origin), direction);
         let pipeline = self.character_query_pipeline(character);
         let (handle, distance) = pipeline.cast_ray(&ray, max_distance, true)?;
 
@@ -89,7 +89,7 @@ impl PhysicsWorld {
             return Vec::new();
         }
 
-        let start = Pose::from_translation(to_rapier_position(origin));
+        let start = Pose::from_translation(to_rapier_point(origin));
         let shape = Ball::new(radius.max(MIN_CAST_RADIUS));
         let mut excluded = Vec::new();
         let mut hits = Vec::new();
@@ -101,19 +101,19 @@ impl PhysicsWorld {
                 stop_at_penetration: true,
                 compute_impact_geometry_on_penetration: true,
             };
-            let Some((handle, hit)) =
+            let Some(cast) =
                 self.cast_shape_ignoring(character, &excluded, &start, direction, &shape, options)
             else {
                 break;
             };
 
-            excluded.push(handle);
+            excluded.push(cast.handle);
 
-            let point = from_rapier_point(hit.witness1);
+            let point = from_rapier_point(cast.hit.witness1);
             hits.push(SweepHit {
-                owner: self.collider_owner(handle),
-                point: Position::new(point[0], point[1], point[2]),
-                distance: hit.time_of_impact,
+                owner: self.collider_owner(cast.handle),
+                point,
+                distance: cast.hit.time_of_impact,
             });
         }
 

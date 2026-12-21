@@ -134,9 +134,9 @@ fn normal_startup_loads_honest_hearts_rain_script_when_available() {
         open(&settings, FormId::from_raw(0x000d_aebb), 2).expect("open installed plugins");
     let rain = session
         .with_world(|world| {
-            world.weather_records().find_map(|(form, weather)| {
-                (weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
-                    .then(|| world.form_data(form).map(|data| data.id()))
+            world.weather_records().find_map(|entry| {
+                (entry.weather.editor_id.as_deref() == Some("NVDLC02ZVRainWeather"))
+                    .then(|| world.form_data(entry.handle).map(|data| data.id()))
                     .flatten()
             })
         })

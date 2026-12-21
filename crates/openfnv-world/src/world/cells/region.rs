@@ -1,12 +1,31 @@
 //! Region lookup by world position.
 
-use openfnv_core::Position;
+use openfnv_core::{FormId, Position};
 use openfnv_data::{RecordKind, Region, RegionPoint};
 
 use crate::cell::CellHandle;
 use crate::error::Result;
 use crate::form::FormHandle;
 use crate::world::World;
+
+/// One region handle paired with its loaded region data.
+#[derive(Clone, Copy)]
+pub struct RegionHit<'a> {
+    /// Handle identifying the region in the form arena.
+    pub handle: FormHandle,
+
+    /// Loaded region data referenced by `handle`.
+    pub region: &'a Region,
+}
+
+/// Worldspace and planar point resolved for region containment checks.
+struct RegionQuery {
+    /// Resolved FormID of the worldspace whose regions are considered.
+    worldspace: FormId,
+
+    /// Planar point tested against region polygons.
+    point: RegionPoint,
+}
 
 impl World {
     /// Requires a `REGN` form.
@@ -33,7 +52,7 @@ impl World {
     #[must_use]
     pub fn region_at(&self, worldspace: FormHandle, point: Position) -> Option<&Region> {
         self.region_at_handle(worldspace, point)
-            .map(|(_, region)| region)
+            .map(|hit| hit.region)
     }
 
     /// Returns the highest-weight region handle and data at a point.
@@ -42,37 +61,35 @@ impl World {
         &self,
         worldspace: FormHandle,
         position: Position,
-    ) -> Option<(FormHandle, &Region)> {
-        let (worldspace_id, point) = self.region_query(worldspace, position)?;
+    ) -> Option<RegionHit<'_>> {
+        let query = self.region_query(worldspace, position)?;
 
-        self.highest_weight_region(worldspace_id, point, self.regions())
+        self.highest_weight_region(query.worldspace, query.point, self.regions())
     }
 
     /// Resolves a worldspace and point for region containment checks.
-    fn region_query(
-        &self,
-        worldspace: FormHandle,
-        position: Position,
-    ) -> Option<(openfnv_core::FormId, RegionPoint)> {
-        Some((
-            self.form_data(worldspace)?.id(),
-            RegionPoint {
+    fn region_query(&self, worldspace: FormHandle, position: Position) -> Option<RegionQuery> {
+        Some(RegionQuery {
+            worldspace: self.form_data(worldspace)?.id(),
+            point: RegionPoint {
                 x: position.x,
                 y: position.y,
             },
-        ))
+        })
     }
 
     /// Returns the highest-weight matching region from an ordered candidate list.
     fn highest_weight_region<'a>(
         &self,
-        worldspace_id: openfnv_core::FormId,
+        worldspace_id: FormId,
         point: RegionPoint,
-        regions: impl Iterator<Item = (FormHandle, &'a Region)>,
-    ) -> Option<(FormHandle, &'a Region)> {
+        regions: impl Iterator<Item = RegionHit<'a>>,
+    ) -> Option<RegionHit<'a>> {
         let mut best: Option<(FormHandle, &'a Region, f32)> = None;
 
-        for (handle, region) in regions {
+        for entry in regions {
+            let region = entry.region;
+
             if region.worldspace != Some(worldspace_id) || !region.contains(point) {
                 continue;
             }
@@ -80,11 +97,11 @@ impl World {
             let weight = region.weight(point);
 
             if weight > 0.0 && best.is_none_or(|(_, _, best_weight)| weight > best_weight) {
-                best = Some((handle, region, weight));
+                best = Some((entry.handle, region, weight));
             }
         }
 
-        best.map(|(handle, region, _)| (handle, region))
+        best.map(|(handle, region, _)| RegionHit { handle, region })
     }
 
     /// Returns the weather region selected by a cell's `XCLR` list at a point.
@@ -102,7 +119,7 @@ impl World {
         point: Position,
     ) -> Option<&Region> {
         self.cell_region_at_handle(cell, worldspace, point)
-            .map(|(_, region)| region)
+            .map(|hit| hit.region)
     }
 
     /// Returns imposter reference FormIDs from the cell's active regions.
@@ -116,7 +133,7 @@ impl World {
         cell: CellHandle,
         worldspace: FormHandle,
         position: Position,
-    ) -> Vec<openfnv_core::FormId> {
+    ) -> Vec<FormId> {
         let Some(cell) = self.cells.get(cell) else {
             return Vec::new();
         };
@@ -130,8 +147,8 @@ impl World {
         let mut references = Vec::new();
 
         for region_id in cell.regions() {
-            if let Some((_, region)) = self.containing_region(*region_id, worldspace_id, point) {
-                references.extend(region.imposter_refs.iter().copied());
+            if let Some(hit) = self.containing_region(*region_id, worldspace_id, point) {
+                references.extend(hit.region.imposter_refs.iter().copied());
             }
         }
 
@@ -142,15 +159,15 @@ impl World {
     /// the point.
     fn containing_region(
         &self,
-        region_id: openfnv_core::FormId,
-        worldspace_id: openfnv_core::FormId,
+        region_id: FormId,
+        worldspace_id: FormId,
         point: RegionPoint,
-    ) -> Option<(FormHandle, &Region)> {
+    ) -> Option<RegionHit<'_>> {
         let handle = self.form(region_id)?;
         let region = self.region_data(handle)?;
 
         (region.worldspace == Some(worldspace_id) && region.contains(point))
-            .then_some((handle, region))
+            .then_some(RegionHit { handle, region })
     }
 
     /// Returns the cell-selected region handle and data at a point.
@@ -160,19 +177,19 @@ impl World {
         cell: CellHandle,
         worldspace: FormHandle,
         position: Position,
-    ) -> Option<(FormHandle, &Region)> {
+    ) -> Option<RegionHit<'_>> {
         let cell = self.cells.get(cell)?;
-        let (worldspace_id, point) = self.region_query(worldspace, position)?;
-        let mut kept: Option<(FormHandle, &Region)> = None;
+        let query = self.region_query(worldspace, position)?;
+        let mut kept: Option<RegionHit<'_>> = None;
 
         for region_id in cell.regions().iter().rev() {
-            let Some((handle, region)) = self.containing_region(*region_id, worldspace_id, point)
+            let Some(hit) = self.containing_region(*region_id, query.worldspace, query.point)
             else {
                 continue;
             };
 
-            if kept.is_none_or(|(_, current)| weather_region_replaces(region, current)) {
-                kept = Some((handle, region));
+            if kept.is_none_or(|current| weather_region_replaces(hit.region, current.region)) {
+                kept = Some(hit);
             }
         }
 

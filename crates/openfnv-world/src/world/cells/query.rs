@@ -3,7 +3,7 @@
 use crate::cell::CellHandle;
 use crate::form::FormHandle;
 use crate::reference::ReferenceHandle;
-use crate::world::World;
+use crate::world::{GridKey, World};
 use openfnv_data::CellGrid;
 
 impl World {
@@ -13,7 +13,7 @@ impl World {
     pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
         self.cells
             .grid_cells
-            .get(&(Some(worldspace), x, y))
+            .get(&GridKey::new(Some(worldspace), x, y))
             .and_then(|cells| cells.first().copied())
     }
 
@@ -35,7 +35,7 @@ impl World {
 
         for x in grid.x.saturating_sub(radius)..=grid.x.saturating_add(radius) {
             for y in grid.y.saturating_sub(radius)..=grid.y.saturating_add(radius) {
-                if let Some(bucket) = self.cells.grid_cells.get(&(worldspace, x, y)) {
+                if let Some(bucket) = self.cells.grid_cells.get(&GridKey::new(worldspace, x, y)) {
                     for handle in bucket {
                         if self.cells.get(*handle).is_some() {
                             cells.push(*handle);
@@ -70,12 +70,16 @@ impl World {
                 .collect();
         };
         let space = cell.worldspace();
-        let [min_x, min_y, max_x, max_y] = window_bounds(origin, radius);
+        let bounds = window_bounds(origin, radius);
         let mut handles = Vec::new();
 
         for x in origin.x - radius..=origin.x + radius {
             for y in origin.y - radius..=origin.y + radius {
-                let Some(bucket) = self.references.reference_buckets.get(&(space, x, y)) else {
+                let Some(bucket) = self
+                    .references
+                    .reference_buckets
+                    .get(&GridKey::new(space, x, y))
+                else {
                     continue;
                 };
 
@@ -84,8 +88,10 @@ impl World {
                         continue;
                     };
                     let point = reference.data().transform.position;
-                    let inside =
-                        point.x >= min_x && point.x < max_x && point.y >= min_y && point.y < max_y;
+                    let inside = point.x >= bounds.min_x
+                        && point.x < bounds.max_x
+                        && point.y >= bounds.min_y
+                        && point.y < bounds.max_y;
 
                     if inside && self.reference_enabled(*handle) {
                         handles.push(*handle);
@@ -204,14 +210,29 @@ impl World {
     }
 }
 
+/// World-space limits covering the cells within `radius` of `grid`.
+struct WindowBounds {
+    /// Inclusive minimum world-space X coordinate of the window.
+    min_x: f32,
+
+    /// Inclusive minimum world-space Y coordinate of the window.
+    min_y: f32,
+
+    /// Exclusive maximum world-space X coordinate of the window.
+    max_x: f32,
+
+    /// Exclusive maximum world-space Y coordinate of the window.
+    max_y: f32,
+}
+
 /// World-space bounds covering the cells within `radius` of `grid`.
-fn window_bounds(grid: CellGrid, radius: i32) -> [f32; 4] {
+fn window_bounds(grid: CellGrid, radius: i32) -> WindowBounds {
     let size = CellGrid::world_size().value();
 
-    [
-        (grid.x - radius) as f32 * size,
-        (grid.y - radius) as f32 * size,
-        (grid.x + radius + 1) as f32 * size,
-        (grid.y + radius + 1) as f32 * size,
-    ]
+    WindowBounds {
+        min_x: (grid.x - radius) as f32 * size,
+        min_y: (grid.y - radius) as f32 * size,
+        max_x: (grid.x + radius + 1) as f32 * size,
+        max_y: (grid.y + radius + 1) as f32 * size,
+    }
 }

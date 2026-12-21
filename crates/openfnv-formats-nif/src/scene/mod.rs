@@ -54,10 +54,18 @@ impl Nif {
 
             let mut cursor = Cursor::start(self.block_body(extra));
             let _name = cursor.u32().ok()?;
-            let (x, y, z) = read_components(&mut cursor).ok()?;
-            let center = Position::new(x, y, z);
-            let (x, y, z) = read_components(&mut cursor).ok()?;
-            let half_extents = Extents::new(x, y, z);
+            let center_components = read_components(&mut cursor).ok()?;
+            let center = Position::new(
+                center_components.x,
+                center_components.y,
+                center_components.z,
+            );
+            let extents_components = read_components(&mut cursor).ok()?;
+            let half_extents = Extents::new(
+                extents_components.x,
+                extents_components.y,
+                extents_components.z,
+            );
 
             return Some(Bound {
                 center,
@@ -106,7 +114,9 @@ impl Nif {
             return Ok(None);
         }
 
-        let (object, mut cursor) = self.read_object_prefix(block)?;
+        let prefix = self.read_object_prefix(block)?;
+        let object = prefix.object;
+        let mut cursor = prefix.cursor;
         let child_count = cursor.u32()? as usize;
         cursor.ensure_count(child_count, REFERENCE_BYTES)?;
 

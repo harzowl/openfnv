@@ -1,6 +1,6 @@
 //! Speaker names and voice asset path resolution for active dialogue.
 
-use openfnv_core::{FormId, Position};
+use openfnv_core::{FormId, PlanarDirection, Position};
 use openfnv_data::Transform;
 use openfnv_world::World;
 
@@ -49,10 +49,10 @@ impl Session {
         let target = self.dialogue_actor_ground(line.target)?;
         let forward = horizontal_direction(speaker, target, self.dialogue_facing(line.speaker));
         let head = Position::new(speaker.x, speaker.y, speaker.z + DIALOGUE_HEAD_HEIGHT);
-        let side = (-forward.1, forward.0);
+        let side = PlanarDirection::new(-forward.y, forward.x);
         let eye = Position::new(
-            head.x + forward.0 * DIALOGUE_CAMERA_DISTANCE + side.0 * DIALOGUE_CAMERA_SIDE,
-            head.y + forward.1 * DIALOGUE_CAMERA_DISTANCE + side.1 * DIALOGUE_CAMERA_SIDE,
+            head.x + forward.x * DIALOGUE_CAMERA_DISTANCE + side.x * DIALOGUE_CAMERA_SIDE,
+            head.y + forward.y * DIALOGUE_CAMERA_DISTANCE + side.y * DIALOGUE_CAMERA_SIDE,
             head.z + DIALOGUE_CAMERA_RISE,
         );
         let target = Position::new(head.x, head.y, head.z - 6.0);
@@ -86,11 +86,11 @@ impl Session {
     }
 
     /// Returns the horizontal facing vector of a placed dialogue actor.
-    fn dialogue_facing(&self, actor: FormId) -> Option<(f32, f32)> {
+    fn dialogue_facing(&self, actor: FormId) -> Option<PlanarDirection> {
         let transform = self.dialogue_reference_transform(actor)?;
         let yaw = transform.rotation.yaw;
 
-        Some((-yaw.sin(), yaw.cos()))
+        Some(PlanarDirection::new(-yaw.sin(), yaw.cos()))
     }
 
     /// Resolves the active line's voice and lip-sync archive paths.
@@ -172,13 +172,13 @@ impl Session {
 fn horizontal_direction(
     speaker: Position,
     target: Position,
-    facing: Option<(f32, f32)>,
-) -> (f32, f32) {
-    if let Some((fx, fy)) = facing {
-        let length = (fx * fx + fy * fy).sqrt();
+    facing: Option<PlanarDirection>,
+) -> PlanarDirection {
+    if let Some(facing) = facing {
+        let length = (facing.x * facing.x + facing.y * facing.y).sqrt();
 
         if length > 1e-3 {
-            return (fx / length, fy / length);
+            return PlanarDirection::new(facing.x / length, facing.y / length);
         }
     }
 
@@ -187,17 +187,17 @@ fn horizontal_direction(
     let length = (dx * dx + dy * dy).sqrt();
 
     if length > 1e-3 {
-        (dx / length, dy / length)
+        PlanarDirection::new(dx / length, dy / length)
     } else {
-        (0.0, 1.0)
+        PlanarDirection::new(0.0, 1.0)
     }
 }
 
 /// Returns one loaded quest's editor ID by resolved form.
 fn quest_editor_id(world: &World, quest: FormId) -> Option<String> {
-    world.quests().find_map(|(handle, data)| {
-        (world.form_data(handle).map(|form| form.id()) == Some(quest))
-            .then(|| data.editor_id.clone())
+    world.quests().find_map(|entry| {
+        (world.form_data(entry.handle).map(|form| form.id()) == Some(quest))
+            .then(|| entry.quest.editor_id.clone())
             .flatten()
     })
 }

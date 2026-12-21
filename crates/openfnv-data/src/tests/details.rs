@@ -219,11 +219,11 @@ fn decodes_hair_and_eye_records() {
     );
     assert_eq!(eyes.flags, 1);
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"HAIR")),
+        RecordKind::from_signature(Signature::new(b'H', b'A', b'I', b'R')),
         Some(RecordKind::Hair)
     );
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"EYES")),
+        RecordKind::from_signature(Signature::new(b'E', b'Y', b'E', b'S')),
         Some(RecordKind::Eyes)
     );
 }

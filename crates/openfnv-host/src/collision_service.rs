@@ -87,6 +87,15 @@ struct CollisionSnapshot {
     colliders: CollisionWindowSnapshot,
 }
 
+/// Physics world and terrain statistics built from one collision snapshot.
+struct TerrainPhysics {
+    /// Physics world created from the snapshot gravity and terrain.
+    physics: PhysicsWorld,
+
+    /// Terrain triangle counts returned while adding snapshot terrain.
+    terrain: openfnv_game::TerrainAddStats,
+}
+
 /// Why a collision window snapshot could not be captured.
 enum SnapshotError {
     /// The worker observed cancellation while copying world state.
@@ -137,9 +146,11 @@ fn build_physics(
         radius = key.radius
     )
     .entered();
-    let Some((mut physics, terrain)) = terrain_physics(snapshot, cancel) else {
+    let Some(built) = terrain_physics(snapshot, cancel) else {
         return JobOutcome::Cancelled;
     };
+    let mut physics = built.physics;
+    let terrain = built.terrain;
     let cancelled = || cancel.is_cancelled();
     let Some(colliders) =
         cache.colliders_from_snapshot(&snapshot.colliders, assets, models, &cancelled)
@@ -182,10 +193,7 @@ fn build_physics(
 }
 
 /// Creates the physics world and adds snapshot terrain unless cancelled.
-fn terrain_physics(
-    snapshot: &CollisionSnapshot,
-    cancel: &CancelToken,
-) -> Option<(PhysicsWorld, openfnv_game::TerrainAddStats)> {
+fn terrain_physics(snapshot: &CollisionSnapshot, cancel: &CancelToken) -> Option<TerrainPhysics> {
     if cancel.is_cancelled() {
         return None;
     }
@@ -197,7 +205,7 @@ fn terrain_physics(
         return None;
     }
 
-    Some((physics, terrain))
+    Some(TerrainPhysics { physics, terrain })
 }
 
 /// Counts from adding extracted static collider shapes to one physics world.

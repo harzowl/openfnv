@@ -259,11 +259,11 @@ pub fn colliders_from_placements(
             continue;
         };
 
-        for (local, shape) in local_colliders {
+        for collider in local_colliders {
             result.push(place_shape(
                 placement.owner,
-                shape,
-                &multiply(&placement.transform, local),
+                &collider.shape,
+                &multiply(&placement.transform, &collider.transform),
             ));
         }
     }

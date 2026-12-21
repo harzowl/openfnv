@@ -9,6 +9,7 @@ use openfnv_world::World;
 use super::super::super::error::ScriptError;
 use super::super::super::state::SharedState;
 use super::PLAYER_REFERENCE;
+use crate::actor_state::ActorValueLayers;
 
 /// Actor form ID of the player base record in the retail master file.
 pub(crate) const PLAYER_BASE: FormId = FormId::from_raw(0x0000_0007);
@@ -138,7 +139,7 @@ pub(crate) fn base_value(world: &World, form: FormId, value: ActorValue) -> f32 
 }
 
 /// Returns current actor-value layers for one actor value.
-pub(crate) fn layers(shared: &SharedState, form: FormId, value: ActorValue) -> (f32, f32, f32) {
+pub(crate) fn layers(shared: &SharedState, form: FormId, value: ActorValue) -> ActorValueLayers {
     let state = shared.actors.get(&form);
     let base = state
         .and_then(|state| state.values.get(&value.index()))
@@ -150,14 +151,18 @@ pub(crate) fn layers(shared: &SharedState, form: FormId, value: ActorValue) -> (
         .map(|state| state.existing_layers(value).damage)
         .unwrap_or(0.0);
 
-    (base.unwrap_or(f32::NAN), permanent, damage)
+    ActorValueLayers {
+        base,
+        permanent,
+        damage,
+    }
 }
 
 /// Resolves the base layer, applying a runtime base override when present.
 fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: ActorValue) -> f32 {
-    let (base_override, _, _) = layers(shared, form, value);
-
-    if !base_override.is_nan() {
+    if let Some(base_override) = layers(shared, form, value).base
+        && !base_override.is_nan()
+    {
         return base_override;
     }
 
@@ -172,9 +177,9 @@ fn resolved_base(world: &World, shared: &SharedState, form: FormId, value: Actor
 
 /// Returns the current value after layers without applying the death rule.
 fn raw_current(world: &World, shared: &SharedState, form: FormId, value: ActorValue) -> f32 {
-    let (_, permanent, damage) = layers(shared, form, value);
+    let layers = layers(shared, form, value);
 
-    (resolved_base(world, shared, form, value) + permanent - damage).max(0.0)
+    (resolved_base(world, shared, form, value) + layers.permanent - layers.damage).max(0.0)
 }
 
 /// Returns the current actor value after all layers, honouring death.
@@ -200,9 +205,9 @@ pub(crate) fn permanent_value(
     form: FormId,
     value: ActorValue,
 ) -> f32 {
-    let (_, permanent, _) = layers(shared, form, value);
+    let layers = layers(shared, form, value);
 
-    resolved_base(world, shared, form, value) + permanent
+    resolved_base(world, shared, form, value) + layers.permanent
 }
 
 /// Returns the base value including any explicit runtime base override.
@@ -324,8 +329,11 @@ pub(crate) fn actor_level_for(
 pub(crate) fn dead_count_value(world: &World, shared: &SharedState, base: FormId) -> i32 {
     let mut count = i32::from(base == PLAYER_BASE && is_dead(world, shared, PLAYER_REFERENCE));
 
-    for (_, reference) in world.references() {
-        let Some(form) = world.form_data(reference.form()).map(|form| form.id()) else {
+    for entry in world.references() {
+        let Some(form) = world
+            .form_data(entry.reference.form())
+            .map(|form| form.id())
+        else {
             continue;
         };
 
@@ -448,16 +456,19 @@ fn setting_float(world: &World, name: &str, fallback: f32) -> f32 {
     }
 }
 
+/// Health and limb-condition values cleared on reset or revive, in reset order.
+const CONDITION_VALUES: &[ActorValue] = &[
+    ActorValue::Health,
+    ActorValue::PerceptionCondition,
+    ActorValue::EnduranceCondition,
+    ActorValue::LeftAttackCondition,
+    ActorValue::RightAttackCondition,
+    ActorValue::LeftMobilityCondition,
+    ActorValue::RightMobilityCondition,
+    ActorValue::BrainCondition,
+];
+
 /// Returns the health and limb-condition values cleared on reset or revive.
-pub(crate) fn condition_values() -> [ActorValue; 8] {
-    [
-        ActorValue::Health,
-        ActorValue::PerceptionCondition,
-        ActorValue::EnduranceCondition,
-        ActorValue::LeftAttackCondition,
-        ActorValue::RightAttackCondition,
-        ActorValue::LeftMobilityCondition,
-        ActorValue::RightMobilityCondition,
-        ActorValue::BrainCondition,
-    ]
+pub(crate) fn condition_values() -> &'static [ActorValue] {
+    CONDITION_VALUES
 }

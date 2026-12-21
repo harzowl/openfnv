@@ -223,7 +223,7 @@ fn spawn_prepared_meshes(
 
         let mesh = assets.meshes.add(prepared.mesh.clone());
         let root = spawning.handles.root;
-        let (entity, material) = match &prepared.material {
+        let spawned = match &prepared.material {
             PreparedMaterial::World {
                 material,
                 texture,
@@ -254,7 +254,13 @@ fn spawn_prepared_meshes(
         };
 
         finish_spawned_mesh(
-            commands, spawning, prepared, entity, mesh, material, options,
+            commands,
+            spawning,
+            prepared,
+            spawned.entity,
+            mesh,
+            spawned.material,
+            options,
         );
     }
 }
@@ -285,6 +291,15 @@ fn finish_spawned_mesh(
     spawning.handles.materials.push(material);
 }
 
+/// Spawned mesh entity paired with its owned material asset.
+struct SpawnedMesh {
+    /// Child mesh entity parented under the chunk root.
+    entity: Entity,
+
+    /// World or terrain material handle owned by the spawned mesh.
+    material: SpawnedMaterial,
+}
+
 /// Spawns one world-material mesh entity and its material asset.
 fn spawn_world_mesh(
     commands: &mut Commands,
@@ -294,7 +309,7 @@ fn spawn_world_mesh(
     spawn: WorldMeshSpawn<'_>,
     materials: &mut Assets<WorldMaterial>,
     options: SpawnOptions,
-) -> (Entity, SpawnedMaterial) {
+) -> SpawnedMesh {
     let mut material = spawn.material.clone();
     let texture = spawn.texture.and_then(|index| images.get(index)?.clone());
     material.base_mut().base_color_texture = texture.clone();
@@ -320,7 +335,10 @@ fn spawn_world_mesh(
     let handle = materials.add(material);
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
 
-    (entity, SpawnedMaterial::World { handle })
+    SpawnedMesh {
+        entity,
+        material: SpawnedMaterial::World { handle },
+    }
 }
 
 /// Spawns one terrain-material mesh entity and its material asset.
@@ -332,7 +350,7 @@ fn spawn_terrain_mesh(
     layers: &[Option<usize>],
     materials: &mut Assets<TerrainMaterial>,
     uniform: TerrainUniform,
-) -> (Entity, SpawnedMaterial) {
+) -> SpawnedMesh {
     let handles: Vec<Option<Handle<Image>>> = layers
         .iter()
         .map(|index| index.and_then(|index| images.get(index)?.clone()))
@@ -340,7 +358,10 @@ fn spawn_terrain_mesh(
     let handle = materials.add(TerrainMaterial::with_uniform(&handles, uniform));
     let entity = spawn_chunk_entity(commands, root, mesh, handle.clone());
 
-    (entity, SpawnedMaterial::Terrain { handle })
+    SpawnedMesh {
+        entity,
+        material: SpawnedMaterial::Terrain { handle },
+    }
 }
 
 /// Spawns one child mesh entity under a hidden chunk root.

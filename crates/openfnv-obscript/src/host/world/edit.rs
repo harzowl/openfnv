@@ -107,7 +107,7 @@ impl WorldEditHost for HostAdapter<'_> {
             return Ok(FormId::from_raw(0));
         }
 
-        let Some((transform, cell)) = self.owner_placement(caller)? else {
+        let Some(placement) = self.owner_placement(caller)? else {
             return Ok(FormId::from_raw(0));
         };
         let start_angle =
@@ -115,11 +115,12 @@ impl WorldEditHost for HostAdapter<'_> {
         let mut last = FormId::from_raw(0);
 
         for index in 0..amount {
-            let position = spawn_position(&transform, index, offset, mode, start_angle);
-            let spawn_transform = openfnv_data::Transform::new(position, transform.rotation);
-            let Ok(handle) = self
-                .world
-                .spawn_reference(object, cell, spawn_transform, 1.0)
+            let position = spawn_position(&placement.transform, index, offset, mode, start_angle);
+            let spawn_transform =
+                openfnv_data::Transform::new(position, placement.transform.rotation);
+            let Ok(handle) =
+                self.world
+                    .spawn_reference(object, placement.cell, spawn_transform, 1.0)
             else {
                 return Ok(FormId::from_raw(0));
             };
@@ -246,13 +247,13 @@ impl HostAdapter<'_> {
     /// Updates temporary public state on owned cells connected through a load door.
     fn set_connected_cells_public(&mut self, form: FormId, public: bool) {
         let cells = {
-            let Some((reference, _)) = self.reference_of(form) else {
+            let Some(placed) = self.reference_of(form) else {
                 return;
             };
-            let Some(link) = reference.data().teleport else {
+            let Some(link) = placed.reference.data().teleport else {
                 return;
             };
-            let source = reference.cell();
+            let source = placed.reference.cell();
             let destination = self
                 .world
                 .form(link.door)

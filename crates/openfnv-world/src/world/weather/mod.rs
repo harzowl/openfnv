@@ -10,7 +10,27 @@ use openfnv_data::{
 
 use crate::error::Result;
 use crate::form::{Form, FormHandle};
-use crate::world::World;
+use crate::world::{RegionHit, World};
+
+/// One weather form handle paired with its loaded weather data.
+#[derive(Clone, Copy)]
+pub struct WeatherRecord<'a> {
+    /// Handle identifying the weather in the form arena.
+    pub handle: FormHandle,
+
+    /// Loaded weather data referenced by `handle`.
+    pub weather: &'a Weather,
+}
+
+/// One global form handle paired with its loaded global data.
+#[derive(Clone, Copy)]
+pub struct GlobalRecord<'a> {
+    /// Handle identifying the global in the form arena.
+    pub handle: FormHandle,
+
+    /// Loaded global data referenced by `handle`.
+    pub global: &'a Global,
+}
 
 impl World {
     /// Requires a `WTHR` form.
@@ -57,10 +77,13 @@ impl World {
     }
 
     /// Iterates weather forms in first-component insertion order.
-    pub fn weather_records(&self) -> impl Iterator<Item = (FormHandle, &Weather)> {
-        self.weather_order
-            .iter()
-            .filter_map(|handle| self.weather_data(*handle).map(|weather| (*handle, weather)))
+    pub fn weather_records(&self) -> impl Iterator<Item = WeatherRecord<'_>> {
+        self.weather_order.iter().filter_map(|handle| {
+            self.weather_data(*handle).map(|weather| WeatherRecord {
+                handle: *handle,
+                weather,
+            })
+        })
     }
 
     /// Requires an `IMAD` form.
@@ -141,10 +164,13 @@ impl World {
     }
 
     /// Iterates global forms in first-component insertion order.
-    pub fn global_records(&self) -> impl Iterator<Item = (FormHandle, &Global)> {
-        self.global_order
-            .iter()
-            .filter_map(|handle| self.global_data(*handle).map(|global| (*handle, global)))
+    pub fn global_records(&self) -> impl Iterator<Item = GlobalRecord<'_>> {
+        self.global_order.iter().filter_map(|handle| {
+            self.global_data(*handle).map(|global| GlobalRecord {
+                handle: *handle,
+                global,
+            })
+        })
     }
 
     /// Returns a global by its editor ID using the editor-ID index.
@@ -198,10 +224,13 @@ impl World {
     }
 
     /// Iterates regions with their handles in form insertion order.
-    pub(crate) fn regions(&self) -> impl Iterator<Item = (FormHandle, &Region)> {
-        self.region_order
-            .iter()
-            .filter_map(|handle| self.region_data(*handle).map(|region| (*handle, region)))
+    pub(crate) fn regions(&self) -> impl Iterator<Item = RegionHit<'_>> {
+        self.region_order.iter().filter_map(|handle| {
+            self.region_data(*handle).map(|region| RegionHit {
+                handle: *handle,
+                region,
+            })
+        })
     }
 
     /// Returns the first climate weather with a positive weight.
@@ -237,7 +266,7 @@ impl World {
     ) -> Option<FormHandle> {
         let region = self
             .region_at_handle(worldspace, point)
-            .map(|(handle, _)| handle);
+            .map(|hit| hit.handle);
 
         self.weather_form_for_region(region, climate)
     }
@@ -254,7 +283,7 @@ impl World {
     ) -> Option<FormHandle> {
         let region = self
             .cell_region_at_handle(cell, worldspace, point)
-            .map(|(handle, _)| handle);
+            .map(|hit| hit.handle);
 
         self.weather_form_for_region(region, climate)
     }

@@ -262,13 +262,14 @@ fn sample_vertices(
 
     for row in 0..sample_side {
         for column in 0..sample_side {
-            let (source, vertex) = vertex_source(column, row, &context);
+            let source = vertex_source(column, row, &context);
             let entries = source
-                .vertex_layers(vertex)
-                .map(|(key, texture, weight)| VertexEntry {
-                    key: key.clone(),
-                    texture,
-                    weight,
+                .quadrant
+                .vertex_layers(source.vertex)
+                .map(|layer| VertexEntry {
+                    key: layer.key.clone(),
+                    texture: layer.texture,
+                    weight: layer.weight,
                 })
                 .collect();
 
@@ -303,17 +304,29 @@ struct SampleContext<'a> {
     owners: &'a OwnerQuadrants,
 }
 
+/// Owner quadrant and vertex index resolved for one tile sample.
+struct VertexSource<'a> {
+    /// Quadrant that canonically owns the sampled vertex.
+    quadrant: &'a MergedQuadrant,
+
+    /// Vertex index within `quadrant`.
+    vertex: usize,
+}
+
 /// Returns the owner quadrant and vertex index for one tile sample.
 fn vertex_source<'a>(
     column: usize,
     row: usize,
     context: &'a SampleContext<'a>,
-) -> (&'a MergedQuadrant, usize) {
+) -> VertexSource<'a> {
     let sample_side = Quadrant::sample_side();
     let own_vertex = row * sample_side + column;
 
     if column != 0 && row != 0 {
-        return (context.own_merged, own_vertex);
+        return VertexSource {
+            quadrant: context.own_merged,
+            vertex: own_vertex,
+        };
     }
 
     let world_x = context.tile_x * TILE_SAMPLE_STRIDE + column as i32;
@@ -332,7 +345,10 @@ fn vertex_source<'a>(
     if (owner_cell_x, owner_cell_y) == (context.grid_x, context.grid_y) {
         let owner_index = usize::try_from(owner_row * 2 + owner_column).unwrap_or_default();
 
-        return (&context.own_quadrants[owner_index], owner_vertex);
+        return VertexSource {
+            quadrant: &context.own_quadrants[owner_index],
+            vertex: owner_vertex,
+        };
     }
 
     context
@@ -343,9 +359,16 @@ fn vertex_source<'a>(
             owner_column,
             owner_row,
         )
-        .map_or((context.own_merged, own_vertex), |source| {
-            (source, owner_vertex)
-        })
+        .map_or(
+            VertexSource {
+                quadrant: context.own_merged,
+                vertex: own_vertex,
+            },
+            |source| VertexSource {
+                quadrant: source,
+                vertex: owner_vertex,
+            },
+        )
 }
 
 /// Flattens vertex layer entries into row-major normalized weights.

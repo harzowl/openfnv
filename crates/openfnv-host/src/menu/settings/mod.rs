@@ -5,7 +5,10 @@ use crate::ui::{center_align, center_justify, full_percent, grow_flex, row_flex}
 pub(crate) mod slider;
 pub(crate) mod toggle;
 
-use bevy::ecs::system::SystemParam;
+use bevy::ecs::{
+    query::{QueryData, QueryFilter},
+    system::SystemParam,
+};
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -19,11 +22,17 @@ use crate::menu::{
 use openfnv_render::RenderSettings;
 
 /// Filter that keeps toggle-track styling disjoint from knobs, options and fills.
-type ToggleTrackFilter = (
-    Without<slider::InGameSliderFill>,
-    Without<InGameToggleKnob>,
-    Without<InGameOptionButton>,
-);
+#[derive(QueryFilter)]
+pub(crate) struct ToggleTrackFilter {
+    /// Excludes filled slider bars from toggle track updates.
+    without_fill: Without<slider::InGameSliderFill>,
+
+    /// Excludes toggle switch knobs from track updates.
+    without_knob: Without<InGameToggleKnob>,
+
+    /// Excludes option buttons from toggle track updates.
+    without_option: Without<InGameOptionButton>,
+}
 
 /// One clickable in-game setting button.
 #[derive(Component)]
@@ -180,21 +189,92 @@ impl SettingsContext<'_> {
     }
 }
 
+/// In-game option button hit target and enabled state queried together.
+#[derive(QueryData)]
+pub(crate) struct InGameButtonView {
+    /// Cursor coordinates normalized within the button row.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before accepting clicks or hovers.
+    visibility: &'static InheritedVisibility,
+
+    /// Runtime setting changed when the button is clicked.
+    button: &'static InGameButton,
+}
+
+/// Slider reset button hit target and visibility queried together.
+#[derive(QueryData)]
+pub(crate) struct InGameResetView {
+    /// Cursor coordinates normalized within the reset button.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before accepting a click.
+    visibility: &'static InheritedVisibility,
+
+    /// Runtime setting reset when the button is clicked.
+    reset: &'static slider::InGameResetButton,
+}
+
+/// Control label paired with the colour updated for its disabled state.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct ControlLabelQuery {
+    /// Runtime setting shown by this label.
+    label: &'static InGameControlLabel,
+
+    /// Text colour updated when the linked control becomes disabled.
+    color: &'static mut TextColor,
+}
+
+/// Option or toggle row button paired with hover state and background.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct InGameButtonHoverQuery {
+    /// Row button carrying the setting and option value.
+    button: &'static InGameButton,
+
+    /// Cursor coordinates normalized within the row.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before applying hover styling.
+    visibility: &'static InheritedVisibility,
+
+    /// Background colour updated for selection, hover and disabled state.
+    background: &'static mut BackgroundColor,
+}
+
+/// Toggle switch track paired with the node and background it styles.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct ToggleTrackQuery {
+    /// Runtime setting shown by this switch track.
+    track: &'static InGameToggleTrack,
+
+    /// Layout node whose alignment follows the toggle state.
+    node: &'static mut Node,
+
+    /// Background colour updated for the disabled state.
+    background: &'static mut BackgroundColor,
+}
+
+/// Toggle switch knob paired with the background it styles.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct ToggleKnobQuery {
+    /// Runtime setting shown by this knob.
+    knob: &'static InGameToggleKnob,
+
+    /// Background colour updated for the on, off and disabled states.
+    background: &'static mut BackgroundColor,
+}
+
 /// Applies clicks and drags on linked in-game settings controls.
 pub(crate) fn interact(
     context: SettingsContext<'_>,
     mouse: Res<ButtonInput<MouseButton>>,
-    buttons: Query<(&RelativeCursorPosition, &InheritedVisibility, &InGameButton)>,
-    resets: Query<(
-        &RelativeCursorPosition,
-        &InheritedVisibility,
-        &slider::InGameResetButton,
-    )>,
-    tracks: Query<(
-        &RelativeCursorPosition,
-        &InheritedVisibility,
-        &slider::InGameSliderTrack,
-    )>,
+    buttons: Query<InGameButtonView>,
+    resets: Query<InGameResetView>,
+    tracks: Query<slider::SliderTrackView>,
     mut settings: Option<ResMut<RenderSettings>>,
     mut dragging: Local<Option<InGameSetting>>,
 ) {
@@ -215,18 +295,23 @@ pub(crate) fn interact(
     };
 
     if mouse.just_pressed(left) {
-        for (cursor, visibility, button) in &buttons {
-            if visibility.get()
-                && cursor.cursor_over
-                && !button.setting.is_disabled(settings, button.conflicts)
+        for row in &buttons {
+            if row.visibility.get()
+                && row.cursor.cursor_over
+                && !row
+                    .button
+                    .setting
+                    .is_disabled(settings, row.button.conflicts)
             {
-                button.setting.apply(settings, button.value.as_deref());
+                row.button
+                    .setting
+                    .apply(settings, row.button.value.as_deref());
             }
         }
 
-        for (cursor, visibility, reset) in &resets {
-            if visibility.get() && cursor.cursor_over {
-                settings.reset_in_ui_value(reset.setting.section, reset.setting.field);
+        for row in &resets {
+            if row.visibility.get() && row.cursor.cursor_over {
+                settings.reset_in_ui_value(row.reset.setting.section, row.reset.setting.field);
             }
         }
     }
@@ -237,20 +322,12 @@ pub(crate) fn interact(
 /// Refreshes option selection, toggles and sliders from the live settings.
 pub(crate) fn update(
     settings: Option<Res<RenderSettings>>,
-    mut labels: Query<(&InGameControlLabel, &mut TextColor)>,
-    mut options: Query<
-        (
-            &InGameButton,
-            &RelativeCursorPosition,
-            &InheritedVisibility,
-            &mut BackgroundColor,
-        ),
-        With<InGameOptionButton>,
-    >,
-    mut tracks: Query<(&InGameToggleTrack, &mut Node, &mut BackgroundColor), ToggleTrackFilter>,
-    mut knobs: Query<(&InGameToggleKnob, &mut BackgroundColor), Without<InGameOptionButton>>,
-    mut slider_texts: Query<(&slider::InGameSliderText, &mut Text)>,
-    mut slider_fills: Query<(&slider::InGameSliderFill, &mut Node), Without<InGameToggleTrack>>,
+    mut labels: Query<ControlLabelQuery>,
+    mut options: Query<InGameButtonHoverQuery, With<InGameOptionButton>>,
+    mut tracks: Query<ToggleTrackQuery, ToggleTrackFilter>,
+    mut knobs: Query<ToggleKnobQuery, Without<InGameOptionButton>>,
+    mut slider_texts: Query<slider::SliderTextQuery>,
+    mut slider_fills: Query<slider::SliderFillQuery, Without<InGameToggleTrack>>,
 ) {
     let Some(settings) = settings else {
         return;
@@ -259,67 +336,75 @@ pub(crate) fn update(
     update_labels(&settings, &mut labels);
     update_options(&settings, &mut options);
 
-    for (track, mut node, mut background) in &mut tracks {
-        let on = track.setting.is_selected(&settings, None);
-        let disabled = track.setting.is_disabled(&settings, track.conflicts);
-        toggle::set_track(&mut node, on);
-        toggle::set_track_background(&mut background, disabled);
+    for mut item in &mut tracks {
+        let on = item.track.setting.is_selected(&settings, None);
+        let disabled = item
+            .track
+            .setting
+            .is_disabled(&settings, item.track.conflicts);
+        toggle::set_track(&mut item.node, on);
+        toggle::set_track_background(&mut item.background, disabled);
     }
 
-    for (knob, mut background) in &mut knobs {
-        let on = knob.setting.is_selected(&settings, None);
-        let disabled = knob.setting.is_disabled(&settings, knob.conflicts);
-        toggle::set_knob(&mut background, on, disabled);
+    for mut item in &mut knobs {
+        let on = item.knob.setting.is_selected(&settings, None);
+        let disabled = item
+            .knob
+            .setting
+            .is_disabled(&settings, item.knob.conflicts);
+        toggle::set_knob(&mut item.background, on, disabled);
     }
 
     slider::update(&settings, &mut slider_texts, &mut slider_fills);
 }
 
 /// Applies disabled opacity to linked setting labels.
-fn update_labels(
-    settings: &RenderSettings,
-    labels: &mut Query<(&InGameControlLabel, &mut TextColor)>,
-) {
-    for (label, mut color) in labels {
-        let disabled = label.setting.is_disabled(settings, label.conflicts);
+fn update_labels(settings: &RenderSettings, labels: &mut Query<ControlLabelQuery>) {
+    for mut item in labels.iter_mut() {
+        let disabled = item
+            .label
+            .setting
+            .is_disabled(settings, item.label.conflicts);
         let next = control_color(Color::WHITE, disabled);
 
-        if color.0 != next {
-            color.0 = next;
+        if item.color.0 != next {
+            item.color.0 = next;
         }
     }
+}
+
+/// Returns button background colour for selected, hovered and disabled states.
+fn button_color(selected: bool, hovered: bool, disabled: bool) -> Color {
+    let base = if selected {
+        ACTIVE_BACKGROUND
+    } else if hovered {
+        HOVER_BACKGROUND
+    } else {
+        BUTTON_BACKGROUND
+    };
+
+    control_color(base, disabled)
 }
 
 /// Refreshes option button selection, hover and disabled opacity.
 fn update_options(
     settings: &RenderSettings,
-    options: &mut Query<
-        (
-            &InGameButton,
-            &RelativeCursorPosition,
-            &InheritedVisibility,
-            &mut BackgroundColor,
-        ),
-        With<InGameOptionButton>,
-    >,
+    options: &mut Query<InGameButtonHoverQuery, With<InGameOptionButton>>,
 ) {
-    for (button, cursor, visibility, mut background) in options {
-        let selected = button
+    for mut item in options.iter_mut() {
+        let selected = item
+            .button
             .setting
-            .is_selected(settings, button.value.as_deref());
-        let disabled = button.setting.is_disabled(settings, button.conflicts);
-        let hovered = visibility.get() && cursor.cursor_over && !disabled;
-        let base = if selected {
-            ACTIVE_BACKGROUND
-        } else if hovered {
-            HOVER_BACKGROUND
-        } else {
-            BUTTON_BACKGROUND
-        };
-        let color = control_color(base, disabled);
+            .is_selected(settings, item.button.value.as_deref());
+        let disabled = item
+            .button
+            .setting
+            .is_disabled(settings, item.button.conflicts);
+        let hovered = item.visibility.get() && item.cursor.cursor_over && !disabled;
+        let color = button_color(selected, hovered, disabled);
 
-        if background.0 != color {
-            background.0 = color;
+        if item.background.0 != color {
+            item.background.0 = color;
         }
     }
 }
@@ -327,32 +412,22 @@ fn update_options(
 /// Refreshes hover highlighting for toggle rows.
 pub(crate) fn update_row_hover(
     settings: Option<Res<RenderSettings>>,
-    mut rows: Query<
-        (
-            &InGameButton,
-            &RelativeCursorPosition,
-            &InheritedVisibility,
-            &mut BackgroundColor,
-        ),
-        Without<InGameOptionButton>,
-    >,
+    mut rows: Query<InGameButtonHoverQuery, Without<InGameOptionButton>>,
 ) {
     let Some(settings) = settings else {
         return;
     };
 
-    for (button, cursor, visibility, mut background) in &mut rows {
-        let disabled = button.setting.is_disabled(&settings, button.conflicts);
-        let hovered = visibility.get() && cursor.cursor_over && !disabled;
-        let base = if hovered {
-            HOVER_BACKGROUND
-        } else {
-            BUTTON_BACKGROUND
-        };
-        let color = control_color(base, disabled);
+    for mut item in &mut rows {
+        let disabled = item
+            .button
+            .setting
+            .is_disabled(&settings, item.button.conflicts);
+        let hovered = item.visibility.get() && item.cursor.cursor_over && !disabled;
+        let color = button_color(false, hovered, disabled);
 
-        if background.0 != color {
-            background.0 = color;
+        if item.background.0 != color {
+            item.background.0 = color;
         }
     }
 }

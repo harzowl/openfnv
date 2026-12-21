@@ -1,7 +1,5 @@
 //! Hair style and eye colour records used by character appearance.
 
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::{flag, text};
 use crate::error::Result;
 use crate::signature::{DATA, EDID, FULL, ICON, MODL};
@@ -27,10 +25,10 @@ pub struct Hair {
 
 impl Hair {
     /// Decodes a `HAIR` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut hair = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => hair.editor_id = Some(text(signature, data)?),
                 FULL => hair.name = Some(text(signature, data)?),
@@ -63,10 +61,10 @@ pub struct Eyes {
 
 impl Eyes {
     /// Decodes an `EYES` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut eyes = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => eyes.editor_id = Some(text(signature, data)?),
                 FULL => eyes.name = Some(text(signature, data)?),

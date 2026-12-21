@@ -27,6 +27,8 @@ use repo_tools::config::{AgentConfig, AgentValueEnum};
 pub use repo_tools::config::{ConfigError, UiValue};
 
 mod legacy;
+
+pub use legacy::LegacyField;
 mod lod;
 
 pub use legacy::{LegacySettingChange, LegacySettingValue};

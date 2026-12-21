@@ -47,13 +47,13 @@ pub struct Class {
 
 impl Class {
     /// Decodes a `CLAS` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut class = Self {
             teaches: -1,
             ..Self::default()
         };
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             class.apply(signature, data)?;
         }
 

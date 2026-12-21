@@ -99,6 +99,15 @@ pub(super) struct DecodedBatch {
     pub(super) skipped_references: usize,
 }
 
+/// Deferred cell store paired with the counts from eager library indexing.
+pub struct DeferredLoad {
+    /// Cell payload store used to materialise windows after startup.
+    pub cells: DeferredCells,
+
+    /// Counts accumulated while indexing forms, components and references.
+    pub stats: LoadStats,
+}
+
 /// Lazy cell payload source paired with an eagerly discovered [`World`].
 pub struct DeferredCells {
     /// Header-validated plugin library used to reopen record ranges on demand.
@@ -304,7 +313,9 @@ impl DeferredCells {
         }
 
         if let Some(worldspace) = world.cell(center).and_then(|cell| cell.worldspace()) {
-            for (_, cell) in world.cells() {
+            for entry in world.cells() {
+                let cell = entry.cell;
+
                 if cell.worldspace() != Some(worldspace) {
                     continue;
                 }
@@ -369,7 +380,9 @@ impl DeferredCells {
     pub fn preload_script_references(&mut self, world: &mut World) -> Result<()> {
         let mut forms = Vec::new();
 
-        for (_, _, _, script) in world.start_game_scripts() {
+        for entry in world.start_game_scripts() {
+            let script = entry.script;
+
             for reference in &script.references {
                 if let ScriptReference::Form { form } = reference {
                     forms.push(*form);

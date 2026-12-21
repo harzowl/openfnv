@@ -88,7 +88,7 @@ pub struct CellLighting {
 
 impl Cell {
     /// Decodes a `CELL` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut grid = None;
         let mut lighting = None;
         let mut regions = Vec::new();
@@ -103,8 +103,7 @@ impl Cell {
             }
 
             if signature == XCLC {
-                let (x, y) = crate::bytes::grid(signature, data)?;
-                grid = Some(CellGrid { x, y });
+                grid = Some(crate::bytes::grid(signature, data)?);
             }
 
             if signature == XCLR {

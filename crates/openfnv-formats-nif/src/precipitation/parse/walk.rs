@@ -150,7 +150,8 @@ impl Graph {
         block: Block,
         state: &VisitState<'_>,
     ) -> Result<()> {
-        let (object, _cursor) = nif.read_object_prefix(block)?;
+        let prefix = nif.read_object_prefix(block)?;
+        let object = prefix.object;
         let world = state
             .parent
             .then_child(&PrecipitationTransform::from_object(&object));

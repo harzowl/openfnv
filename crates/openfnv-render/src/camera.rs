@@ -2,6 +2,7 @@
 
 use bevy::camera::{Camera3d, Exposure, Hdr, PerspectiveProjection, Projection};
 use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
+use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 
 use crate::SessionHost;
@@ -28,6 +29,26 @@ const DEFAULT_CAMERA_FAR: f32 = 163_840.0;
 /// The first-person camera.
 #[derive(Component)]
 pub(crate) struct PlayerCamera;
+
+/// Selects the player camera transform while excluding the sky dome root.
+#[derive(QueryFilter)]
+pub(crate) struct PlayerCameraWithoutSkyDome {
+    /// Requires the entity to carry [`PlayerCamera`].
+    with_player_camera: With<PlayerCamera>,
+
+    /// Excludes the camera-relative [`SkyDome`] entity.
+    without_sky_dome: Without<SkyDome>,
+}
+
+/// Selects the sky dome transform while excluding the player camera.
+#[derive(QueryFilter)]
+pub(crate) struct SkyDomeWithoutPlayerCamera {
+    /// Requires the entity to carry [`SkyDome`].
+    with_sky_dome: With<SkyDome>,
+
+    /// Excludes the [`PlayerCamera`] entity.
+    without_player_camera: Without<PlayerCamera>,
+}
 
 /// Spawns the first-person camera.
 pub(crate) fn spawn_camera(mut commands: Commands, settings: Res<crate::settings::RenderSettings>) {
@@ -73,9 +94,9 @@ pub(crate) fn projection_far(scene_far: f32) -> f32 {
 /// Places the camera and sky dome at the session pose.
 pub(crate) fn update_camera(
     host: Option<Res<SessionHost>>,
-    mut camera: Query<&mut Transform, (With<PlayerCamera>, Without<SkyDome>)>,
+    mut camera: Query<&mut Transform, PlayerCameraWithoutSkyDome>,
     mut projection: Query<&mut Projection, With<PlayerCamera>>,
-    mut dome: Query<&mut Transform, (With<SkyDome>, Without<PlayerCamera>)>,
+    mut dome: Query<&mut Transform, SkyDomeWithoutPlayerCamera>,
 ) {
     let Some(host) = host else {
         return;
@@ -122,11 +143,11 @@ pub(crate) fn update_camera(
     let bevy_eye = to_bevy(eye);
     let bevy_look = to_bevy(look);
 
-    camera.translation = bevy_eye.into();
-    camera.look_at(bevy_look.into(), Vec3::Y);
+    camera.translation = bevy_eye;
+    camera.look_at(bevy_look, Vec3::Y);
 
     if let Ok(mut dome) = dome.single_mut() {
-        dome.translation = bevy_eye.into();
+        dome.translation = bevy_eye;
     }
 }
 

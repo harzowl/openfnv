@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use openfnv_formats_bsa::{Archive, ArchivePath};
 
-use crate::cache::{AssetCacheMetrics, BoundedCache, Lookup, LookupOutcome};
+use crate::cache::{AssetCacheMetrics, BoundedCache, CacheKey, Lookup, LookupOutcome};
 use crate::error::{AssetError, Result};
 
 /// The archive that holds models.
@@ -182,7 +182,7 @@ impl AssetSource {
     #[must_use]
     pub fn read_model(&self, model: &str) -> Option<Arc<[u8]>> {
         let normalized = ArchivePath::model(model).ok()?;
-        let key = (Lookup::Model, normalized.clone());
+        let key = CacheKey::new(Lookup::Model, normalized.clone());
 
         self.cache.get_or_load(key, || {
             let mut errors = 0;
@@ -214,7 +214,7 @@ impl AssetSource {
 
     /// Reads one archive path through the shared cache.
     fn read_archive_cached(&self, path: ArchivePath) -> Option<Arc<[u8]>> {
-        let key = (Lookup::Archive, path.clone());
+        let key = CacheKey::new(Lookup::Archive, path.clone());
 
         self.cache.get_or_load(key, || {
             let mut errors = 0;
@@ -258,8 +258,17 @@ fn read_archive_part(archive: &Archive, path: &ArchivePath, errors: &mut u64) ->
     }
 }
 
+/// One regular file found in a data directory with its lower-case name.
+struct DirectoryFile {
+    /// Lower-case file name used for case-insensitive archive matching.
+    name: String,
+
+    /// Full path of the matching file on disk.
+    path: PathBuf,
+}
+
 /// Lists existing regular files in one data directory by lower-case name.
-fn directory_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> {
+fn directory_files(directory: &Path) -> Result<Vec<DirectoryFile>> {
     let entries =
         std::fs::read_dir(directory).map_err(|source| AssetError::Directory { source })?;
     let mut files = Vec::new();
@@ -276,7 +285,10 @@ fn directory_files(directory: &Path) -> Result<Vec<(String, PathBuf)>> {
             continue;
         };
 
-        files.push((name.to_ascii_lowercase(), path));
+        files.push(DirectoryFile {
+            name: name.to_ascii_lowercase(),
+            path,
+        });
     }
 
     Ok(files)
@@ -288,7 +300,10 @@ where
     I: IntoIterator<Item = P>,
     P: AsRef<str>,
 {
-    let files: HashMap<_, _> = directory_files(directory)?.into_iter().collect();
+    let files: HashMap<_, _> = directory_files(directory)?
+        .into_iter()
+        .map(|file| (file.name, file.path))
+        .collect();
     let mut paths = Vec::new();
     let mut seen = std::collections::HashSet::new();
 
@@ -313,7 +328,7 @@ where
 pub(crate) fn addon_archive_paths(directory: &Path) -> Result<Vec<PathBuf>> {
     let mut paths: Vec<PathBuf> = directory_files(directory)?
         .into_iter()
-        .filter_map(|(name, path)| name.ends_with(ADDON_SUFFIX).then_some(path))
+        .filter_map(|file| file.name.ends_with(ADDON_SUFFIX).then_some(file.path))
         .collect();
 
     paths.sort_by_key(|path| {

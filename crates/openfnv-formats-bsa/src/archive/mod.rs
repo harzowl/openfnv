@@ -159,8 +159,8 @@ impl Archive {
     /// Finds an entry, verifying stored names when the archive has them.
     #[must_use]
     pub fn find(&self, path: &ArchivePath) -> Option<&Entry> {
-        let (folder, file) = path_hashes(path)?;
-        let candidates = self.entries.get(&PathKey { folder, file })?;
+        let key = path_hashes(path)?;
+        let candidates = self.entries.get(&key)?;
         let mut unnamed = None;
 
         for entry in candidates {

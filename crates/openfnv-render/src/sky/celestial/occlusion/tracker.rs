@@ -1,6 +1,6 @@
 //! Retail three-slot sun occlusion result accumulator.
 
-use super::{SUN_QUERY_MIN_VISIBLE_PIXELS, SUN_QUERY_PIXEL_CAP, SUN_QUERY_SLOTS};
+use super::{SUN_QUERY_MIN_VISIBLE_PIXELS, SUN_QUERY_PIXEL_CAP};
 
 /// One retail sun occlusion query slot.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -18,11 +18,53 @@ struct SunQueryEntry {
     wait_frames: u32,
 }
 
+/// Three named retail sun occlusion query slots in issuance order.
+#[derive(Debug, Clone, PartialEq, Default)]
+struct SunQuerySlots {
+    /// First slot, corresponding to retail index zero.
+    first: SunQueryEntry,
+
+    /// Second slot, corresponding to retail index one.
+    second: SunQueryEntry,
+
+    /// Third slot, corresponding to retail index two.
+    third: SunQueryEntry,
+}
+
+impl SunQuerySlots {
+    /// Returns the mutable entry for one retail slot index when in range.
+    fn get_mut(&mut self, slot: usize) -> Option<&mut SunQueryEntry> {
+        match slot {
+            0 => Some(&mut self.first),
+            1 => Some(&mut self.second),
+            2 => Some(&mut self.third),
+            _ => None,
+        }
+    }
+
+    /// Iterates all three slots in retail issuance order.
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut SunQueryEntry> {
+        [&mut self.first, &mut self.second, &mut self.third].into_iter()
+    }
+}
+
+/// Aggregated pixel, visibility and settlement state across query slots.
+struct AggregatedEntries {
+    /// Smallest settled pixel count among slots reporting a result.
+    smallest_pixels: u32,
+
+    /// Largest settled occlusion fraction among slots reporting a result.
+    largest_visibility: f32,
+
+    /// Whether no slot remains pending after this poll.
+    settled: bool,
+}
+
 /// Retail three-slot sun occlusion result accumulator.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SunOcclusionTracker {
     /// Per-slot query state.
-    entries: [SunQueryEntry; SUN_QUERY_SLOTS],
+    entries: SunQuerySlots,
 
     /// Whether any slot is still waiting for a result.
     busy: bool,
@@ -36,7 +78,7 @@ impl SunOcclusionTracker {
     #[must_use]
     pub(crate) fn new() -> Self {
         Self {
-            entries: [SunQueryEntry::default(); SUN_QUERY_SLOTS],
+            entries: SunQuerySlots::default(),
             busy: false,
             visibility: 1.0,
         }
@@ -83,20 +125,20 @@ impl SunOcclusionTracker {
             entry.pending = false;
         }
 
-        let (smallest, largest, settled) = self.aggregate_entries();
+        let aggregate = self.aggregate_entries();
 
-        if !settled {
+        if !aggregate.settled {
             return;
         }
 
         self.busy = false;
-        self.visibility = if smallest < SUN_QUERY_MIN_VISIBLE_PIXELS {
+        self.visibility = if aggregate.smallest_pixels < SUN_QUERY_MIN_VISIBLE_PIXELS {
             1.0
         } else {
-            largest
+            aggregate.largest_visibility
         };
 
-        for entry in &mut self.entries {
+        for entry in self.entries.iter_mut() {
             entry.value = 0.0;
             entry.pixels = 0;
         }
@@ -104,12 +146,12 @@ impl SunOcclusionTracker {
 
     /// Advances pending waits and returns the aggregate pixels, visibility and
     /// settled flag.
-    fn aggregate_entries(&mut self) -> (u32, f32, bool) {
+    fn aggregate_entries(&mut self) -> AggregatedEntries {
         let mut smallest = 0x7fff_ffffu32;
         let mut largest = 0.0f32;
         let mut settled = true;
 
-        for entry in &mut self.entries {
+        for entry in self.entries.iter_mut() {
             if entry.pending {
                 entry.wait_frames = entry.wait_frames.wrapping_add(1);
                 self.busy = true;
@@ -127,7 +169,11 @@ impl SunOcclusionTracker {
             }
         }
 
-        (smallest, largest, settled)
+        AggregatedEntries {
+            smallest_pixels: smallest,
+            largest_visibility: largest,
+            settled,
+        }
     }
 }
 

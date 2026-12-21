@@ -70,10 +70,14 @@ impl LeveledItem {
     }
 
     /// Decodes an `LVLI` subrecord stream.
-    pub fn decode<'a>(records: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(records: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut leveled = Self::default();
 
-        for (kind, payload) in records {
+        for crate::RecordField {
+            signature: kind,
+            data: payload,
+        } in records
+        {
             leveled.apply(kind, payload)?;
         }
 
@@ -120,13 +124,12 @@ impl LeveledItem {
 
     /// Attaches `COED` extra data to the latest entry.
     fn apply_extra(&mut self, kind: Signature, payload: &[u8]) -> Result<()> {
-        let (owner, rank, health) = decode_extra(kind, payload)?;
+        let decoded = decode_extra(kind, payload)?;
 
-        if let Some(entry) = self.entries.last_mut() {
-            entry.owner = owner;
-            entry.extra = rank;
-            entry.condition = Some(health);
-        }
+        let Some(entry) = self.entries.last_mut() else {
+            return Ok(());
+        };
+        decoded.apply(&mut entry.owner, &mut entry.extra, &mut entry.condition);
 
         Ok(())
     }

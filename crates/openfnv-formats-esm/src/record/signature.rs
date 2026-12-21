@@ -5,52 +5,72 @@ use std::fmt;
 /// A four-character record or subrecord signature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Signature {
-    /// Raw signature bytes in file order.
-    raw: [u8; 4],
+    /// First tag byte as stored at file offset zero of the tag.
+    first: u8,
+
+    /// Second tag byte in on-disk order; retains case for exact matching.
+    second: u8,
+
+    /// Third tag byte in on-disk order; retains case for exact matching.
+    third: u8,
+
+    /// Fourth tag byte in on-disk order; retains case for exact matching.
+    fourth: u8,
 }
 
 impl Signature {
     /// The plugin header record.
-    pub const TES4: Self = Self::new(*b"TES4");
+    pub const TES4: Self = Self::new(b'T', b'E', b'S', b'4');
 
     /// A group header.
-    pub const GRUP: Self = Self::new(*b"GRUP");
+    pub const GRUP: Self = Self::new(b'G', b'R', b'U', b'P');
 
     /// A subrecord carrying the extended size of the next subrecord.
-    pub const XXXX: Self = Self::new(*b"XXXX");
+    pub const XXXX: Self = Self::new(b'X', b'X', b'X', b'X');
 
     /// The plugin header data.
-    pub const HEDR: Self = Self::new(*b"HEDR");
+    pub const HEDR: Self = Self::new(b'H', b'E', b'D', b'R');
 
     /// One master filename.
-    pub const MAST: Self = Self::new(*b"MAST");
+    pub const MAST: Self = Self::new(b'M', b'A', b'S', b'T');
 
     /// Size data for the preceding master.
-    pub const DATA: Self = Self::new(*b"DATA");
+    pub const DATA: Self = Self::new(b'D', b'A', b'T', b'A');
 
     /// Plugin author.
-    pub const CNAM: Self = Self::new(*b"CNAM");
+    pub const CNAM: Self = Self::new(b'C', b'N', b'A', b'M');
 
     /// Plugin description.
-    pub const SNAM: Self = Self::new(*b"SNAM");
+    pub const SNAM: Self = Self::new(b'S', b'N', b'A', b'M');
 
-    /// Keeps the bytes in file order; comparison is byte-exact and
+    /// Keeps the four bytes in file order; comparison is byte-exact and
     /// case-sensitive.
     #[must_use]
-    pub const fn new(raw: [u8; 4]) -> Self {
-        Self { raw }
+    pub const fn new(first: u8, second: u8, third: u8, fourth: u8) -> Self {
+        Self {
+            first,
+            second,
+            third,
+            fourth,
+        }
     }
 
-    /// Byte view for matching against on-disk headers.
+    /// Packs the tag into a little-endian word with the first byte in the low
+    /// eight bits, matching on-disk header and group-label words.
     #[must_use]
-    pub const fn as_bytes(&self) -> &[u8; 4] {
-        &self.raw
+    pub const fn to_raw_u32(self) -> u32 {
+        (self.first as u32)
+            | ((self.second as u32) << 8)
+            | ((self.third as u32) << 16)
+            | ((self.fourth as u32) << 24)
     }
 }
 
 impl fmt::Display for Signature {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&String::from_utf8_lossy(&self.raw))
+        let raw = self.to_raw_u32().to_le_bytes();
+
+        formatter.write_str(&String::from_utf8_lossy(&raw))
     }
 }
 

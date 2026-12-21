@@ -299,7 +299,7 @@ fn decodes_form_lists_and_maps_item_signatures() {
         (b"LIGH", ItemKind::Light, 30),
         (b"CHIP", ItemKind::Chip, 108),
     ] {
-        let signature = Signature::new(*signature);
+        let signature = Signature::new(signature[0], signature[1], signature[2], signature[3]);
         assert_eq!(
             RecordKind::from_signature(signature),
             Some(RecordKind::Item)
@@ -311,7 +311,7 @@ fn decodes_form_lists_and_maps_item_signatures() {
     }
 
     assert_eq!(
-        RecordKind::from_signature(Signature::new(*b"FLST")),
+        RecordKind::from_signature(Signature::new(b'F', b'L', b'S', b'T')),
         Some(RecordKind::FormList)
     );
 }

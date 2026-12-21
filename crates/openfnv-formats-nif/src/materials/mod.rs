@@ -106,12 +106,21 @@ pub(crate) struct ShaderHeader {
     pub(crate) environment_scale: f32,
 }
 
+/// Shader header and cursor positioned after the shared shader fields.
+pub(crate) struct ShaderBlock<'a> {
+    /// Cursor left at the first shader-specific field after the header.
+    pub(crate) cursor: Cursor<'a>,
+
+    /// Shared shader fields decoded from the block prefix.
+    pub(crate) header: ShaderHeader,
+}
+
 /// Opens a shader block of the expected kind and reads its shared header.
 pub(crate) fn read_shader_block<'a>(
     nif: &'a Nif,
     block: Block,
     expected: BlockKind,
-) -> Result<Option<(Cursor<'a>, ShaderHeader)>> {
+) -> Result<Option<ShaderBlock<'a>>> {
     if nif.block_kind(block) != Some(expected) {
         return Ok(None);
     }
@@ -119,7 +128,7 @@ pub(crate) fn read_shader_block<'a>(
     let mut cursor = Cursor::start(nif.block_body(block));
     let header = read_shader_header(&mut cursor, nif)?;
 
-    Ok(Some((cursor, header)))
+    Ok(Some(ShaderBlock { cursor, header }))
 }
 
 /// Reads the object prefix and the shader fields common to NIF shader blocks.
@@ -144,11 +153,12 @@ pub(crate) fn read_shader_header(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<S
 impl Nif {
     /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
     pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
-        let Some((mut cursor, header)) =
-            read_shader_block(self, block, BlockKind::ShaderLightingProperty)?
+        let Some(shader_block) = read_shader_block(self, block, BlockKind::ShaderLightingProperty)?
         else {
             return Ok(None);
         };
+        let mut cursor = shader_block.cursor;
+        let header = shader_block.header;
 
         let clamp_mode = cursor.u32()?;
         let texture_set = optional_ref(&mut cursor, self)?;
@@ -181,10 +191,18 @@ impl Nif {
         let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
-        let (red, green, blue) = read_components(&mut cursor)?;
-        let specular = Rgb::new(red, green, blue);
-        let (red, green, blue) = read_components(&mut cursor)?;
-        let emissive = Rgb::new(red, green, blue);
+        let specular_components = read_components(&mut cursor)?;
+        let specular = Rgb::new(
+            specular_components.x,
+            specular_components.y,
+            specular_components.z,
+        );
+        let emissive_components = read_components(&mut cursor)?;
+        let emissive = Rgb::new(
+            emissive_components.x,
+            emissive_components.y,
+            emissive_components.z,
+        );
         let glossiness = cursor.f32()?;
         let alpha = cursor.f32()?;
         let emissive_multiplier = cursor.f32()?;
@@ -211,8 +229,8 @@ impl Nif {
         let mut paths = Vec::with_capacity(count);
 
         for _ in 0..count {
-            let (raw, offset) = cursor.string_u32()?;
-            paths.push(decode_text(raw, offset)?);
+            let encoded = cursor.string_u32()?;
+            paths.push(decode_text(encoded.bytes, encoded.prefix_offset)?);
         }
 
         Ok(Some(TextureSet { paths }))

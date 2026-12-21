@@ -193,9 +193,11 @@ pub(super) enum RawShape {
 /// Parses one modifier block, classifying ignored known kinds separately from
 /// unknown type names.
 pub(super) fn parse_modifier(nif: &Nif, block_index: u32) -> Result<Option<ParsedModifier>> {
-    let Some((mut cursor, kind)) = cursor_for_block(nif, block_index)? else {
+    let Some(block) = cursor_for_block(nif, block_index)? else {
         return Ok(None);
     };
+    let mut cursor = block.cursor;
+    let kind = block.kind;
     let name = string_at(nif, cursor.u32()?)?;
     let _order = cursor.u32()?;
     let _target = cursor.u32()?;
@@ -289,47 +291,82 @@ fn grow_fade_modifier(cursor: &mut Cursor<'_>) -> Result<RawGrowFade> {
     })
 }
 
-/// Reads the shared `NiPSysEmitter` fields and returns the remaining cursor.
-fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<([f32; 6], f32, f32, f32, f32)> {
-    let fields = [
-        cursor.f32()?,
-        cursor.f32()?,
-        cursor.f32()?,
-        cursor.f32()?,
-        cursor.f32()?,
-        cursor.f32()?,
-    ];
+/// Scalar emitter parameters decoded before the volume shape tail.
+struct EmitterFields {
+    /// Base particle speed in model units per second.
+    speed: f32,
+
+    /// Symmetric variation around the base speed.
+    speed_variation: f32,
+
+    /// Base declination from the +Z axis in radians.
+    declination: f32,
+
+    /// Symmetric declination variation.
+    declination_variation: f32,
+
+    /// Base planar angle about +Z in radians.
+    planar_angle: f32,
+
+    /// Symmetric planar-angle variation.
+    planar_angle_variation: f32,
+
+    /// Particle radius serialized on the emitter before the shape tail.
+    initial_radius: f32,
+
+    /// Symmetric variation added to the emitted particle radius.
+    initial_radius_variation: f32,
+
+    /// Particle lifetime in seconds.
+    life_span: f32,
+
+    /// Symmetric variation added to the emitted particle lifetime.
+    life_span_variation: f32,
+}
+
+/// Reads the shared `NiPSysEmitter` fields and returns them by role.
+fn emitter_fields(cursor: &mut Cursor<'_>) -> Result<EmitterFields> {
+    let speed = cursor.f32()?;
+    let speed_variation = cursor.f32()?;
+    let declination = cursor.f32()?;
+    let declination_variation = cursor.f32()?;
+    let planar_angle = cursor.f32()?;
+    let planar_angle_variation = cursor.f32()?;
     let _color = cursor.take(16)?;
     let initial_radius = cursor.f32()?;
     let initial_radius_variation = cursor.f32()?;
     let life_span = cursor.f32()?;
     let life_span_variation = cursor.f32()?;
 
-    Ok((
-        fields,
+    Ok(EmitterFields {
+        speed,
+        speed_variation,
+        declination,
+        declination_variation,
+        planar_angle,
+        planar_angle_variation,
         initial_radius,
         initial_radius_variation,
         life_span,
         life_span_variation,
-    ))
+    })
 }
 
 /// Reads an emitter base into the common raw structure.
 fn emitter_base(cursor: &mut Cursor<'_>, shape: RawShape) -> Result<RawEmitter> {
-    let (fields, initial_radius, initial_radius_variation, life_span, life_span_variation) =
-        emitter_fields(cursor)?;
+    let fields = emitter_fields(cursor)?;
 
     Ok(RawEmitter {
-        speed: fields[0],
-        speed_variation: fields[1],
-        declination: fields[2],
-        declination_variation: fields[3],
-        planar_angle: fields[4],
-        planar_angle_variation: fields[5],
-        initial_radius,
-        initial_radius_variation,
-        life_span,
-        life_span_variation,
+        speed: fields.speed,
+        speed_variation: fields.speed_variation,
+        declination: fields.declination,
+        declination_variation: fields.declination_variation,
+        planar_angle: fields.planar_angle,
+        planar_angle_variation: fields.planar_angle_variation,
+        initial_radius: fields.initial_radius,
+        initial_radius_variation: fields.initial_radius_variation,
+        life_span: fields.life_span,
+        life_span_variation: fields.life_span_variation,
         shape,
     })
 }

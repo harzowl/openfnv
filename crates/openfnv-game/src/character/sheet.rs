@@ -44,6 +44,16 @@ pub(crate) struct CharacterRestore {
     pub(crate) appearance: Appearance,
 }
 
+/// The SPECIAL attribute farthest from the neutral 5.5 midpoint.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ExtremeSpecial {
+    /// Attribute whose allocation deviates most from 5.5.
+    pub attribute: ActorValue,
+
+    /// Signed deviation from the neutral 5.5 midpoint in SPECIAL points.
+    pub deviation: f32,
+}
+
 /// One player character's creation and identity state.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CharacterSheet {
@@ -368,7 +378,7 @@ impl CharacterSheet {
     /// Ties keep the earlier attribute in the script's comparison order:
     /// Intelligence, Luck, Strength, Endurance, Charisma, Perception, Agility.
     #[must_use]
-    pub fn most_extreme_special(&self) -> (ActorValue, f32) {
+    pub fn most_extreme_special(&self) -> ExtremeSpecial {
         let order = [
             ActorValue::Intelligence,
             ActorValue::Luck,
@@ -378,11 +388,11 @@ impl CharacterSheet {
             ActorValue::Perception,
             ActorValue::Agility,
         ];
-        let mut best = (
-            ActorValue::Intelligence,
-            self.special.intelligence as f32 - 5.5,
-        );
-        let mut magnitude = best.1.abs();
+        let mut best = ExtremeSpecial {
+            attribute: ActorValue::Intelligence,
+            deviation: self.special.intelligence as f32 - 5.5,
+        };
+        let mut magnitude = best.deviation.abs();
 
         for attribute in order.into_iter().skip(1) {
             let value = self.special.get(attribute).map_or(0.0, f32::from) - 5.5;
@@ -390,7 +400,10 @@ impl CharacterSheet {
 
             if next > magnitude {
                 magnitude = next;
-                best = (attribute, value);
+                best = ExtremeSpecial {
+                    attribute,
+                    deviation: value,
+                };
             }
         }
 

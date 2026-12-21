@@ -39,8 +39,18 @@ pub struct NameModal {
     pub error: Option<String>,
 }
 
-/// Form and display label pairs offered by one appearance selector.
-pub type AppearanceOptions = Vec<(FormId, String)>;
+/// One selectable creation-menu option pairing a form with its display label.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormOption {
+    /// Form selected when the player chooses this row.
+    pub form: FormId,
+
+    /// Player-facing label resolved from the form's display name or editor ID.
+    pub label: String,
+}
+
+/// Selectable creation-menu options offered by one appearance selector.
+pub type AppearanceOptions = Vec<FormOption>;
 
 /// Appearance preset editor state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,8 +64,8 @@ pub struct AppearanceModal {
     /// Draft player race form.
     pub race: FormId,
 
-    /// Loaded playable races as `(form, display name)`.
-    pub races: Vec<(FormId, String)>,
+    /// Loaded playable races paired with their display labels.
+    pub races: Vec<FormOption>,
 
     /// Hair styles allowed for the draft race.
     pub hair_styles: AppearanceOptions,
@@ -104,8 +114,8 @@ pub struct TagsModal {
 /// Trait selection state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TraitsModal {
-    /// Eligible trait forms and display names.
-    pub eligible: Vec<(FormId, String)>,
+    /// Eligible trait forms paired with their display labels.
+    pub eligible: Vec<FormOption>,
 
     /// Selected trait forms.
     pub selected: Vec<FormId>,
@@ -175,33 +185,33 @@ pub fn face_preset_label(index: u16) -> String {
 
 /// Returns a display label for the selected race form.
 #[must_use]
-pub fn race_label(races: &[(FormId, String)], race: FormId) -> String {
+pub fn race_label(races: &[FormOption], race: FormId) -> String {
     races
         .iter()
-        .find(|(form, _)| *form == race)
-        .map(|(_, name)| name.clone())
+        .find(|option| option.form == race)
+        .map(|option| option.label.clone())
         .unwrap_or_else(|| "Caucasian".to_string())
 }
 
 /// Returns a display label for one hair style selection.
 #[must_use]
-pub fn hair_style_label(options: &[(FormId, String)], selected: Option<FormId>) -> String {
+pub fn hair_style_label(options: &[FormOption], selected: Option<FormId>) -> String {
     option_label(options, selected, "Short")
 }
 
 /// Returns a display label for one eye colour selection.
 #[must_use]
-pub fn eye_color_label(options: &[(FormId, String)], selected: Option<FormId>) -> String {
+pub fn eye_color_label(options: &[FormOption], selected: Option<FormId>) -> String {
     option_label(options, selected, "Default")
 }
 
 /// Returns the display label of one selected appearance option.
-fn option_label(options: &[(FormId, String)], selected: Option<FormId>, fallback: &str) -> String {
+fn option_label(options: &[FormOption], selected: Option<FormId>, fallback: &str) -> String {
     options
         .iter()
-        .find(|(form, _)| Some(*form) == selected)
+        .find(|option| Some(option.form) == selected)
         .or_else(|| options.first())
-        .map(|(_, name)| name.clone())
+        .map(|option| option.label.clone())
         .unwrap_or_else(|| fallback.to_string())
 }
 
@@ -266,26 +276,26 @@ impl OpeningUi {
                 let races = world
                     .playable_races()
                     .into_iter()
-                    .map(|(form, race)| {
-                        (
-                            form,
-                            race.name
-                                .clone()
-                                .or_else(|| race.editor_id.clone())
-                                .unwrap_or_else(|| "Human".to_string()),
-                        )
+                    .map(|entry| FormOption {
+                        form: entry.form,
+                        label: entry
+                            .race
+                            .name
+                            .clone()
+                            .or_else(|| entry.race.editor_id.clone())
+                            .unwrap_or_else(|| "Human".to_string()),
                     })
                     .collect();
                 let race = crate::character::CharacterSheet::default_race();
-                let (hair_styles, eye_colors) = appearance_options(world, race);
+                let choices = appearance_options(world, race);
                 self.modal = Some(OpeningModal::Appearance {
                     modal: AppearanceModal {
                         draft: Appearance::default(),
                         sex: Sex::Male,
                         race,
                         races,
-                        hair_styles,
-                        eye_colors,
+                        hair_styles: choices.hair_styles,
+                        eye_colors: choices.eye_colors,
                         selected: 0,
                     },
                 });
@@ -314,14 +324,14 @@ impl OpeningUi {
                 let eligible = world
                     .trait_perks()
                     .into_iter()
-                    .map(|(form, perk)| {
-                        (
-                            form,
-                            perk.name
-                                .clone()
-                                .or_else(|| perk.editor_id.clone())
-                                .unwrap_or_else(|| "Trait".to_string()),
-                        )
+                    .map(|entry| FormOption {
+                        form: entry.form,
+                        label: entry
+                            .perk
+                            .name
+                            .clone()
+                            .or_else(|| entry.perk.editor_id.clone())
+                            .unwrap_or_else(|| "Trait".to_string()),
                     })
                     .collect();
                 self.modal = Some(OpeningModal::Traits {
@@ -349,41 +359,54 @@ impl OpeningUi {
     }
 }
 
+/// Hair and eye option lists resolved for one race.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AppearanceChoices {
+    /// Hair styles allowed for the race, in race record order.
+    pub(crate) hair_styles: AppearanceOptions,
+
+    /// Eye colours allowed for the race, in race record order.
+    pub(crate) eye_colors: AppearanceOptions,
+}
+
 /// Resolves the selectable hair styles and eye colours for one race.
 #[must_use]
-pub(crate) fn appearance_options(
-    world: &World,
-    race: FormId,
-) -> (AppearanceOptions, AppearanceOptions) {
+pub(crate) fn appearance_options(world: &World, race: FormId) -> AppearanceChoices {
     let Some(race) = world.race_by_form(race) else {
-        return (Vec::new(), Vec::new());
+        return AppearanceChoices {
+            hair_styles: Vec::new(),
+            eye_colors: Vec::new(),
+        };
     };
     let hair_styles = race
         .hair_styles
         .iter()
         .map(|form| {
-            let name = world
+            let label = world
                 .hair_by_form(*form)
                 .and_then(|hair| hair.name.clone().or_else(|| hair.editor_id.clone()))
                 .unwrap_or_else(|| "Hair".to_string());
 
-            (*form, name)
+            FormOption { form: *form, label }
         })
         .collect();
     let eye_colors = race
         .eye_colors
         .iter()
         .map(|form| {
-            let name = world
+            let label = world
                 .eyes_by_form(*form)
                 .and_then(|eyes| eyes.name.clone().or_else(|| eyes.editor_id.clone()))
                 .unwrap_or_else(|| "Eyes".to_string());
 
-            (*form, name)
+            FormOption { form: *form, label }
         })
         .collect();
 
-    (hair_styles, eye_colors)
+    AppearanceChoices {
+        hair_styles,
+        eye_colors,
+    }
 }
 
 /// Returns the SPECIAL attribute corresponding to one allocator row.

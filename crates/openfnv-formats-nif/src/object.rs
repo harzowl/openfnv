@@ -43,13 +43,22 @@ pub struct Object {
     pub collision: Option<u32>,
 }
 
+/// Shared object fields and the cursor positioned after the prefix.
+pub(crate) struct ObjectPrefix<'a> {
+    /// Decoded `NiObjectNET` and `NiAVObject` fields in file order.
+    pub(crate) object: Object,
+
+    /// Cursor left at the first block-specific field after the prefix.
+    pub(crate) cursor: Cursor<'a>,
+}
+
 impl Nif {
     /// Reads the shared object prefix and returns the cursor after it.
-    pub(crate) fn read_object_prefix<'a>(&'a self, block: Block) -> Result<(Object, Cursor<'a>)> {
+    pub(crate) fn read_object_prefix<'a>(&'a self, block: Block) -> Result<ObjectPrefix<'a>> {
         let mut cursor = Cursor::start(self.block_body(block));
         let object = read_object(&mut cursor, self)?;
 
-        Ok((object, cursor))
+        Ok(ObjectPrefix { object, cursor })
     }
 }
 
@@ -77,12 +86,12 @@ pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> 
 
     let controller = optional_ref(cursor, nif)?;
     let flags = cursor.u32()?;
-    let (x, y, z) = read_components(cursor)?;
-    let translation = Offset::new(x, y, z);
+    let translation = read_components(cursor)?;
+    let translation = Offset::new(translation.x, translation.y, translation.z);
     let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
-        let (x, y, z) = read_components(cursor)?;
+        let components = read_components(cursor)?;
 
-        Ok(RotationRow::new(x, y, z))
+        Ok(RotationRow::new(components.x, components.y, components.z))
     };
     let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
 

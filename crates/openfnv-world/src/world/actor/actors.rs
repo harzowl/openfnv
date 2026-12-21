@@ -235,28 +235,51 @@ impl World {
     }
 }
 
+/// One playable race form paired with its loaded race data.
+#[derive(Clone, Copy)]
+pub struct PlayableRace<'a> {
+    /// Resolved FormID of the playable race record.
+    pub form: FormId,
+
+    /// Loaded race data holding the display name and appearance options.
+    pub race: &'a Race,
+}
+
+/// One playable non-hidden trait perk paired with its loaded perk data.
+#[derive(Clone, Copy)]
+pub struct TraitPerk<'a> {
+    /// Resolved FormID of the trait perk record.
+    pub form: FormId,
+
+    /// Loaded perk data holding the trait display metadata.
+    pub perk: &'a Perk,
+}
+
 impl World {
     /// Returns every playable race in form insertion order.
     #[must_use]
-    pub fn playable_races(&self) -> Vec<(FormId, &Race)> {
+    pub fn playable_races(&self) -> Vec<PlayableRace<'_>> {
         let mut rows = Vec::new();
 
         for (handle, race) in &self.actors.races {
             if race.is_playable()
                 && let Some(form) = self.form_data(*handle)
             {
-                rows.push((form.id(), race));
+                rows.push(PlayableRace {
+                    form: form.id(),
+                    race,
+                });
             }
         }
 
-        rows.sort_by_key(|(form, _)| form.raw());
+        rows.sort_by_key(|entry| entry.form.raw());
 
         rows
     }
 
     /// Returns every playable non-hidden trait perk in form insertion order.
     #[must_use]
-    pub fn trait_perks(&self) -> Vec<(FormId, &Perk)> {
+    pub fn trait_perks(&self) -> Vec<TraitPerk<'_>> {
         let mut rows = Vec::new();
 
         for (handle, perk) in &self.actors.perks {
@@ -265,11 +288,14 @@ impl World {
                 && !perk.is_hidden
                 && let Some(form) = self.form_data(*handle)
             {
-                rows.push((form.id(), perk));
+                rows.push(TraitPerk {
+                    form: form.id(),
+                    perk,
+                });
             }
         }
 
-        rows.sort_by_key(|(form, _)| form.raw());
+        rows.sort_by_key(|entry| entry.form.raw());
 
         rows
     }

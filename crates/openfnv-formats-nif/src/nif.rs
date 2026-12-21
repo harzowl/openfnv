@@ -164,8 +164,8 @@ impl Nif {
         let mut block_types = Vec::with_capacity(type_count);
 
         for _ in 0..type_count {
-            let (raw, offset) = cursor.string_u32()?;
-            block_types.push(decode_text(raw, offset)?);
+            let encoded = cursor.string_u32()?;
+            block_types.push(decode_text(encoded.bytes, encoded.prefix_offset)?);
         }
 
         let block_count = block_count as usize;
@@ -192,8 +192,8 @@ impl Nif {
         let mut strings = Vec::with_capacity(string_count);
 
         for _ in 0..string_count {
-            let (raw, offset) = cursor.string_u32()?;
-            strings.push(decode_text(raw, offset)?);
+            let encoded = cursor.string_u32()?;
+            strings.push(decode_text(encoded.bytes, encoded.prefix_offset)?);
         }
 
         let group_count = cursor.u32()? as usize;

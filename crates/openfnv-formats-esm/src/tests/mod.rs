@@ -20,7 +20,9 @@ use crate::record::signature::{RecordFlags, Signature};
 use openfnv_core::{FormId, ObjectId, PluginId};
 
 fn signature(value: &[u8; 4]) -> Signature {
-    Signature::new(*value)
+    let [first, second, third, fourth] = *value;
+
+    Signature::new(first, second, third, fourth)
 }
 
 fn flags(raw: u32) -> RecordFlags {
@@ -39,10 +41,10 @@ fn form(raw: u32) -> FormId {
 }
 
 fn open(name: &str, bytes: Vec<u8>) -> (TempDir, Plugin) {
-    let (dir, path) = openfnv_test_support::write_temp(name, &bytes);
-    let plugin = Plugin::open(&path).expect("open plugin");
+    let temp = openfnv_test_support::write_temp(name, &bytes);
+    let plugin = Plugin::open(&temp.path).expect("open plugin");
 
-    (dir, plugin)
+    (temp.directory, plugin)
 }
 
 fn spec(flags_raw: u32) -> HeaderSpec {

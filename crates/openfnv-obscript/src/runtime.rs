@@ -29,8 +29,8 @@ mod variables;
 use queue::*;
 
 pub use snapshot::{
-    LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot, QuestSnapshot, ReferenceSnapshot,
-    ScriptSnapshot,
+    FurnitureSnapshot, GlobalSnapshot, LocalSnapshot, LocalsSnapshot, ObjectiveSnapshot,
+    QuestSnapshot, ReferenceLockSnapshot, ReferenceSnapshot, ScriptSnapshot,
 };
 
 /// Original default for `fQuestScriptDelayTime`, in seconds.
@@ -83,8 +83,8 @@ pub struct ScriptRuntime {
     /// Whether quest script processing is enabled.
     scripts_enabled: bool,
 
-    /// Scripted references in the current cell as `(reference, script)` pairs.
-    reference_scripts: Vec<(FormId, FormId)>,
+    /// Scripted references in the current cell in discovery order.
+    reference_scripts: Vec<opening::ReferenceScript>,
 
     /// Cell for which `reference_scripts` was collected.
     reference_cell: Option<FormId>,
@@ -100,7 +100,13 @@ impl ScriptRuntime {
         let mut skipped = 0usize;
         let mut init_counter = 0u32;
 
-        for (quest_form, quest, script_id, script) in world.start_game_scripts() {
+        for openfnv_world::StartGameScript {
+            handle: quest_form,
+            quest,
+            script_id,
+            script,
+        } in world.start_game_scripts()
+        {
             // TODO(#26): run quest scripts once the remaining actor,
             // inventory, dialogue and quest-stage commands are implemented.
             let slot = init_counter;
@@ -286,13 +292,7 @@ impl ScriptRuntime {
             } else {
                 elapsed
             });
-            let mut host = HostAdapter {
-                world: &mut *world,
-                view,
-                shared,
-                seconds_passed: seconds,
-                processor_count: *processor_count,
-            };
+            let mut host = HostAdapter::timed(&mut *world, view, shared, seconds, *processor_count);
 
             let result = vm::run_script(&script, &mut quest.locals, &mut host);
 

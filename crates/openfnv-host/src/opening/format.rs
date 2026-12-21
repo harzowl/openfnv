@@ -99,14 +99,14 @@ pub(super) fn traits_rows(modal: &TraitsModal) -> String {
     let rows: Vec<String> = modal
         .eligible
         .iter()
-        .map(|(form, name)| {
-            let mark = if modal.selected.contains(form) {
+        .map(|option| {
+            let mark = if modal.selected.contains(&option.form) {
                 "[x]"
             } else {
                 "[ ]"
             };
 
-            format!("{mark} {name}")
+            format!("{mark} {}", option.label)
         })
         .collect();
 

@@ -45,6 +45,16 @@ impl LegacySettingValue {
     }
 }
 
+/// Settings section and field matched by an original INI setting name.
+#[derive(Debug, Clone, Copy)]
+pub struct LegacyField {
+    /// Section metadata that owns the matching field.
+    pub section: &'static SectionMeta,
+
+    /// Field metadata whose `legacy_field` name matched.
+    pub field: &'static FieldMeta,
+}
+
 /// Outcome of assigning one original INI setting name.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LegacySettingChange {
@@ -64,7 +74,7 @@ pub enum LegacySettingChange {
 impl Settings {
     /// Finds the settings section and field recording one original INI name.
     #[must_use]
-    pub fn legacy_field(name: &str) -> Option<(&'static SectionMeta, &'static FieldMeta)> {
+    pub fn legacy_field(name: &str) -> Option<LegacyField> {
         let key = legacy_key(name);
 
         if key.is_empty() {
@@ -80,35 +90,35 @@ impl Settings {
                         .legacy_field
                         .is_some_and(|legacy| legacy.eq_ignore_ascii_case(key))
                 })
-                .map(|field| (section, field))
+                .map(|field| LegacyField { section, field })
         })
     }
 
     /// Reads the current value for one original INI setting name.
     #[must_use]
     pub fn legacy_value(&self, name: &str) -> Option<LegacySettingValue> {
-        let (section, field) = Self::legacy_field(name)?;
-        let value = self.in_ui_value(section.key, field.key)?;
+        let matched = Self::legacy_field(name)?;
+        let value = self.in_ui_value(matched.section.key, matched.field.key)?;
 
-        legacy_value_from_ui(field, value)
+        legacy_value_from_ui(matched.field, value)
     }
 
     /// Assigns text to the schema field recording one original INI setting name.
     pub fn set_legacy_value(&mut self, name: &str, text: &str) -> LegacySettingChange {
-        let Some((section, field)) = Self::legacy_field(name) else {
+        let Some(matched) = Self::legacy_field(name) else {
             return LegacySettingChange::NotFound;
         };
-        let Some(current) = self.in_ui_value(section.key, field.key) else {
+        let Some(current) = self.in_ui_value(matched.section.key, matched.field.key) else {
             return LegacySettingChange::Unsupported;
         };
-        let Some(next) = legacy_ui_value(field, &current, text) else {
+        let Some(next) = legacy_ui_value(matched.field, &current, text) else {
             return LegacySettingChange::Unsupported;
         };
-        let Some(value) = legacy_value_from_ui(field, next.clone()) else {
+        let Some(value) = legacy_value_from_ui(matched.field, next.clone()) else {
             return LegacySettingChange::Unsupported;
         };
 
-        if self.set_in_ui_value(section.key, field.key, next) {
+        if self.set_in_ui_value(matched.section.key, matched.field.key, next) {
             LegacySettingChange::Updated { value }
         } else {
             LegacySettingChange::Unsupported
@@ -217,11 +227,10 @@ mod tests {
 
     #[test]
     fn looks_up_schema_fields_by_original_name_and_optional_section() {
-        let (section, field) =
-            Settings::legacy_field("fquestscriptdelaytime:MAIN").expect("delay field");
+        let matched = Settings::legacy_field("fquestscriptdelaytime:MAIN").expect("delay field");
 
-        assert_eq!(section.key, "gameplay");
-        assert_eq!(field.key, "quest_script_delay");
+        assert_eq!(matched.section.key, "gameplay");
+        assert_eq!(matched.field.key, "quest_script_delay");
         assert!(Settings::legacy_field("missingSetting").is_none());
         assert!(Settings::legacy_field(":MAIN").is_none());
     }

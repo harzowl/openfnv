@@ -145,20 +145,25 @@ impl NormalGrid {
     pub fn decode(data: &[u8]) -> Result<Self> {
         check_size(VNML, data, VNML_LENGTH)?;
 
-        let samples = data.as_chunks::<3>().0.iter().map(unit_normal).collect();
+        let samples = data
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|chunk| unit_normal(chunk.as_slice()))
+            .collect();
 
         Ok(Self { samples })
     }
 }
 
 /// Decodes one signed-byte normal and normalises it.
-fn unit_normal(components: &[u8; 3]) -> Direction {
-    let axis = |byte: u8| f32::from(i8::from_ne_bytes([byte])) / NORMAL_SCALE;
-    let normal = Direction::new(
-        axis(components[0]),
-        axis(components[1]),
-        axis(components[2]),
-    );
+fn unit_normal(components: &[u8]) -> Direction {
+    let axis = |index: usize| {
+        let byte = components.get(index).copied().unwrap_or_default();
+
+        f32::from(i8::from_ne_bytes([byte])) / NORMAL_SCALE
+    };
+    let normal = Direction::new(axis(0), axis(1), axis(2));
     let length = (normal.x * normal.x + normal.y * normal.y + normal.z * normal.z).sqrt();
 
     if length <= f32::EPSILON {
@@ -214,9 +219,14 @@ fn triples<T>(
     signature: Signature,
     data: &[u8],
     expected: usize,
-    map: impl Fn(&[u8; 3]) -> T,
+    map: impl Fn(&[u8]) -> T,
 ) -> Result<Vec<T>> {
     check_size(signature, data, expected)?;
 
-    Ok(data.as_chunks::<3>().0.iter().map(map).collect())
+    Ok(data
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|chunk| map(chunk.as_slice()))
+        .collect())
 }

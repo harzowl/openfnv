@@ -1,5 +1,6 @@
 //! Precipitation billboard material and its shader specialization.
 
+use crate::math::shader_vec4;
 use core::marker::PhantomData;
 
 use bevy::render::render_resource::{ColorWrites, CompareFunction};
@@ -179,7 +180,7 @@ impl PrecipitationMaterial {
                 ambient: Vec4::from_array(ambient),
                 counts: crate::math::vec4_x(f32::from(geometry.particle_count)),
                 gravity: vec3(geometry.gravity.x, geometry.gravity.y, geometry.gravity.z),
-                spawn_origin: Vec4::new(
+                spawn_origin: shader_vec4(
                     geometry.spawn_origin.x,
                     geometry.spawn_origin.y,
                     geometry.spawn_origin.z,

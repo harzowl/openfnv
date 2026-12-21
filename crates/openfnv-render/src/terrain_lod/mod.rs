@@ -210,6 +210,15 @@ struct LodWindowCounts {
     textures: usize,
 }
 
+/// Prepared terrain LOD chunks with their asset counts.
+struct PreparedLodChunks {
+    /// Prepared chunks in requested node order.
+    chunks: Vec<Arc<PreparedLodChunk>>,
+
+    /// Prepared mesh and texture counts for the window trace.
+    counts: LodWindowCounts,
+}
+
 /// Prepares one request's nodes, returning `None` when cancelled.
 fn prepare_lod_chunks(
     assets: &AssetSource,
@@ -217,7 +226,7 @@ fn prepare_lod_chunks(
     request: &TerrainLodRequest,
     worldspace: FormId,
     cancel: &CancelToken,
-) -> Option<(Vec<Arc<PreparedLodChunk>>, LodWindowCounts)> {
+) -> Option<PreparedLodChunks> {
     let mut chunks = Vec::with_capacity(request.nodes.len());
     let mut counts = LodWindowCounts {
         meshes: 0,
@@ -251,7 +260,7 @@ fn prepare_lod_chunks(
         chunks.push(prepared);
     }
 
-    Some((chunks, counts))
+    Some(PreparedLodChunks { chunks, counts })
 }
 
 /// Builds every selected terrain LOD chunk, reusing cached nodes.
@@ -281,7 +290,8 @@ fn build_lod_window(
         meshes = tracing::field::Empty
     );
     let _enter = span.enter();
-    let Some((chunks, counts)) = prepare_lod_chunks(assets, cache, request, worldspace, cancel)
+    let Some(PreparedLodChunks { chunks, counts }) =
+        prepare_lod_chunks(assets, cache, request, worldspace, cancel)
     else {
         return JobOutcome::Cancelled;
     };
@@ -295,7 +305,6 @@ fn build_lod_window(
     ) else {
         return JobOutcome::Cancelled;
     };
-
     openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
     span.record("textures", counts.textures);
     span.record("chunks", chunks.len());

@@ -22,10 +22,10 @@ pub struct ImageSpace {
 
 impl ImageSpace {
     /// Decodes an `IMGS` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut space = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             if signature == EDID {
                 space.editor_id = Some(bytes::text(signature, data)?);
             } else if signature == DNAM {
@@ -219,10 +219,10 @@ impl Default for ImageSpaceModifier {
 
 impl ImageSpaceModifier {
     /// Decodes an `IMAD` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut modifier = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => modifier.editor_id = Some(bytes::text(signature, data)?),
                 DNAM => {
@@ -234,12 +234,14 @@ impl ImageSpaceModifier {
                 TNAM => modifier.tint_keys = color_keys(signature, data)?,
                 NAM3 => modifier.fade_keys = color_keys(signature, data)?,
                 _ => {
-                    if let Some((row, column)) = iad_slot(signature) {
+                    if let Some(slot) = iad_slot(signature) {
                         let keys = float_keys(signature, data)?;
 
-                        match column {
-                            ImageSpaceColumn::Multiply => modifier.rows[row].multiply = keys,
-                            ImageSpaceColumn::Add => modifier.rows[row].add = keys,
+                        match slot.column {
+                            ImageSpaceColumn::Multiply => {
+                                modifier.rows[slot.row].multiply = keys;
+                            }
+                            ImageSpaceColumn::Add => modifier.rows[slot.row].add = keys,
                         }
                     }
                 }
@@ -284,9 +286,18 @@ impl ImageSpaceModifier {
     }
 }
 
+/// Row and column addressed by one `IAD` chunk signature.
+struct ImageSpaceSlot {
+    /// Zero-based parameter track row, validated below 21.
+    row: usize,
+
+    /// Track column selected by the top two signature bits.
+    column: ImageSpaceColumn,
+}
+
 /// Maps an `IAD` chunk signature to its row and column.
-fn iad_slot(signature: Signature) -> Option<(usize, ImageSpaceColumn)> {
-    let raw = signature.as_bytes();
+fn iad_slot(signature: Signature) -> Option<ImageSpaceSlot> {
+    let raw = signature.to_raw_u32().to_le_bytes();
 
     if raw.get(1..) != Some(b"IAD") {
         return None;
@@ -300,7 +311,7 @@ fn iad_slot(signature: Signature) -> Option<(usize, ImageSpaceColumn)> {
         _ => return None,
     };
 
-    (row < 21).then_some((row, column))
+    (row < 21).then_some(ImageSpaceSlot { row, column })
 }
 
 /// Reads eight-byte time/value keyframes.

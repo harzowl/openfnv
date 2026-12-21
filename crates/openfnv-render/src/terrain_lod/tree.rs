@@ -17,6 +17,62 @@ pub(crate) struct LodNodeKey {
     pub(crate) y: i16,
 }
 
+/// Corner offset in the parent's distant-land texture.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct TextureCorner {
+    /// Horizontal offset in parent texture turns.
+    pub(crate) x: f32,
+
+    /// Vertical offset in parent texture turns.
+    pub(crate) y: f32,
+}
+
+impl TextureCorner {
+    /// Origin corner at the bottom-left of the parent texture.
+    pub(crate) const ZERO: Self = Self::new(0.0, 0.0);
+
+    /// Builds a corner offset from its named turn fractions.
+    #[must_use]
+    pub(crate) const fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+}
+
+/// Four child nodes of one quadtree node in retail traversal order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LodChildren {
+    /// South-west quarter.
+    southwest: LodNodeKey,
+
+    /// North-west quarter.
+    northwest: LodNodeKey,
+
+    /// South-east quarter.
+    southeast: LodNodeKey,
+
+    /// North-east quarter.
+    northeast: LodNodeKey,
+}
+
+impl LodChildren {
+    /// Returns the number of child nodes in retail quadrant order.
+    #[cfg(test)]
+    pub(crate) const fn len(&self) -> usize {
+        4
+    }
+
+    /// Iterates child nodes in retail traversal order.
+    pub(crate) fn into_iter(self) -> impl DoubleEndedIterator<Item = LodNodeKey> {
+        [
+            self.southwest,
+            self.northwest,
+            self.southeast,
+            self.northeast,
+        ]
+        .into_iter()
+    }
+}
+
 impl LodNodeKey {
     /// Width of the node's square in world units.
     pub(crate) fn size(self) -> f32 {
@@ -75,30 +131,30 @@ impl LodNodeKey {
 
     /// Returns the node's four quarters in retail order: south-west,
     /// north-west, south-east, north-east.
-    pub(crate) fn children(self) -> [Self; 4] {
+    pub(crate) fn children(self) -> LodChildren {
         let level = self.level >> 1;
         let half = level as i16;
         let x = self.x;
         let y = self.y;
 
-        [
-            Self { level, x, y },
-            Self {
+        LodChildren {
+            southwest: Self { level, x, y },
+            northwest: Self {
                 level,
                 x,
                 y: y.wrapping_add(half),
             },
-            Self {
+            southeast: Self {
                 level,
                 x: x.wrapping_add(half),
                 y,
             },
-            Self {
+            northeast: Self {
                 level,
                 x: x.wrapping_add(half),
                 y: y.wrapping_add(half),
             },
-        ]
+        }
     }
 
     /// Flat distance from `(x, y)` to the node's square, zero inside it.
@@ -134,11 +190,11 @@ impl LodNodeKey {
     ///
     /// The distant-land textures run east to west, so western quarters start
     /// half way across and northern quarters half way up.
-    pub(crate) fn offset_in_parent(self, parent: Self) -> [f32; 2] {
+    pub(crate) fn offset_in_parent(self, parent: Self) -> TextureCorner {
         let west = self.x == parent.x;
         let north = self.y != parent.y;
 
-        [if west { 0.5 } else { 0.0 }, if north { 0.5 } else { 0.0 }]
+        TextureCorner::new(if west { 0.5 } else { 0.0 }, if north { 0.5 } else { 0.0 })
     }
 }
 
@@ -268,7 +324,7 @@ fn select_node(
         return;
     }
 
-    for child in node.children() {
+    for child in node.children().into_iter() {
         select_node(out, settings, child, view, depth + 1);
     }
 }

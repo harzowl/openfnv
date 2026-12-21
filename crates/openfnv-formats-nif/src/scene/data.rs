@@ -79,6 +79,24 @@ pub struct Scene {
     pub meshes: Vec<Mesh>,
 }
 
+/// Block index and known kind of one validated scene block.
+pub(crate) struct CheckedBlock {
+    /// Block located at the requested index in the NIF block table.
+    pub(crate) block: Block,
+
+    /// Canonical kind resolved from the block's type name.
+    pub(crate) kind: BlockKind,
+}
+
+/// Scene node plus the known kind of the block it was parsed from.
+pub(crate) struct CheckedNode {
+    /// Canonical kind resolved from the node block's type name.
+    pub(crate) kind: BlockKind,
+
+    /// Decoded node fields parsed from the block at the checked index.
+    pub(crate) node: Node,
+}
+
 impl Nif {
     /// Builds a flattened scene from the footer roots.
     pub fn build_scene(&self) -> Result<Scene> {
@@ -121,11 +139,7 @@ impl Nif {
     }
 
     /// Validates one block index and returns its block and known kind.
-    pub(crate) fn checked_block(
-        &self,
-        index: u32,
-        depth: usize,
-    ) -> Result<Option<(Block, BlockKind)>> {
+    pub(crate) fn checked_block(&self, index: u32, depth: usize) -> Result<Option<CheckedBlock>> {
         if depth > MAX_DEPTH {
             return Err(NifError::SceneTooDeep { depth });
         }
@@ -135,23 +149,24 @@ impl Nif {
             .get(index as usize)
             .ok_or(NifError::InvalidReference { index })?;
 
-        Ok(self.block_kind(block).map(|kind| (block, kind)))
+        Ok(self
+            .block_kind(block)
+            .map(|kind| CheckedBlock { block, kind }))
     }
 
-    /// Returns one parsed scene node with its block and known kind.
-    pub(crate) fn checked_node(
-        &self,
-        index: u32,
-        depth: usize,
-    ) -> Result<Option<(Block, BlockKind, Node)>> {
-        let Some((block, kind)) = self.checked_block(index, depth)? else {
+    /// Returns one parsed scene node with its known kind.
+    pub(crate) fn checked_node(&self, index: u32, depth: usize) -> Result<Option<CheckedNode>> {
+        let Some(checked) = self.checked_block(index, depth)? else {
             return Ok(None);
         };
-        let Some(node) = self.parse_node(block)? else {
+        let Some(node) = self.parse_node(checked.block)? else {
             return Ok(None);
         };
 
-        Ok(Some((block, kind, node)))
+        Ok(Some(CheckedNode {
+            kind: checked.kind,
+            node,
+        }))
     }
 
     /// Resolves the object's properties on top of the inherited material.
@@ -183,9 +198,11 @@ impl Nif {
         depth: usize,
         mut matrices: Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<()> {
-        let Some((block, kind)) = self.checked_block(index, depth)? else {
+        let Some(checked) = self.checked_block(index, depth)? else {
             return Ok(());
         };
+        let block = checked.block;
+        let kind = checked.kind;
 
         if kind.is_node() {
             let Some(node) = self.parse_node(block)? else {

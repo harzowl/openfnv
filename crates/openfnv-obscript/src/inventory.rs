@@ -101,17 +101,47 @@ pub struct ReferenceInventorySnapshot {
     pub minimal_use: Option<bool>,
 }
 
+/// Saved runtime inventory stacks for one holder reference.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InventoryHolderSnapshot {
+    /// Reference form that owns these runtime inventory stacks.
+    pub holder: FormId,
+
+    /// Item stacks in insertion order, including condition and ownership data.
+    pub stacks: Vec<InventoryStack>,
+}
+
+/// Saved base item value override for one item form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemValueSnapshot {
+    /// Item base form whose value was overridden.
+    pub item: FormId,
+
+    /// Overridden base value stored by `SetItemValue` or `ModItemValue`.
+    pub value: i32,
+}
+
+/// Saved inventory-related overrides for one placed reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReferenceInventoryEntry {
+    /// Reference form that owns these inventory-related overrides.
+    pub form: FormId,
+
+    /// Barter gold, merchant container and minimal-use override set.
+    pub overrides: ReferenceInventorySnapshot,
+}
+
 /// Serializable snapshot of dynamic inventory state owned by a script runtime.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct InventorySnapshot {
     /// Runtime inventory stacks keyed by holder form.
-    pub inventories: Vec<(FormId, Vec<InventoryStack>)>,
+    pub inventories: Vec<InventoryHolderSnapshot>,
 
     /// Item base value overrides keyed by item form.
-    pub item_values: Vec<(FormId, i32)>,
+    pub item_values: Vec<ItemValueSnapshot>,
 
     /// Inventory-specific reference overrides keyed by reference form.
-    pub references: Vec<(FormId, ReferenceInventorySnapshot)>,
+    pub references: Vec<ReferenceInventoryEntry>,
 
     /// Cumulative value of stolen goods sold by the player.
     pub amount_sold_stolen: i32,

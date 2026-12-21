@@ -137,14 +137,14 @@ impl StandardSimulation {
         let vertices_per_particle = geometry.vertices.len() / count;
         let template_len = geometry.indices.len() / count;
         let template_indices = geometry.indices.get(..template_len)?.to_vec();
-        let (box_emitter, volume_transform, box_size) = box_volume(&system.emitter.volume);
+        let volume = box_volume(&system.emitter.volume);
         let gravity = system.gravity;
         let mut simulation = Self {
             particles: Vec::with_capacity(count),
             emitter: system.emitter.clone(),
-            volume_transform,
-            box_size,
-            box_emitter,
+            volume_transform: volume.transform,
+            box_size: volume.size,
+            box_emitter: volume.is_box,
             gravity,
             template_indices,
             vertices_per_particle,
@@ -253,12 +253,12 @@ impl StandardSimulation {
             emitter.declination + emitter.declination_variation * self.random.symmetric();
         let planar =
             emitter.planar_angle + emitter.planar_angle_variation * self.random.symmetric();
-        let (sin_planar, cos_planar) = table_sin_cos(planar);
-        let (sin_declination, cos_declination) = table_sin_cos(declination);
+        let planar_angle = table_sin_cos(planar);
+        let declination_angle = table_sin_cos(declination);
         let direction = Velocity::new(
-            sin_declination * cos_planar * speed,
-            sin_declination * sin_planar * speed,
-            cos_declination * speed,
+            declination_angle.sin * planar_angle.cos * speed,
+            declination_angle.sin * planar_angle.sin * speed,
+            declination_angle.cos * speed,
         );
         let velocity = self.volume_transform.apply_velocity(direction);
         let position = self.spawn_position();
@@ -367,20 +367,38 @@ impl StandardSimulation {
     }
 }
 
+/// Box transform and dimensions selected for a precipitation volume.
+struct BoxVolume {
+    /// Whether the volume is a box emitter.
+    is_box: bool,
+
+    /// Emitter-to-system transform for the volume.
+    transform: PrecipitationTransform,
+
+    /// Box width, height and depth, or zero for non-box volumes.
+    size: Extents,
+}
+
 /// Returns box transform and dimensions for a box emitter volume.
-fn box_volume(volume: &PrecipitationVolume) -> (bool, PrecipitationTransform, Extents) {
+fn box_volume(volume: &PrecipitationVolume) -> BoxVolume {
     match volume {
         PrecipitationVolume::Box {
             transform,
             width,
             height,
             depth,
-        } => (true, *transform, Extents::new(*width, *height, *depth)),
+        } => BoxVolume {
+            is_box: true,
+            transform: *transform,
+            size: Extents::new(*width, *height, *depth),
+        },
         PrecipitationVolume::Sphere { transform, .. }
         | PrecipitationVolume::Cylinder { transform, .. }
-        | PrecipitationVolume::Mesh { transform, .. } => {
-            (false, *transform, Extents::new(0.0, 0.0, 0.0))
-        }
+        | PrecipitationVolume::Mesh { transform, .. } => BoxVolume {
+            is_box: false,
+            transform: *transform,
+            size: Extents::new(0.0, 0.0, 0.0),
+        },
     }
 }
 

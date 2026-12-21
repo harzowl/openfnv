@@ -12,7 +12,7 @@ pub(crate) fn record(
     data: Vec<u8>,
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity(24 + data.len());
-    out.extend_from_slice(signature.as_bytes());
+    out.extend_from_slice(&signature.to_raw_u32().to_le_bytes());
     out.extend_from_slice(&(data.len() as u32).to_le_bytes());
     out.extend_from_slice(&flags.raw().to_le_bytes());
     out.extend_from_slice(&form_id.raw().to_le_bytes());
@@ -27,7 +27,7 @@ pub(crate) fn record(
 /// Builds one subrecord.
 pub(crate) fn sub(signature: Signature, data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(6 + data.len());
-    out.extend_from_slice(signature.as_bytes());
+    out.extend_from_slice(&signature.to_raw_u32().to_le_bytes());
     out.extend_from_slice(&(data.len() as u16).to_le_bytes());
     out.extend_from_slice(data);
 
@@ -47,7 +47,7 @@ pub(crate) fn xxxx(signature: Signature, data: &[u8]) -> Vec<u8> {
 pub(crate) fn group(kind: i32, label: u32, children: Vec<u8>) -> Vec<u8> {
     let size = 24 + children.len() as u32;
     let mut out = Vec::with_capacity(size as usize);
-    out.extend_from_slice(Signature::GRUP.as_bytes());
+    out.extend_from_slice(&Signature::GRUP.to_raw_u32().to_le_bytes());
     out.extend_from_slice(&size.to_le_bytes());
     out.extend_from_slice(&label.to_le_bytes());
     out.extend_from_slice(&kind.to_le_bytes());

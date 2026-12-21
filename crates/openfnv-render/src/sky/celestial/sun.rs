@@ -400,7 +400,7 @@ pub(crate) fn interior_sun(lighting: Option<CellLighting>) -> Direction {
 
 /// Builds the light transform for a game-space direction toward the sun.
 pub(crate) fn sun_transform(to_sun: Direction) -> Transform {
-    let toward_sun = Vec3::from_array(to_bevy_direction(to_sun));
+    let toward_sun = to_bevy_direction(to_sun);
     let travel = (-toward_sun).normalize_or_zero();
     let direction = if travel.length_squared() > 0.5 {
         travel

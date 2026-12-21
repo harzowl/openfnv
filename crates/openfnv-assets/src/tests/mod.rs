@@ -33,13 +33,17 @@ fn opens_the_retail_archives_when_available() {
 
 #[test]
 fn discovers_addon_main_archives_in_name_order() {
-    let (_directory, files) = openfnv_test_support::write_files(&[
-        ("HonestHearts - Main.bsa", b""),
-        ("Fallout - Meshes.bsa", b""),
-        ("DeadMoney - Main.bsa", b""),
-        ("Update.bsa", b""),
+    let files = openfnv_test_support::write_files(&[
+        openfnv_test_support::FileSpec::new("HonestHearts - Main.bsa", b""),
+        openfnv_test_support::FileSpec::new("Fallout - Meshes.bsa", b""),
+        openfnv_test_support::FileSpec::new("DeadMoney - Main.bsa", b""),
+        openfnv_test_support::FileSpec::new("Update.bsa", b""),
     ]);
-    let directory = files[0].parent().expect("temporary directory");
+    let directory = files
+        .paths
+        .first()
+        .and_then(|path| path.parent())
+        .expect("temporary directory");
     let paths = addon_archive_paths(directory).expect("add-on archives");
     let names: Vec<_> = paths
         .iter()

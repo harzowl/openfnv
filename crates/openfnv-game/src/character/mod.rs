@@ -19,7 +19,7 @@ mod tests;
 pub use appearance::Appearance;
 pub use sex::Sex;
 pub(crate) use sheet::CharacterRestore;
-pub use sheet::CharacterSheet;
+pub use sheet::{CharacterSheet, ExtremeSpecial};
 pub use skill::{Skill, SkillSheet};
 pub use special::Special;
 pub(crate) use stats::game_setting_or;

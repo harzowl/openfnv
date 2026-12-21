@@ -1,31 +1,41 @@
 //! Console scrollback scrollbar visibility, geometry and hover rendering.
 
+use bevy::ecs::query::QueryFilter;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
 use super::{
-    ConsoleNodeKind, ConsoleOutputMarker, ConsoleScrollbarThumb, ConsoleScrollbarTrack,
-    SCROLLBAR_HOVER, SCROLLBAR_IDLE, set_display,
+    ConsoleNodeKind, ConsoleNodeQuery, ConsoleOutputMarker, ConsoleScrollbarThumb,
+    ConsoleScrollbarTrack, SCROLLBAR_HOVER, SCROLLBAR_IDLE, set_display,
 };
 use crate::console::{ConsoleState, OutputScrollbar};
+
+/// Filter selecting scrollbar thumb backgrounds outside gutter markers.
+#[derive(QueryFilter)]
+pub(super) struct ScrollbarThumbFilter {
+    /// Restricts updates to the visible scrollbar thumb node.
+    thumb: With<ConsoleScrollbarThumb>,
+
+    /// Excludes pooled output gutter marker backgrounds.
+    no_marker: Without<ConsoleOutputMarker>,
+}
 
 /// Updates the right-edge scrollbar visibility, thumb geometry and hover opacity.
 pub(super) fn render(
     console: &ConsoleState,
-    nodes: &mut Query<(&mut Node, &ConsoleNodeKind)>,
-    thumbs: &mut Query<
-        &mut BackgroundColor,
-        (With<ConsoleScrollbarThumb>, Without<ConsoleOutputMarker>),
-    >,
+    nodes: &mut Query<ConsoleNodeQuery>,
+    thumbs: &mut Query<&mut BackgroundColor, ScrollbarThumbFilter>,
     tracks: &Query<&RelativeCursorPosition, With<ConsoleScrollbarTrack>>,
 ) {
     let scrollbar = console.output_scrollbar();
     let hovered = scrollbar.is_some() && tracks.iter().any(|cursor| cursor.cursor_over);
 
-    for (mut node, kind) in nodes.iter_mut() {
-        match *kind {
-            ConsoleNodeKind::ScrollbarTrack => set_display(&mut node, scrollbar.is_some()),
-            ConsoleNodeKind::ScrollbarThumb => update_thumb(&mut node, scrollbar),
+    for mut item in nodes.iter_mut() {
+        match *item.kind {
+            ConsoleNodeKind::ScrollbarTrack => {
+                set_display(&mut item.node, scrollbar.is_some());
+            }
+            ConsoleNodeKind::ScrollbarThumb => update_thumb(&mut item.node, scrollbar),
             _ => {}
         }
     }

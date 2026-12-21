@@ -17,7 +17,8 @@ use crate::scene::worker::ChunkCache;
 use super::material::ATTRIBUTE_MORPH_HEIGHT;
 use super::settings::lod_model_path;
 use super::tree::LodNodeKey;
-use crate::scene::assets::{image_from_dds, image_from_dds_linear};
+use crate::scene::assets::{image_from_dds, image_from_dds_linear, to_bevy};
+use crate::scene::mesh::{insert_vec2_attribute, insert_vec3_attribute};
 
 /// One prepared distant-land chunk ready for the main thread.
 pub(crate) struct PreparedLodChunk {
@@ -84,9 +85,11 @@ fn load_lod_model(assets: &AssetSource, node: LodNodeKey, model_path: &str) -> P
         diffuse,
         normal,
     };
-    let Some((nif, scene)) = load_lod_scene(assets, model_path, "terrain") else {
+    let Some(lod_scene) = load_lod_scene(assets, model_path, "terrain") else {
         return empty(None, None);
     };
+    let nif = lod_scene.nif;
+    let scene = lod_scene.scene;
     let Some(mesh) = terrain_shape(&scene) else {
         tracing::warn!(model = model_path, "terrain lod nif has no terrain shape");
 
@@ -174,7 +177,7 @@ fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
         .map(|position| {
             let world = mesh.world.transform_point(*position);
 
-            position_to_bevy(world)
+            to_bevy(world)
         })
         .collect::<Vec<_>>();
     let morphs = positions
@@ -184,7 +187,7 @@ fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
             morph_heights
                 .as_ref()
                 .and_then(|heights| heights.get(index).copied())
-                .map_or(position[1], |height| {
+                .map_or(position.y, |height| {
                     let local = geometry.positions[index];
                     let world = mesh
                         .world
@@ -199,12 +202,12 @@ fn build_lod_mesh(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Mesh> {
             geometry
                 .uvs
                 .get(index)
-                .map_or([0.0, 0.0], |uv| [uv.x, uv.y])
+                .map_or(Vec2::ZERO, |uv| Vec2::new(uv.x, uv.y))
         })
         .collect::<Vec<_>>();
     let mut bevy_mesh = crate::scene::assets::triangle_mesh_shell();
-    bevy_mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-    bevy_mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    insert_vec3_attribute(&mut bevy_mesh, Mesh::ATTRIBUTE_POSITION, &positions);
+    insert_vec2_attribute(&mut bevy_mesh, Mesh::ATTRIBUTE_UV_0, &uvs);
     bevy_mesh.insert_attribute(ATTRIBUTE_MORPH_HEIGHT, morphs);
     bevy_mesh.insert_indices(Indices::U32(geometry.indices.clone()));
 
@@ -219,9 +222,4 @@ fn morph_heights(nif: &Nif, mesh: &openfnv_formats_nif::Mesh) -> Option<Vec<f32>
     let heights = geometry.channels.first()?.floats()?;
 
     (heights.len() == mesh.geometry.positions.len()).then_some(heights)
-}
-
-/// Swaps game Z-up coordinates into Bevy's Y-up frame.
-fn position_to_bevy(position: Position) -> [f32; 3] {
-    [position.x, position.z, -position.y]
 }

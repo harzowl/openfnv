@@ -74,7 +74,11 @@ pub(crate) fn flat_cell() -> (World, FormId) {
 pub(crate) fn flat_landscape() -> Landscape {
     let payload = vec![0u8; 1096];
 
-    Landscape::decode([(Signature::new(*b"VHGT"), payload.as_slice())]).expect("landscape")
+    Landscape::decode([openfnv_data::RecordField::new(
+        Signature::new(b'V', b'H', b'G', b'T'),
+        payload.as_slice(),
+    )])
+    .expect("landscape")
 }
 
 pub(crate) fn test_session() -> Session {

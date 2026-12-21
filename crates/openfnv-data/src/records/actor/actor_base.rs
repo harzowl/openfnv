@@ -219,14 +219,14 @@ pub struct ActorBase {
 
 impl ActorBase {
     /// Decodes a `NPC_` subrecord stream.
-    pub fn decode<'a>(records: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(records: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         Self::decode_kind(false, records)
     }
 
     /// Decodes an actor base stream using its signature and record-kind `DATA` layout.
     pub fn decode_for_signature<'a>(
         signature: Signature,
-        records: impl IntoIterator<Item = (Signature, &'a [u8])>,
+        records: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         Self::decode_kind(signature == CREA, records)
     }
@@ -234,11 +234,15 @@ impl ActorBase {
     /// Applies the record-kind-specific `DATA` layout while decoding fields.
     fn decode_kind<'a>(
         creature: bool,
-        records: impl IntoIterator<Item = (Signature, &'a [u8])>,
+        records: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         let mut actor = Self::default();
 
-        for (kind, payload) in records {
+        for crate::RecordField {
+            signature: kind,
+            data: payload,
+        } in records
+        {
             actor.apply_field(kind, payload, creature)?;
         }
 

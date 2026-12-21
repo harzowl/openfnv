@@ -14,8 +14,8 @@ const TWIST_MATRIX: [u32; 2] = [0, 0x9908_b0df];
 
 /// Generator matching the engine's Mersenne Twister stream.
 pub(crate) struct RandomGenerator {
-    /// Generator state words.
-    state: [u32; STATE_WORDS],
+    /// `STATE_WORDS` generator state words in stream order.
+    state: Vec<u32>,
 
     /// Next state word to read.
     index: u32,
@@ -27,7 +27,7 @@ pub(crate) struct RandomGenerator {
 impl Default for RandomGenerator {
     fn default() -> Self {
         Self {
-            state: [0; STATE_WORDS],
+            state: vec![0; STATE_WORDS],
             index: UNSEEDED_INDEX,
             pending_seed: None,
         }
@@ -48,7 +48,7 @@ impl RandomGenerator {
     #[cfg(test)]
     pub(crate) fn with_deferred_seed(seed: u32) -> Self {
         Self {
-            state: [0; STATE_WORDS],
+            state: vec![0; STATE_WORDS],
             index: UNSEEDED_INDEX,
             pending_seed: Some(seed),
         }

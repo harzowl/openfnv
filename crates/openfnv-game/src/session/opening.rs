@@ -213,9 +213,9 @@ impl Session {
     /// Resolves a quest form by editor ID.
     fn opening_quest_form(&self, editor_id: &str) -> Option<FormId> {
         self.with_world(|world| {
-            world.quests().find_map(|(handle, quest)| {
-                (quest.editor_id.as_deref() == Some(editor_id))
-                    .then(|| world.form_data(handle).map(|form| form.id()))
+            world.quests().find_map(|entry| {
+                (entry.quest.editor_id.as_deref() == Some(editor_id))
+                    .then(|| world.form_data(entry.handle).map(|form| form.id()))
                     .flatten()
             })
         })
@@ -310,7 +310,8 @@ impl Session {
 
 /// Finds the first loaded reference whose base static editor ID matches.
 fn reference_by_base_editor(world: &World, editor_id: &str) -> Option<FormId> {
-    world.references().find_map(|(_, reference)| {
+    world.references().find_map(|entry| {
+        let reference = entry.reference;
         let base = reference.base();
         let static_data = world.static_data(base)?;
 
@@ -386,12 +387,12 @@ impl Session {
         self.with_world(|world| {
             let mut rows = Vec::new();
 
-            for (handle, quest) in world.quests() {
-                let Some(quest_id) = world.form_data(handle).map(|form| form.id()) else {
+            for entry in world.quests() {
+                let Some(quest_id) = world.form_data(entry.handle).map(|form| form.id()) else {
                     continue;
                 };
 
-                for objective in &quest.objectives {
+                for objective in &entry.quest.objectives {
                     let displayed = self.script.objective_displayed(quest_id, objective.index);
                     let completed = self.script.objective_completed(quest_id, objective.index);
 

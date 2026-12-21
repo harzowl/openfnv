@@ -1,7 +1,5 @@
 //! Perk records (`PERK`): availability flags and rank count.
 
-use openfnv_formats_esm::Signature;
-
 use crate::bytes::text;
 use crate::error::{DataError, Result};
 use crate::signature::{DATA, EDID, FULL, PRKE};
@@ -36,11 +34,11 @@ pub struct Perk {
 
 impl Perk {
     /// Decodes a `PERK` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut perk = Self::default();
         let mut in_effects = false;
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => perk.editor_id = Some(text(signature, data)?),
                 FULL => perk.name = Some(text(signature, data)?),

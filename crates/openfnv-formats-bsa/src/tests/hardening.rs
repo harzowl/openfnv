@@ -35,15 +35,15 @@ fn first_data_offset(bytes: &[u8]) -> usize {
 }
 
 fn open_bytes(bytes: &[u8]) -> Result<Archive, BsaError> {
-    let (_dir, path) = write_temp("malformed.bsa", bytes);
+    let temp = write_temp("malformed.bsa", bytes);
 
-    Archive::open(&path)
+    Archive::open(&temp.path)
 }
 
 fn read_first_file(bytes: &[u8], name: &str) -> Result<Vec<u8>, BsaError> {
-    let (_dir, path) = write_temp(name, bytes);
+    let temp = write_temp(name, bytes);
 
-    let archive = Archive::open(&path)?;
+    let archive = Archive::open(&temp.path)?;
 
     archive.read(&apath("textures\\foo.dds"))
 }

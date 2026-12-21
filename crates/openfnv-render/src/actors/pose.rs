@@ -57,18 +57,18 @@ fn actor_rotations(talking: bool, time: f32, phase: f32) -> Vec<BoneRotation> {
         (time * 0.9 + phase).sin() * 0.018
     };
     let mut rotations = vec![
-        rotation("Bip01 L UpperArm", (0.0, 1.0, 0.0), -IDLE_ARM_ANGLE),
-        rotation("Bip01 R UpperArm", (0.0, 1.0, 0.0), IDLE_ARM_ANGLE),
-        rotation("Bip01 Spine", (1.0, 0.0, 0.0), breath),
-        rotation("Bip01 Neck1", (0.0, 0.0, 1.0), sway * 0.5),
-        rotation("Bip01 Head", (1.0, 0.0, 0.0), nod),
-        rotation("Bip01 Head", (0.0, 0.0, 1.0), sway),
+        rotation("Bip01 L UpperArm", Direction::up(), -IDLE_ARM_ANGLE),
+        rotation("Bip01 R UpperArm", Direction::up(), IDLE_ARM_ANGLE),
+        rotation("Bip01 Spine", Direction::new(1.0, 0.0, 0.0), breath),
+        rotation("Bip01 Neck1", Direction::z_axis(), sway * 0.5),
+        rotation("Bip01 Head", Direction::new(1.0, 0.0, 0.0), nod),
+        rotation("Bip01 Head", Direction::z_axis(), sway),
     ];
 
     if talking {
         rotations.push(rotation(
             "Bip01 Spine1",
-            (0.0, 1.0, 0.0),
+            Direction::up(),
             (time * 2.0 + phase).sin() * 0.02,
         ));
     }
@@ -76,11 +76,11 @@ fn actor_rotations(talking: bool, time: f32, phase: f32) -> Vec<BoneRotation> {
     rotations
 }
 
-/// Builds one bone rotation from a raw model-space axis triple.
-fn rotation(bone: &str, axis: (f32, f32, f32), angle: f32) -> BoneRotation {
+/// Builds one bone rotation from a model-space rotation axis.
+fn rotation(bone: &str, axis: Direction, angle: f32) -> BoneRotation {
     BoneRotation {
         bone: bone.to_string(),
-        axis: Direction::new(axis.0, axis.1, axis.2),
+        axis,
         angle,
     }
 }
@@ -114,20 +114,28 @@ fn update_part(
     let Some(mut mesh) = meshes.get_mut(&part.mesh_handle) else {
         return;
     };
-    let (positions, normals) =
-        if part.kind == ActorPartKind::Face || part.kind == ActorPartKind::Hair {
-            attachment_vertices(
-                actor,
-                source,
-                head_bone,
-                part.lower_jaw && mouth_open > 0.0,
-                mouth_open,
-            )
-        } else {
-            skinned_part_vertices(actor, part, source, rotations)
-        };
+    let posed = if part.kind == ActorPartKind::Face || part.kind == ActorPartKind::Hair {
+        attachment_vertices(
+            actor,
+            source,
+            head_bone,
+            part.lower_jaw && mouth_open > 0.0,
+            mouth_open,
+        )
+    } else {
+        skinned_part_vertices(actor, part, source, rotations)
+    };
 
-    write_mesh_attributes(&mut mesh, &positions, &normals);
+    write_mesh_attributes(&mut mesh, &posed.positions, &posed.normals);
+}
+
+/// World-space position and normal buffers for one posed actor part.
+struct PosedVertices {
+    /// Transformed vertex positions in world space.
+    positions: Vec<Position>,
+
+    /// Transformed unit vertex normals matching `positions` by index.
+    normals: Vec<Direction>,
 }
 
 /// Produces model-to-world vertices for one skinned or unskinned body part.
@@ -136,7 +144,7 @@ fn skinned_part_vertices(
     part: &ActorPart,
     source: &NifMesh,
     rotations: &[BoneRotation],
-) -> (Vec<Position>, Vec<Direction>) {
+) -> PosedVertices {
     let posed = pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations);
     let skinned = skin_mesh_vertices(source, &posed);
     let positions = skinned
@@ -150,7 +158,7 @@ fn skinned_part_vertices(
         .map(|normal| normalize(actor.transform.transform_direction(*normal)))
         .collect();
 
-    (positions, normals)
+    PosedVertices { positions, normals }
 }
 
 /// Produces world vertices for a face or hair part attached to the head bone.
@@ -160,7 +168,7 @@ fn attachment_vertices(
     head_bone: Option<&TransformMatrix>,
     lower_jaw: bool,
     mouth_open: f32,
-) -> (Vec<Position>, Vec<Direction>) {
+) -> PosedVertices {
     let attach = head_bone.map_or(source.world, |bone| bone.multiply(&source.world));
     let jaw_drop = if lower_jaw {
         mouth_open * JAW_OPEN_UNITS
@@ -191,18 +199,26 @@ fn attachment_vertices(
         })
         .collect();
 
-    (positions, normals)
+    PosedVertices { positions, normals }
 }
 
 /// Replaces a Bevy mesh's position and normal attributes.
 fn write_mesh_attributes(mesh: &mut Mesh, positions: &[Position], normals: &[Direction]) {
     let position_data: Vec<[f32; 3]> = positions
         .iter()
-        .map(|position| to_bevy(*position))
+        .map(|position| {
+            let value = to_bevy(*position);
+
+            [value.x, value.y, value.z]
+        })
         .collect();
     let normal_data: Vec<[f32; 3]> = normals
         .iter()
-        .map(|normal| to_bevy_direction(*normal))
+        .map(|normal| {
+            let value = to_bevy_direction(*normal);
+
+            [value.x, value.y, value.z]
+        })
         .collect();
 
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, position_data);

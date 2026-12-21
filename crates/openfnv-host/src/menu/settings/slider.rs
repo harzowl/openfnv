@@ -5,7 +5,8 @@ use crate::ui::{
     no_flex_shrink, row_flex, zero_px,
 };
 
-use bevy::ecs::query::QueryFilter;
+use bevy::ecs::query::{QueryData, QueryFilter};
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -102,7 +103,7 @@ fn spawn_header(
         .with_children(|line| {
             line.spawn(crate::ui::text(&control.label, 16.0));
             line.spawn((
-                Text::default(),
+                crate::ui::empty_text(),
                 crate::ui::font(14.0),
                 TextColor(Color::WHITE),
                 InGameSliderText {
@@ -179,14 +180,93 @@ fn slider_fill_node() -> Node {
     }
 }
 
+/// Slider track hit target and visibility queried together during drag input.
+#[derive(QueryData)]
+pub(crate) struct SliderTrackView {
+    /// Cursor coordinates normalized within the slider track.
+    pub(crate) cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before accepting a click.
+    pub(crate) visibility: &'static InheritedVisibility,
+
+    /// Runtime setting and bounds carried by the slider track.
+    pub(crate) track: &'static InGameSliderTrack,
+}
+
+/// Hover hit target paired with the background colour it styles.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct BackgroundHoverQuery {
+    /// Cursor coordinates normalized within the hover target.
+    cursor: &'static RelativeCursorPosition,
+
+    /// Declared visibility checked before applying hover styling.
+    visibility: &'static InheritedVisibility,
+
+    /// Background colour updated when the pointer enters or leaves.
+    background: &'static mut BackgroundColor,
+}
+
+/// Filter selecting slider track backgrounds outside reset buttons.
+#[derive(QueryFilter)]
+struct SliderHoverFilter {
+    /// Restricts updates to slider track nodes.
+    track: With<InGameSliderTrack>,
+
+    /// Excludes compact reset buttons from slider track styling.
+    no_reset: Without<InGameResetButton>,
+}
+
+/// Filter selecting reset button backgrounds outside slider tracks.
+#[derive(QueryFilter)]
+struct ResetHoverFilter {
+    /// Restricts updates to reset button nodes.
+    reset: With<InGameResetButton>,
+
+    /// Excludes slider tracks from reset button styling.
+    no_track: Without<InGameSliderTrack>,
+}
+
+/// System parameter for the slider track backgrounds updated on hover.
+#[derive(SystemParam)]
+pub(crate) struct SliderHoverViews<'w, 's> {
+    /// Hover targets for slider tracks.
+    query: Query<'w, 's, BackgroundHoverQuery, SliderHoverFilter>,
+}
+
+/// System parameter for the reset button backgrounds updated on hover.
+#[derive(SystemParam)]
+pub(crate) struct ResetHoverViews<'w, 's> {
+    /// Hover targets for slider reset buttons.
+    query: Query<'w, 's, BackgroundHoverQuery, ResetHoverFilter>,
+}
+
+/// Slider value text paired with the text payload it updates.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct SliderTextQuery {
+    /// Runtime setting and formatting metadata for the label.
+    pub(crate) marker: &'static InGameSliderText,
+
+    /// Text payload showing the formatted current value.
+    pub(crate) text: &'static mut Text,
+}
+
+/// Slider fill paired with the layout node it resizes.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct SliderFillQuery {
+    /// Runtime setting and bounds carried by the filled bar.
+    pub(crate) marker: &'static InGameSliderFill,
+
+    /// Layout node whose width follows the current value.
+    pub(crate) node: &'static mut Node,
+}
+
 /// Applies pointer drags to linked slider tracks.
 pub(crate) fn interact(
     mouse: &ButtonInput<MouseButton>,
-    tracks: &Query<(
-        &RelativeCursorPosition,
-        &InheritedVisibility,
-        &InGameSliderTrack,
-    )>,
+    tracks: &Query<SliderTrackView>,
     dragging: &mut Option<InGameSetting>,
     settings: &mut RenderSettings,
 ) {
@@ -197,9 +277,9 @@ pub(crate) fn interact(
     }
 
     if mouse.just_pressed(left) {
-        for (cursor, visibility, track) in tracks {
-            if visibility.get() && cursor.cursor_over {
-                *dragging = Some(track.setting);
+        for track in tracks {
+            if track.visibility.get() && track.cursor.cursor_over {
+                *dragging = Some(track.track.setting);
             }
         }
     }
@@ -208,112 +288,91 @@ pub(crate) fn interact(
         return;
     };
 
-    let Some((cursor, visibility, track)) =
-        tracks.iter().find(|(_, _, track)| track.setting == setting)
-    else {
+    let Some(track) = tracks.iter().find(|track| track.track.setting == setting) else {
         return;
     };
 
-    if !visibility.get() {
+    if !track.visibility.get() {
         *dragging = None;
 
         return;
     }
 
-    let Some(normalized) = cursor.normalized else {
+    let Some(normalized) = track.cursor.normalized else {
         return;
     };
     let fraction = (normalized.x + 0.5).clamp(0.0, 1.0);
-    let value = value_from_fraction(fraction, track.range);
+    let value = value_from_fraction(fraction, track.track.range);
 
     settings.set_in_ui_value(setting.section, setting.field, UiValue::Number { value });
 }
 
-/// Query over hovered slider track backgrounds.
-type SliderHoverQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static RelativeCursorPosition,
-        &'static InheritedVisibility,
-        &'static mut BackgroundColor,
-    ),
-    (With<InGameSliderTrack>, Without<InGameResetButton>),
->;
-
-/// Query over hovered reset button backgrounds.
-type ResetHoverQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static RelativeCursorPosition,
-        &'static InheritedVisibility,
-        &'static mut BackgroundColor,
-    ),
-    (With<InGameResetButton>, Without<InGameSliderTrack>),
->;
-
 /// Refreshes hover highlighting for slider tracks and reset buttons.
 pub(crate) fn update_hover(
-    mut tracks: SliderHoverQuery<'_, '_>,
-    mut resets: ResetHoverQuery<'_, '_>,
+    mut tracks: SliderHoverViews<'_, '_>,
+    mut resets: ResetHoverViews<'_, '_>,
 ) {
-    for (cursor, visibility, mut background) in &mut tracks {
-        let hovered = visibility.get() && cursor.cursor_over;
+    for mut item in &mut tracks.query {
+        let hovered = item.visibility.get() && item.cursor.cursor_over;
         let color = if hovered {
             TRACK_HOVER_BACKGROUND
         } else {
             TRACK_BACKGROUND
         };
 
-        if background.0 != color {
-            background.0 = color;
+        if item.background.0 != color {
+            item.background.0 = color;
         }
     }
 
-    for (cursor, visibility, mut background) in &mut resets {
-        let hovered = visibility.get() && cursor.cursor_over;
+    for mut item in &mut resets.query {
+        let hovered = item.visibility.get() && item.cursor.cursor_over;
         let color = if hovered {
             HOVER_BACKGROUND
         } else {
             BUTTON_BACKGROUND
         };
 
-        if background.0 != color {
-            background.0 = color;
+        if item.background.0 != color {
+            item.background.0 = color;
         }
     }
+}
+
+/// Reads the live numeric value for one slider setting when it is numeric.
+fn current_number(settings: &RenderSettings, setting: InGameSetting) -> Option<f32> {
+    let UiValue::Number { value } = settings.in_ui_value(setting.section, setting.field)? else {
+        return None;
+    };
+
+    Some(value)
 }
 
 /// Refreshes slider fills and value labels from the live settings.
 pub(crate) fn update<F: QueryFilter>(
     settings: &RenderSettings,
-    texts: &mut Query<(&InGameSliderText, &mut Text)>,
-    fills: &mut Query<(&InGameSliderFill, &mut Node), F>,
+    texts: &mut Query<SliderTextQuery>,
+    fills: &mut Query<SliderFillQuery, F>,
 ) {
-    for (marker, mut text) in texts {
-        let Some(UiValue::Number { value }) =
-            settings.in_ui_value(marker.setting.section, marker.setting.field)
-        else {
+    for mut item in texts.iter_mut() {
+        let Some(value) = current_number(settings, item.marker.setting) else {
             continue;
         };
-        let label = format_value(value, marker.step, marker.format);
+        let label = format_value(value, item.marker.step, item.marker.format);
 
-        if text.0 != label {
-            text.0 = label;
+        if item.text.0 != label {
+            item.text.0 = label;
         }
     }
 
-    for (marker, mut node) in fills {
-        let Some(UiValue::Number { value }) =
-            settings.in_ui_value(marker.setting.section, marker.setting.field)
-        else {
+    for mut item in fills.iter_mut() {
+        let Some(value) = current_number(settings, item.marker.setting) else {
             continue;
         };
-        let width = Val::Percent(fraction_from_value(value, marker.range) * 100.0);
+        let width = Val::Percent(fraction_from_value(value, item.marker.range) * 100.0);
 
-        if node.width != width {
-            node.width = width;
+        if item.node.width != width {
+            item.node.width = width;
         }
     }
 }

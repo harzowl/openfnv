@@ -10,6 +10,15 @@ use crate::error::{NifError, Result};
 /// can be allocated.
 pub(crate) const LENGTH_PREFIX_BYTES: usize = 4;
 
+/// Length-prefixed string bytes borrowed from a cursor plus the prefix offset.
+pub(crate) struct PrefixedBytes<'a> {
+    /// String payload following the length prefix, without the prefix itself.
+    pub(crate) bytes: &'a [u8],
+
+    /// Absolute file offset of the length word, used for error reporting.
+    pub(crate) prefix_offset: usize,
+}
+
 /// A cursor over the file bytes.
 pub(crate) struct Cursor<'a> {
     /// Input buffer borrowed for the cursor's lifetime.
@@ -123,23 +132,27 @@ impl<'a> Cursor<'a> {
         self.take(length)
     }
 
-    /// Reads a `u8`-length byte string and returns its bytes and the offset of
-    /// the length prefix.
-    pub(crate) fn string_u8(&mut self) -> Result<(&'a [u8], usize)> {
-        let offset = self.position;
+    /// Reads a `u8`-length byte string and keeps its prefix offset for errors.
+    pub(crate) fn string_u8(&mut self) -> Result<PrefixedBytes<'a>> {
+        let prefix_offset = self.position;
         let length = usize::from(self.u8()?);
 
-        Ok((self.take(length)?, offset))
+        Ok(PrefixedBytes {
+            bytes: self.take(length)?,
+            prefix_offset,
+        })
     }
 
-    /// Reads a `u32`-length byte string and returns its bytes and the offset of
-    /// the length prefix.
-    pub(crate) fn string_u32(&mut self) -> Result<(&'a [u8], usize)> {
-        let offset = self.position;
+    /// Reads a `u32`-length byte string and keeps its prefix offset for errors.
+    pub(crate) fn string_u32(&mut self) -> Result<PrefixedBytes<'a>> {
+        let prefix_offset = self.position;
         let length = usize::try_from(self.u32()?).map_err(|_| NifError::UnexpectedEof {
             offset: self.position,
         })?;
 
-        Ok((self.take(length)?, offset))
+        Ok(PrefixedBytes {
+            bytes: self.take(length)?,
+            prefix_offset,
+        })
     }
 }

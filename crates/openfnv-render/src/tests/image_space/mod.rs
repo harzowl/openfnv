@@ -10,8 +10,8 @@ use openfnv_data::{
 use openfnv_world::{CellHandle, World};
 
 use crate::image_space::bloom::{
-    adaptation_step, adaptation_time, adapted_average, bloom_level_sizes, blur_weight,
-    downsample_size,
+    BloomLevelSizes, ImageSize, adaptation_step, adaptation_time, adapted_average,
+    bloom_level_sizes, blur_weight, downsample_size,
 };
 use crate::image_space::post::ImageSpaceUniform;
 use crate::image_space::{ImageSpaceLook, ImageSpaceTime};
@@ -395,10 +395,15 @@ fn goodsprings_day_image_space_has_hdr_and_dimmer_values() {
 fn bloom_chain_sizes_match_the_retail_downsample_chain() {
     assert_eq!(
         bloom_level_sizes(1920, 1080),
-        [(480, 270), (120, 67), (30, 16), (7, 4)]
+        BloomLevelSizes {
+            first: ImageSize::new(480, 270),
+            second: ImageSize::new(120, 67),
+            third: ImageSize::new(30, 16),
+            fourth: ImageSize::new(7, 4),
+        }
     );
-    assert_eq!(downsample_size(3, 2), (1, 1));
-    assert_eq!(downsample_size(1, 1080), (1, 270));
+    assert_eq!(downsample_size(3, 2), ImageSize::new(1, 1));
+    assert_eq!(downsample_size(1, 1080), ImageSize::new(1, 270));
 }
 
 #[test]

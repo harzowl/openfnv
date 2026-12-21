@@ -1,13 +1,11 @@
 //! FormID list records used to group inventory items.
 
-use openfnv_core::FormId;
-use openfnv_formats_esm::Signature;
-
 use crate::{
     bytes::{text, u32_value},
     error::Result,
     signature::{EDID, LNAM},
 };
+use openfnv_core::FormId;
 
 /// An ordered list of form IDs from an `FLST` record.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -21,10 +19,10 @@ pub struct FormList {
 
 impl FormList {
     /// Decodes an `FLST` subrecord stream.
-    pub fn decode<'a>(fields: impl IntoIterator<Item = (Signature, &'a [u8])>) -> Result<Self> {
+    pub fn decode<'a>(fields: impl IntoIterator<Item = crate::RecordField<'a>>) -> Result<Self> {
         let mut list = Self::default();
 
-        for (signature, data) in fields {
+        for crate::RecordField { signature, data } in fields {
             match signature {
                 EDID => list.editor_id = Some(text(signature, data)?),
                 LNAM => list

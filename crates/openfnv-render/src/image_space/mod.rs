@@ -320,7 +320,7 @@ fn combine_tint(base: &ImageSpaceParameterData, weather: Rgba) -> Rgba {
     let total_alpha = base_alpha + weather_alpha;
 
     if total_alpha <= f32::EPSILON {
-        return Rgba::new(1.0, 1.0, 1.0, base_alpha.max(weather_alpha));
+        return Rgba::white_with_alpha(base_alpha.max(weather_alpha));
     }
 
     let channel = |base_channel: f32, weather_channel: f32| {

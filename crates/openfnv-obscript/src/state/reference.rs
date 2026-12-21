@@ -140,6 +140,16 @@ pub(crate) struct ReferenceState {
     pub(crate) health: Option<f32>,
 }
 
+/// Key identifying one remote script local variable by kind and compiler ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct RemoteVariableKey {
+    /// Variable kind tag (`f`, `l` or `s`) deciding float or integer storage.
+    pub(crate) kind: u8,
+
+    /// Compiler-assigned variable ID within the target script.
+    pub(crate) id: u16,
+}
+
 /// Runtime lock state for one reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LockState {

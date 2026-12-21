@@ -8,6 +8,7 @@ use crate::sky::celestial::moons::MoonLook;
 use crate::sky::celestial::stars::StarsRenderAssets;
 use crate::sky::dome::billboard::{SkyBillboardMaterial, SkyBlendMode};
 use crate::sky::dome::{SKY_RADIUS, SkyDome, sky_texture};
+use bevy::ecs::query::{QueryData, QueryFilter};
 use bevy::ecs::system::SystemParam;
 use bevy::mesh::{Indices, Mesh};
 use bevy::pbr;
@@ -74,17 +75,42 @@ pub(crate) struct MoonRoot;
 #[derive(Component)]
 pub(crate) struct MoonChild;
 
+/// Transform and visibility components of one moon root.
+#[derive(QueryData)]
+#[query_data(mutable)]
+pub(crate) struct MoonRootComponents {
+    /// Orbital rotation applied to the moon root.
+    transform: &'static mut Transform,
+
+    /// Visibility shared with the moon siblings.
+    visibility: &'static mut Visibility,
+}
+
+/// Selects moon roots while excluding their moon and shadow children.
+#[derive(QueryFilter)]
+pub(crate) struct MoonRootFilter {
+    /// Requires the entity to carry [`MoonRoot`].
+    with_moon_root: With<MoonRoot>,
+
+    /// Excludes entities carrying [`MoonChild`].
+    without_moon_child: Without<MoonChild>,
+}
+
+/// Selects moon and shadow children while excluding moon roots.
+#[derive(QueryFilter)]
+pub(crate) struct MoonChildFilter {
+    /// Requires the entity to carry [`MoonChild`].
+    with_moon_child: With<MoonChild>,
+
+    /// Excludes entities carrying [`MoonRoot`].
+    without_moon_root: Without<MoonRoot>,
+}
+
 /// Query over moon root transforms and visibility.
-type MoonRootQuery<'w, 's> = Query<
-    'w,
-    's,
-    (&'static mut Transform, &'static mut Visibility),
-    (With<MoonRoot>, Without<MoonChild>),
->;
+type MoonRootQuery<'w, 's> = Query<'w, 's, MoonRootComponents, MoonRootFilter>;
 
 /// Query over moon and shadow quad visibility.
-type MoonChildQuery<'w, 's> =
-    Query<'w, 's, &'static mut Visibility, (With<MoonChild>, Without<MoonRoot>)>;
+type MoonChildQuery<'w, 's> = Query<'w, 's, &'static mut Visibility, MoonChildFilter>;
 
 /// Transform and visibility queries for moon roots and their child quads.
 #[derive(SystemParam)]
@@ -234,9 +260,9 @@ fn set_visibility(visual: &MoonVisual, look: &MoonLook, views: &mut MoonViews) {
     let moon_visible = look.alpha > 0.0 && visual.phase_texture.is_some();
     let shadow_visible = look.shadow_alpha > 0.0 && visual.shadow_ready;
 
-    if let Ok((mut transform, mut visibility)) = views.roots.get_mut(visual.root) {
-        transform.rotation = look.rotation;
-        *visibility = if moon_visible || shadow_visible {
+    if let Ok(mut root) = views.roots.get_mut(visual.root) {
+        root.transform.rotation = look.rotation;
+        *root.visibility = if moon_visible || shadow_visible {
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -323,8 +349,10 @@ fn spawn_visual(
     sky_root: Entity,
     look: &MoonLook,
 ) -> Option<MoonVisual> {
-    let (moon_material, shadow_material, shadow_ready) =
-        spawn_materials(render, state, source, look);
+    let materials = spawn_materials(render, state, source, look);
+    let moon_material = materials.moon_material;
+    let shadow_material = materials.shadow_material;
+    let shadow_ready = materials.shadow_ready;
     let scale = SKY_RADIUS / RETAIL_SKY_RADIUS;
     let mesh = render
         .meshes
@@ -352,17 +380,25 @@ fn spawn_visual(
     })
 }
 
+/// Spawned moon phase and shadow materials with shadow texture readiness.
+struct MoonMaterials {
+    /// Additive material for the moon phase quad.
+    moon_material: Handle<SkyBillboardMaterial>,
+
+    /// Alpha material for the moon shadow quad.
+    shadow_material: Handle<SkyBillboardMaterial>,
+
+    /// Whether the shared shadow texture decoded and bound successfully.
+    shadow_ready: bool,
+}
+
 /// Creates the additive moon and shadow materials and binds the shadow map.
 fn spawn_materials(
     render: &mut StarsRenderAssets,
     state: &mut MoonsState,
     source: &AssetSource,
     look: &MoonLook,
-) -> (
-    Handle<SkyBillboardMaterial>,
-    Handle<SkyBillboardMaterial>,
-    bool,
-) {
+) -> MoonMaterials {
     let moon_material = render
         .sky_billboards
         .add(SkyBillboardMaterial::without_texture(
@@ -390,7 +426,11 @@ fn spawn_materials(
         material.base_color_texture = Some(texture.clone());
     }
 
-    (moon_material, shadow_material, shadow_texture.is_some())
+    MoonMaterials {
+        moon_material,
+        shadow_material,
+        shadow_ready: shadow_texture.is_some(),
+    }
 }
 
 /// Spawns one quad child under a moon root.

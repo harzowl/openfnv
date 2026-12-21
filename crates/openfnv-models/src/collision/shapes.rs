@@ -46,8 +46,18 @@ pub enum LocalShape {
     },
 }
 
-/// Local body transform and shape, cached per parsed model.
-pub type LocalColliders = Vec<(TransformMatrix, LocalShape)>;
+/// One local collision shape paired with its body-local transform.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocalCollider {
+    /// Body-local transform applied to the shape in NIF space.
+    pub transform: TransformMatrix,
+
+    /// Collision shape expressed in NIF space before `transform`.
+    pub shape: LocalShape,
+}
+
+/// Local body transforms and shapes, cached per parsed model.
+pub type LocalColliders = Vec<LocalCollider>;
 
 /// Applies a matrix to every vertex, returning a new list.
 pub(crate) fn transform_vertices(vertices: &[Position], matrix: &TransformMatrix) -> Vec<Position> {
@@ -102,7 +112,7 @@ pub(crate) fn colliders_from_nif(nif: &Nif) -> Option<LocalColliders> {
                     None => body.transform,
                 };
 
-                (transform, shape)
+                LocalCollider { transform, shape }
             })
             .collect(),
     )

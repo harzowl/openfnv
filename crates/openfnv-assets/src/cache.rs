@@ -21,8 +21,22 @@ pub(crate) enum Lookup {
     Archive,
 }
 
-/// Which archive search path produced a cache key.
-type CacheKey = (Lookup, ArchivePath);
+/// Cache identity of one archive lookup: its search path and normalized path.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct CacheKey {
+    /// Archive namespace searched for the path.
+    lookup: Lookup,
+
+    /// Normalized archive path used for archive lookup and cache identity.
+    path: ArchivePath,
+}
+
+impl CacheKey {
+    /// Pairs one lookup namespace with its normalized archive path.
+    pub(crate) fn new(lookup: Lookup, path: ArchivePath) -> Self {
+        Self { lookup, path }
+    }
+}
 
 /// Result of one cache lookup.
 type CachedBytes = Option<Arc<[u8]>>;
@@ -36,11 +50,18 @@ pub(crate) struct LookupOutcome {
     pub(crate) errors: u64,
 }
 
+/// Completed result published by one in-flight cache load.
+#[derive(Clone)]
+struct InFlightResult {
+    /// Shared loaded bytes, or `None` for a miss or failed load.
+    bytes: CachedBytes,
+}
+
 /// One in-flight load shared by concurrent callers for the same key.
 #[derive(Default)]
 struct InFlight {
     /// Completed bytes and error count, set once by the loading caller.
-    result: Mutex<Option<(CachedBytes, u64)>>,
+    result: Mutex<Option<InFlightResult>>,
 
     /// Wakes followers when `result` is set.
     ready: Condvar,
@@ -53,7 +74,10 @@ impl InFlight {
             .result
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        *result = Some((bytes.clone(), errors));
+        let _ = errors;
+        *result = Some(InFlightResult {
+            bytes: bytes.clone(),
+        });
         self.ready.notify_all();
     }
 
@@ -71,7 +95,7 @@ impl InFlight {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
         }
 
-        result.as_ref().and_then(|(bytes, _)| bytes.clone())
+        result.as_ref().and_then(|result| result.bytes.clone())
     }
 }
 

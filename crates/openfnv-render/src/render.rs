@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use bevy::camera::Exposure;
+use bevy::ecs::query::QueryData;
 use bevy::ecs::system::SystemParam;
 use bevy::light::{DirectionalLight, GlobalAmbientLight};
 use bevy::pbr::{DistanceFog, FogFalloff};
@@ -156,7 +157,7 @@ fn update_weather_root(
     let eye = to_bevy(eye_position(&pose));
 
     if let Ok(mut weather) = weather.single_mut() {
-        weather.translation = eye.into();
+        weather.translation = eye;
     }
 }
 
@@ -176,10 +177,21 @@ pub(crate) fn camera_axes(rotation: Quat) -> Basis {
     let forward = rotation * Vec3::NEG_Z;
 
     Basis::new(
-        from_bevy_direction([right.x, right.y, right.z]),
-        from_bevy_direction([up.x, up.y, up.z]),
-        from_bevy_direction([forward.x, forward.y, forward.z]),
+        from_bevy_direction(right),
+        from_bevy_direction(up),
+        from_bevy_direction(forward),
     )
+}
+
+/// Directional light and transform components of the weather sun entity.
+#[derive(QueryData)]
+#[query_data(mutable)]
+struct SunLightQuery {
+    /// Unshadowed directional light colour and illuminance.
+    light: &'static mut DirectionalLight,
+
+    /// World transform placing the directional light.
+    transform: &'static mut Transform,
 }
 
 /// Bevy targets updated from the active cell's weather.
@@ -192,7 +204,7 @@ struct WeatherOutputs<'w, 's> {
     ambient: ResMut<'w, GlobalAmbientLight>,
 
     /// Unshadowed directional sun light.
-    sun: Query<'w, 's, (&'static mut DirectionalLight, &'static mut Transform)>,
+    sun: Query<'w, 's, SunLightQuery>,
 
     /// Camera distance fog.
     distance_fog: Query<'w, 's, &'static mut DistanceFog, With<PlayerCamera>>,
@@ -236,10 +248,10 @@ fn update_weather(
         apply_distance_fog(&mut fog, look.and_then(|look| look.fog));
     }
 
-    if let Ok((mut light, mut transform)) = outputs.sun.single_mut() {
-        light.color = linear_color(sunlight);
-        light.illuminance = sun_illuminance(exposure);
-        *transform = crate::sky::celestial::sun::sun_transform(sun_direction);
+    if let Ok(mut sun) = outputs.sun.single_mut() {
+        sun.light.color = linear_color(sunlight);
+        sun.light.illuminance = sun_illuminance(exposure);
+        *sun.transform = crate::sky::celestial::sun::sun_transform(sun_direction);
     }
 
     apply_image_space_uniform(

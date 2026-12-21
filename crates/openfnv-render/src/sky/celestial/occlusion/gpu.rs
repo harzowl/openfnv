@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use bevy::ecs::query::QueryData;
 use bevy::prelude::*;
 use bevy::render::MainWorld;
 use bevy::render::camera::ExtractedCamera;
@@ -39,8 +40,8 @@ pub(super) struct SunOcclusionGpu {
     /// Binding for the camera transform uniform.
     bind_group: BindGroup,
 
-    /// Pipelines indexed by sample count: 1, 2, 4 and 8 samples.
-    pipelines: [RenderPipeline; 4],
+    /// Pipelines for 1, 2, 4 and 8 samples kept in named slots.
+    pipelines: SunOcclusionPipelines,
 
     /// World transform extracted for the pending query.
     pending_request: Option<Mat4>,
@@ -55,16 +56,29 @@ pub(super) struct SunOcclusionGpu {
 impl SunOcclusionGpu {
     /// Returns the pipeline matching a view's multisample count.
     fn pipeline(&self, samples: u32) -> Option<&RenderPipeline> {
-        let index = match samples {
-            1 => 0,
-            2 => 1,
-            4 => 2,
-            8 => 3,
-            _ => return None,
-        };
-
-        self.pipelines.get(index)
+        match samples {
+            1 => Some(&self.pipelines.single_sample),
+            2 => Some(&self.pipelines.two_samples),
+            4 => Some(&self.pipelines.four_samples),
+            8 => Some(&self.pipelines.eight_samples),
+            _ => None,
+        }
     }
+}
+
+/// Depth-only sun query pipelines selected by view sample count.
+struct SunOcclusionPipelines {
+    /// One-sample pipeline for non-multisampled views.
+    single_sample: RenderPipeline,
+
+    /// Two-sample multisampled pipeline.
+    two_samples: RenderPipeline,
+
+    /// Four-sample multisampled pipeline.
+    four_samples: RenderPipeline,
+
+    /// Eight-sample multisampled pipeline.
+    eight_samples: RenderPipeline,
 }
 
 /// Creates the query shader, buffers, bind group and multisample pipelines.
@@ -84,7 +98,10 @@ pub(super) fn init_sun_occlusion_gpu(
         ty: QueryType::Occlusion,
         count: 1,
     });
-    let (uniform, resolve, readback) = create_buffers(&device);
+    let buffers = create_buffers(&device);
+    let uniform = buffers.uniform;
+    let resolve = buffers.resolve;
+    let readback = buffers.readback;
     let layout = create_layout(&device);
     let bind_group = device.create_bind_group(
         "sun occlusion query bind group",
@@ -111,8 +128,20 @@ pub(super) fn init_sun_occlusion_gpu(
     });
 }
 
+/// Uniform, query-resolve and readback buffers for the sun occlusion pass.
+struct SunOcclusionBuffers {
+    /// Camera transform uniform buffer written before each query draw.
+    uniform: Buffer,
+
+    /// Hardware query result resolved from the depth pass.
+    resolve: Buffer,
+
+    /// Mapped readback copy of the resolved query result.
+    readback: Buffer,
+}
+
 /// Creates the uniform, query-resolve and readback buffers.
-fn create_buffers(device: &RenderDevice) -> (Buffer, Buffer, Buffer) {
+fn create_buffers(device: &RenderDevice) -> SunOcclusionBuffers {
     let uniform = device.create_buffer(&BufferDescriptor {
         label: Some("sun occlusion query uniform"),
         size: UNIFORM_SIZE,
@@ -132,7 +161,11 @@ fn create_buffers(device: &RenderDevice) -> (Buffer, Buffer, Buffer) {
         mapped_at_creation: false,
     });
 
-    (uniform, resolve, readback)
+    SunOcclusionBuffers {
+        uniform,
+        resolve,
+        readback,
+    }
 }
 
 /// Creates the camera uniform bind group layout.
@@ -156,13 +189,13 @@ fn create_pipelines(
     device: &RenderDevice,
     shader: &bevy::render::render_resource::ShaderModule,
     layout: &bevy::render::render_resource::PipelineLayout,
-) -> [RenderPipeline; 4] {
-    [
-        create_pipeline(device, shader, layout, 1),
-        create_pipeline(device, shader, layout, 2),
-        create_pipeline(device, shader, layout, 4),
-        create_pipeline(device, shader, layout, 8),
-    ]
+) -> SunOcclusionPipelines {
+    SunOcclusionPipelines {
+        single_sample: create_pipeline(device, shader, layout, 1),
+        two_samples: create_pipeline(device, shader, layout, 2),
+        four_samples: create_pipeline(device, shader, layout, 4),
+        eight_samples: create_pipeline(device, shader, layout, 8),
+    }
 }
 
 /// Creates one depth-only sun query pipeline for a sample count.
@@ -228,8 +261,8 @@ pub(super) fn extract_sun_occlusion(
 }
 
 /// Repacks a matrix into little-endian column-major shader uniform bytes.
-fn matrix_bytes(matrix: Mat4) -> [u8; UNIFORM_SIZE as usize] {
-    let mut bytes = [0u8; UNIFORM_SIZE as usize];
+fn matrix_bytes(matrix: Mat4) -> Vec<u8> {
+    let mut bytes = vec![0u8; UNIFORM_SIZE as usize];
 
     for (index, value) in matrix.to_cols_array().into_iter().enumerate() {
         let offset = index * 4;
@@ -239,14 +272,25 @@ fn matrix_bytes(matrix: Mat4) -> [u8; UNIFORM_SIZE as usize] {
     bytes
 }
 
+/// Per-view components read while rendering the sun occlusion query pass.
+#[derive(QueryData)]
+pub(super) struct SunOcclusionView {
+    /// Extracted view supplying the projection and world matrices.
+    extracted_view: &'static ExtractedView,
+
+    /// Extracted camera supplying the optional viewport.
+    camera: &'static ExtractedCamera,
+
+    /// Active multisample state selecting the pipeline.
+    msaa: &'static Msaa,
+
+    /// View depth buffer tested by the occlusion query pass.
+    depth_texture: &'static ViewDepthStencilTexture,
+}
+
 /// Renders the scaled sun quad against the view depth buffer and reads its count.
 pub(super) fn render_sun_occlusion_query(
-    view: ViewQuery<(
-        &ExtractedView,
-        &ExtractedCamera,
-        &Msaa,
-        &ViewDepthStencilTexture,
-    )>,
+    view: ViewQuery<SunOcclusionView>,
     mut gpu: ResMut<SunOcclusionGpu>,
     queue: Res<RenderQueue>,
     mut ctx: RenderContext,
@@ -255,8 +299,11 @@ pub(super) fn render_sun_occlusion_query(
         return;
     };
 
-    let (extracted_view, camera, msaa, depth_texture) = view.into_inner();
-    let Some(pipeline) = gpu.pipeline(msaa.samples()) else {
+    let view = view.into_inner();
+    let extracted_view = view.extracted_view;
+    let camera = view.camera;
+    let depth_texture = view.depth_texture;
+    let Some(pipeline) = gpu.pipeline(view.msaa.samples()) else {
         fail_query(&gpu);
 
         return;
