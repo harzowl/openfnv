@@ -11,3 +11,133 @@ ownership_exempt_prefixes = [
   "crates/openfnv-render/src/precipitation/mod.rs",
   "crates/openfnv-render/src/sky/dome/mod.rs",
 ]
+
+[workspace]
+root = "."
+check = true
+check_test_sources = true
+
+[workspace.package]
+package_name_prefixes = ["openfnv"]
+facade_package = "openfnv"
+facade_path = "crates/openfnv"
+crate_root = "crates"
+application_root = "apps"
+# xtask is the only dev-only tool outside apps/ and crates/; openfnv-test-support
+# stays under crates/ and follows the normal package policy.
+exempt_packages = ["xtask"]
+
+[[workspace.dependencies.rules]]
+# Apps use the facade and settings for normal/build dependencies.
+source_path_prefixes = ["apps"]
+dependency_kinds = ["normal", "build"]
+target_origin = "workspace"
+target_patterns = ["openfnv", "openfnv-settings"]
+action = "allow"
+
+[[workspace.dependencies.rules]]
+# App tests may also use the shared test-support crate.
+source_path_prefixes = ["apps"]
+dependency_kinds = ["dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv", "openfnv-settings", "openfnv-test-support"]
+action = "allow"
+
+[[workspace.dependencies.rules]]
+# Libraries depend on subsystem crates directly; the facade aggregates them.
+source_path_prefixes = ["crates"]
+dependency_kinds = ["normal", "build", "dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv"]
+action = "forbid"
+
+[[workspace.dependencies.rules]]
+# The facade is a pure re-export layer over workspace crates.
+source_path_prefixes = ["crates/openfnv"]
+dependency_kinds = ["normal", "build"]
+target_origin = "external"
+target_patterns = ["*"]
+action = "forbid"
+
+[[workspace.dependencies.rules]]
+# No workspace package points back at an application binary.
+dependency_kinds = ["normal", "build", "dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv-app"]
+action = "forbid"
+
+[[workspace.dependencies.rules]]
+# openfnv-core is the foundation and depends on no workspace crate.
+source_package_prefixes = ["openfnv-core"]
+dependency_kinds = ["normal", "build", "dev"]
+target_origin = "workspace"
+target_patterns = ["*"]
+action = "forbid"
+
+[[workspace.dependencies.rules]]
+# Format crates stay low in the graph: core identity, helper formats or a derive crate.
+source_package_prefixes = ["openfnv-formats-"]
+dependency_kinds = ["normal", "build"]
+target_origin = "workspace"
+target_patterns = ["openfnv-core", "openfnv-formats-*"]
+action = "allow"
+
+[[workspace.dependencies.rules]]
+# Format tests may reuse sibling formats and shared fixtures.
+source_package_prefixes = ["openfnv-formats-"]
+dependency_kinds = ["dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv-core", "openfnv-formats-*", "openfnv-test-support"]
+action = "allow"
+
+[[workspace.dependencies.rules]]
+# openfnv-host composes openfnv-render; rendering never depends on the host.
+source_package_prefixes = ["openfnv-render"]
+dependency_kinds = ["normal", "build", "dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv-host"]
+action = "forbid"
+
+[[workspace.dependencies.rules]]
+# Foundation, domain, format, tool and UI crates stay below the host and renderer.
+source_package_prefixes = [
+  "openfnv-assets",
+  "openfnv-audio",
+  "openfnv-core",
+  "openfnv-data",
+  "openfnv-formats-",
+  "openfnv-game",
+  "openfnv-loader",
+  "openfnv-models",
+  "openfnv-obscript",
+  "openfnv-physics",
+  "openfnv-save",
+  "openfnv-settings",
+  "openfnv-ui",
+  "openfnv-world",
+]
+dependency_kinds = ["normal", "build", "dev"]
+target_origin = "workspace"
+target_patterns = ["openfnv-host", "openfnv-render"]
+action = "forbid"
+
+[[workspace.dependencies.restricted_dependencies]]
+# Bevy and wgpu families belong to the app edge, host and renderer.
+crate_patterns = ["bevy", "wgpu"]
+allowed_paths = ["apps/openfnv", "crates/openfnv-host", "crates/openfnv-render"]
+
+[workspace.baseline]
+expected_license = "GPL-3.0-or-later"
+license_file = "LICENSE"
+required_inherited_fields = [
+  "version",
+  "edition",
+  "rust-version",
+  "license",
+  "repository",
+]
+
+[workspace.facade]
+packages = ["openfnv"]
+check_reexports = true
+require_reexports = true

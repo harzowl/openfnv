@@ -3,6 +3,7 @@ resolver = "3"
 members = [
   "apps/openfnv",
   "crates/openfnv",
+  "crates/openfnv-assets",
   "crates/openfnv-audio",
   "crates/openfnv-host",
   "crates/openfnv-core",

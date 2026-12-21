@@ -39,8 +39,9 @@ Review: every command has one canonical definition, and no command supplies a pa
 
 ## Rust project rules
 
-Follow shared [Rust style](docs/repo-kit/rules/rust/style.md), [Rustdoc](docs/repo-kit/rules/rust/rustdoc.md), [module layout](docs/repo-kit/rules/rust/layout.md) and [function ownership](docs/repo-kit/rules/rust/function-ownership.md).
+Follow shared [Rust style](docs/repo-kit/rules/rust/style.md), [Rustdoc](docs/repo-kit/rules/rust/rustdoc.md), [module layout](docs/repo-kit/rules/rust/layout.md), [function ownership](docs/repo-kit/rules/rust/function-ownership.md) and [workspace policy](docs/repo-kit/rules/rust/workspace.md).
 
+- `cargo run --package xtask -- check` runs the shared workspace checks configured in [`xtask.toml`](xtask.toml), including package naming/layout, dependency direction, restricted Bevy/wgpu ownership, non-empty crates, the manifest baseline and the re-export-only facade. Keep those policy values in `xtask.toml` rather than adding local scanners.
 - `cargo run --package xtask -- check` runs the shared directory layout check with repo-kit defaults over the workspace roots. Split over-budget directories or numbered sibling chunks by semantic subsystem or test domain; over-budget directories warn, while numbered sibling chunks fail.
 
 For the shared type and unit checks, OpenFNV adds:

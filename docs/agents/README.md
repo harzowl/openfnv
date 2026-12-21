@@ -58,11 +58,11 @@ A data-to-frame change stacks commits in dependency order: `feat(data): decode X
 
 ## Code and dependencies
 
-Follow shared dependency and Rust rules in [`docs/repo-kit/rules/README.md`](../../docs/repo-kit/rules/README.md).
+Follow shared dependency and Rust rules in [`docs/repo-kit/rules/README.md`](../../docs/repo-kit/rules/README.md), including the [workspace policy](../../docs/repo-kit/rules/rust/workspace.md) configured in [`xtask.toml`](../../xtask.toml).
 
 - The parity clock, determinism, substitutes and numeric provenance follow [ADR 0004](../adr/0004-parity-clock-determinism-and-value-provenance.md).
 - Apply shared scalability and robustness rules while keeping valid retail-file regressions passing. Behavioural parity constrains every optimisation: scalability changes may alter memory, concurrency and timing, but not observable retail-file behaviour.
-- `cargo run --package xtask -- check` enforces the shared Rust checks plus OpenFNV type, role and unit rules, and checks the generated configuration reference.
+- `cargo run --package xtask -- check` enforces the shared Rust and configured workspace checks plus OpenFNV type, role and unit rules, and checks the generated configuration reference. Keep OpenFNV package layout, dependency direction, restricted Bevy/wgpu ownership, crate content and manifest baseline values in [`xtask.toml`](../../xtask.toml), not in local scanners.
 - A setting is one field. Never hand-wire it into app startup, a runtime resource constructor, an in-game binding table or metadata; the schema derive generates defaults, runtime accessors and in-game controls. See [No manual setting wiring](../../STYLE.md#no-manual-setting-wiring).
 
 ## Ledger

@@ -13,17 +13,13 @@ Format, Lint and Tests also run on manual dispatch, so a single check can be rer
 
 ## Maintainer pull requests
 
-A pull request authored by an owner, member or collaborator does not run Format, Lint or Tests by default. PR title validation still runs for every author and on every title edit. The pre-commit hook is the fast local gate; run `tools/check.sh` before merging a change that touches code and note the result in the pull request. Merge without waiting for a runner.
-
-Add the `ci:run` label when you want the hosted check as well. Adding the label starts the workflows, later pushes keep running them while the label stays on, and removing it returns to the local-only default.
-
-Agents do not add `ci:run` unless the maintainer asks. A pull request from anyone else always runs the checks and cannot opt out.
+Maintainer pull requests follow the shared [CI and hook rules](repo-kit/rules/general/ci.md), including the `ci:run` opt-in and the rule that agents do not add the label unless the maintainer asks. OpenFNV's Format, Lint and Tests workflows implement that policy; PR title validation still runs for every author and on every title edit.
 
 ## Docs-only changes
 
-When Lint and Tests run, they start a small `changes` job that classifies the diff against a docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the reusable lint and test jobs are skipped. Format always runs when the workflows run, and PR title validation is not path-filtered.
+When Lint and Tests run, they start a small `changes` job that classifies the diff against OpenFNV's docs allowlist — `*.md`, `docs/**`, `LICENSE` and `.github/ISSUE_TEMPLATE/**`. When every changed file matches, the reusable lint and test jobs are skipped. Format always runs when the workflows run, and PR title validation is not path-filtered.
 
-The allowlist fails closed: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
+The allowlist follows the shared fail-closed rule: any path outside it, including an unrecognized new root file, runs the full job. Changes under `crates/`, `apps/`, `xtask/`, `tools/`, `parity/`, the manifests, the lockfile, the flake or CI configuration are code.
 
 ## Local check
 
@@ -53,7 +49,7 @@ cargo test --workspace --doc
 
 ## Non-blocking loop
 
-Open a PR and continue with the next independent ticket. Revisit the PR only when a check fails or when the next work depends on it. Batch related tickets into one PR so one check covers them. Auto-merge is disabled on the repository, so merge the PR yourself once the local check, or the requested hosted check, is green.
+Follow the shared [git and pull request](repo-kit/rules/general/git.md) and [CI](repo-kit/rules/general/ci.md) workflow rules. Auto-merge is disabled on this repository, so merge the PR yourself once the local check, or the requested hosted check, is green.
 
 ## Faster PR checks
 

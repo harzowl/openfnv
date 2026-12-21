@@ -27,7 +27,7 @@ Follow shared [security and public records](docs/repo-kit/rules/general/security
 
 ## Commits
 
-Follow shared [commit rules](docs/repo-kit/rules/general/git.md#commits). Split a PR into small commits that are easy to review; one commit carries one coherent change and unrelated edits go in separate commits.
+Follow shared [commit rules](docs/repo-kit/rules/general/git.md#commits).
 
 OpenFNV commit scopes: `formats`, `engine`, `render`, `physics`, `game`, `input`, `assets`, `cli`, `docs`, `ci`, `deps`, `xtask`, `repo`. Parity ledger rows go in their own `chore(parity):` commit. The commit-msg hook enforces the parity decision trailer for covered implementation files; see [Parity claims](docs/agents/README.md#parity-claims).
 
@@ -52,7 +52,7 @@ Code, rustdoc, documentation, settings, diagnostics, tool and test style rules l
 
 ## Hooks
 
-Follow shared [CI and hook rules](docs/repo-kit/rules/general/ci.md). Enable the tracked hooks once per clone and initialize the rules submodule:
+Follow shared [CI and hook rules](docs/repo-kit/rules/general/ci.md); OpenFNV hosted-check behavior is described in [CI](docs/ci.md). Enable the tracked hooks once per clone and initialize the rules submodule:
 
 ```sh
 git submodule update --init
@@ -61,9 +61,7 @@ git config core.hooksPath .githooks
 
 The pre-commit hook runs `tools/format.sh`, which formats Rust, TOML, Nix, shell, Python, Markdown, YAML and JSON files, re-stages the commit, then checks the whole tree. It also checks the parity ledger and the `xtask` repository rules. Workspace Rustdoc generation is reserved for future release CI/CD and is not part of the default hooks or pull request checks.
 
-The pre-push hook rejects pushes to `main` and `master`, rejects branch names that do not match the pattern, and blocks a push when the pinned `docs/repo-kit` submodule is behind upstream `main`. It fails closed when the pin cannot be checked. It does not run the checks itself; maintainer pull requests run the reusable checks only when the `ci:run` label is added, while pull requests from anyone else run them by default. The hosted `pr-title` workflow is not gated by `ci:run`; local hooks cannot inspect pull request metadata. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny`, workspace nextest and workspace doc tests. The Format workflow installs the same tools directly; it does not use Nix.
-
-A pull request authored by an owner, member or collaborator does not run the check workflows unless it carries the `ci:run` label; agents do not add the label unless the maintainer asks. PR title validation runs regardless of author or label. A docs-only change skips lint and tests as described in [CI](docs/ci.md).
+The pre-push hook enforces the shared protected-branch, branch-name and stale-pin rules; it does not run the checks itself. Run `tools/check.sh` for the full local list: format, `xtask`, the parity ledger, the Python tests, clippy, `cargo deny`, workspace nextest and workspace doc tests. The Format workflow installs the same tools directly; it does not use Nix.
 
 ## Parity ledger
 
