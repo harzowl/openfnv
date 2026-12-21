@@ -61,9 +61,6 @@ fn shared_failures() -> Vec<String> {
 
     let config = Config {
         roots: roots(),
-        // TODO(#554): remove the data-defined/schema check baseline after cleanup.
-        check_matches_guards: false,
-        check_layout_tables: false,
         generated_spellings,
         scalability_exempt_prefixes: vec![
             PathBuf::from("crates/openfnv-test-support"),

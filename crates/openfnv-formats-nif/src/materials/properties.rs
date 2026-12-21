@@ -224,57 +224,81 @@ impl Specular {
     }
 }
 
+/// Parsed NIF small state property family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PropertyKind {
+    /// Alpha testing property.
+    Alpha,
+
+    /// Stencil testing property.
+    Stencil,
+
+    /// Z-buffer testing property.
+    ZBuffer,
+
+    /// Shading property.
+    Shade,
+
+    /// Specular lighting property.
+    Specular,
+}
+
+impl PropertyKind {
+    /// Maps one block type name to its property family.
+    fn from_type_name(type_name: &str) -> Option<Self> {
+        match type_name {
+            "NiAlphaProperty" => Some(Self::Alpha),
+            "NiStencilProperty" => Some(Self::Stencil),
+            "NiZBufferProperty" => Some(Self::ZBuffer),
+            "NiShadeProperty" => Some(Self::Shade),
+            "NiSpecularProperty" => Some(Self::Specular),
+            _ => None,
+        }
+    }
+}
+
 impl Nif {
     /// Parses a small state property, or returns `None` for another block.
     pub fn parse_property(&self, block: Block) -> Result<Option<Property>> {
         let Some(type_name) = self.block_type(block) else {
             return Ok(None);
         };
-
-        if !matches!(
-            type_name,
-            "NiAlphaProperty"
-                | "NiStencilProperty"
-                | "NiZBufferProperty"
-                | "NiShadeProperty"
-                | "NiSpecularProperty"
-        ) {
+        let Some(kind) = PropertyKind::from_type_name(type_name) else {
             return Ok(None);
-        }
+        };
 
         let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
-        let property = match type_name {
-            "NiAlphaProperty" => Property::Alpha {
+        let property = match kind {
+            PropertyKind::Alpha => Property::Alpha {
                 alpha: Alpha {
                     flags: cursor.u16()?,
                     threshold: cursor.u8()?,
                 },
             },
-            "NiStencilProperty" => Property::Stencil {
+            PropertyKind::Stencil => Property::Stencil {
                 stencil: Stencil {
                     flags: cursor.u16()?,
                     reference: cursor.u32()?,
                     mask: cursor.u32()?,
                 },
             },
-            "NiZBufferProperty" => Property::ZBuffer {
+            PropertyKind::ZBuffer => Property::ZBuffer {
                 zbuffer: ZBuffer {
                     flags: cursor.u16()?,
                 },
             },
-            "NiShadeProperty" => Property::Shade {
+            PropertyKind::Shade => Property::Shade {
                 shade: Shade {
                     flags: cursor.u16()?,
                 },
             },
-            "NiSpecularProperty" => Property::Specular {
+            PropertyKind::Specular => Property::Specular {
                 specular: Specular {
                     flags: cursor.u16()?,
                 },
             },
-            _ => return Ok(None),
         };
 
         Ok(Some(property))

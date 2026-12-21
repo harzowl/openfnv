@@ -188,33 +188,18 @@ fn set_scope(
     Ok(())
 }
 
-/// Parses and validates one blocker identifier.
+/// Parses one blocker identifier; generated enum variants reject unknown names at compile time.
 fn parse_blocker(ident: &Ident) -> syn::Result<String> {
     let value = ident.to_string();
-    let valid = matches!(
-        value.as_str(),
-        "inventory"
-            | "quests"
-            | "combat"
-            | "ai"
-            | "ui"
-            | "renderer"
-            | "audio"
-            | "physics"
-            | "world"
-            | "settings"
-            | "script"
-            | "attachments"
-            | "ownership"
-            | "crime"
-            | "progression"
-            | "leveled_actors"
-    );
 
-    if !valid {
+    if value.is_empty()
+        || !value
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character == '_')
+    {
         return Err(syn::Error::new(
             ident.span(),
-            "expected inventory, quests, combat, ai, ui, renderer, audio, physics, world, settings, script, attachments, ownership, crime, progression or leveled_actors",
+            "blocker must be a snake_case subsystem identifier",
         ));
     }
 
