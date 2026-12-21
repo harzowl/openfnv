@@ -7,10 +7,10 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 - A crate exists when a subsystem has its own public vocabulary, its own dependency edge, or owns one middleware dependency.
 - No helper-only crates and no empty skeleton crates. The target list is recorded now; a crate appears when its first real code or contract lands.
 - Formats are named `openfnv-formats-<format>`; subsystems are named `openfnv-<subsystem>`.
-- Apps depend on the `openfnv` facade. Crates depend directly on each other.
-- Bevy is confined to `openfnv-render` and `openfnv-host`. `openfnv-render` owns rendering and wgpu; `openfnv-host` owns the app window, input, schedules and session plugin. Rapier is confined to `openfnv-physics`, cpal to `openfnv-audio`.
+- Apps depend on the `openfnv` facade and `openfnv-settings`. Crates depend directly on each other.
+- Bevy is confined to `apps/openfnv`, `openfnv-render` and `openfnv-host`. `openfnv-render` owns rendering and wgpu; `openfnv-host` owns the app window, input, schedules and session plugin. Rapier is confined to `openfnv-physics`, cpal to `openfnv-audio`.
 - `openfnv-core`, `openfnv-data`, `openfnv-world`, `openfnv-game` and `openfnv-save` have no host or middleware dependencies.
-- Coupled crates move together. A new crate updates this page and the facade map.
+- Coupled crates move together. A new crate updates this page, the facade map and the shared workspace policy in [`xtask.toml`](../../xtask.toml) ([workspace rules](../../docs/repo-kit/rules/rust/workspace.md)).
 
 ## Target graph
 
@@ -48,7 +48,7 @@ This is the target graph decided in the crate-graph ticket. It follows [ADR 0010
 | Host       | `openfnv-input`         | Action mapping                                             | `openfnv-settings`                                                                                                                                          |
 | Host       | `openfnv-host`          | Bevy app host, window, input and session plugin            | `openfnv-render`, `openfnv-models`, `openfnv-ui`, `openfnv-game`, `openfnv-core`, `openfnv-world`, `agent-config`, `openfnv-settings`                       |
 | Facade     | `openfnv`               | Stable public paths over the subsystem crates              | Public crates                                                                                                                                               |
-| App        | `apps/openfnv`          | Game executable                                            | `openfnv`, `openfnv-host`                                                                                                                                   |
+| App        | `apps/openfnv`          | Game executable                                            | `openfnv`, `openfnv-settings`, Bevy                                                                                                                         |
 | Dev        | `openfnv-test-support`  | Shared test fixtures                                       | Dev only                                                                                                                                                    |
 | Dev        | `xtask`                 | Repository checks                                          | Dev only                                                                                                                                                    |
 
