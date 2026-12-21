@@ -11,11 +11,11 @@ how the framework works; it does not repeat that inventory.
 
 ## One definition
 
-A settings type derives `AgentConfig` and declares each field once:
+A settings type derives `SettingsSchema` and declares each field once:
 
 ```rust
 /// Every engine setting for the game executable.
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 #[config(prefix = "OPENFNV", file = "openfnv.toml", title = "OpenFNV")]
 pub struct Settings {
     /// Filesystem paths used by OpenFNV.
@@ -24,7 +24,7 @@ pub struct Settings {
 }
 
 /// Filesystem paths used by OpenFNV.
-#[derive(AgentConfig)]
+#[derive(SettingsSchema)]
 pub struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     #[config(cli, env, required)]
@@ -110,7 +110,7 @@ The resolved in-game pages are generated from the same schema metadata, so
 moving or hiding a field never needs a separate UI list.
 
 Value labels live on the enum variant with `#[value(label = "2x")]` and become
-part of `FieldMeta.values`; `AgentValueEnum` also generates `Display` and
+part of `FieldMeta.values`; `SettingsValueEnum` also generates `Display` and
 `FromStr` from the same variant list. UI code reads the label metadata and
 parses through the enum instead of building its own spelling table.
 

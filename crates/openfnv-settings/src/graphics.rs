@@ -3,12 +3,12 @@
 use std::path::Path;
 
 use repo_tools::config::clap::{ArgMatches, Command};
-use repo_tools::config::{AgentConfig, ConfigAudit, ConfigError, FieldMeta, UiValue};
+use repo_tools::config::{ConfigAudit, ConfigError, FieldMeta, SettingsSchema, UiValue};
 
 use crate::Antialiasing;
 
 /// Anti-aliasing selection for the graphics settings section.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 struct GraphicsAntialiasing {
     /// Multisample anti-aliasing mode for the 3D scene.
     ///
@@ -30,7 +30,7 @@ struct GraphicsAntialiasing {
 }
 
 /// Rendering effect and window controls for the graphics settings section.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct GraphicsEffects {
     /// Whether the standalone bloom mode runs.
     ///
@@ -103,14 +103,14 @@ pub struct Graphics {
 /// Flat TOML section parser combining the graphics setting records.
 #[derive(Clone, Default, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct __AgentConfigGraphicsFile {
+pub(crate) struct __SettingsSchemaGraphicsFile {
     /// Anti-aliasing keys.
     #[serde(flatten)]
-    antialiasing: __AgentConfigGraphicsAntialiasingFile,
+    antialiasing: __SettingsSchemaGraphicsAntialiasingFile,
 
     /// Effect and window keys.
     #[serde(flatten)]
-    effects: __AgentConfigGraphicsEffectsFile,
+    effects: __SettingsSchemaGraphicsEffectsFile,
 }
 
 /// Flat field metadata in declaration order for the `graphics` settings section.
@@ -127,7 +127,7 @@ const MIN_GRIDS_TO_LOAD: u32 = 5;
 
 composite_section_adapter! {
     Graphics,
-    __AgentConfigGraphicsFile,
+    __SettingsSchemaGraphicsFile,
     GRAPHICS_FIELDS,
     antialiasing: GraphicsAntialiasing => antialiasing,
     effects: GraphicsEffects => effects;

@@ -1,9 +1,9 @@
 //! Terrain level-of-detail settings.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
 /// Terrain level-of-detail split, morph and display settings.
-#[derive(Debug, Clone, Copy, AgentConfig)]
+#[derive(Debug, Clone, Copy, SettingsSchema)]
 pub struct LodTerrain {
     /// Corner-radius multiplier used to split terrain LOD nodes.
     ///

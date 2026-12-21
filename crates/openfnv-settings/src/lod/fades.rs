@@ -1,9 +1,9 @@
 //! Object, item and actor fade settings.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
 /// Object, item and actor level-of-detail fade settings.
-#[derive(Debug, Clone, Copy, AgentConfig)]
+#[derive(Debug, Clone, Copy, SettingsSchema)]
 pub struct LodFades {
     /// Fade-distance multiplier for static objects, doors and activators.
     ///

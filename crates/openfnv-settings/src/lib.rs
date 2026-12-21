@@ -23,7 +23,7 @@
 
 use std::path::PathBuf;
 
-use repo_tools::config::{AgentConfig, AgentValueEnum};
+use repo_tools::config::{SettingsSchema, SettingsValueEnum};
 
 /// Generates the section-adapter methods expected by the root settings derive.
 macro_rules! composite_section_adapter {
@@ -37,6 +37,9 @@ macro_rules! composite_section_adapter {
         impl $section {
             /// Field metadata in declaration order for the generated section.
             pub(crate) const FIELDS: &'static [FieldMeta] = &$metadata;
+
+            /// Nested child section metadata for the composite section.
+            pub(crate) const CHILD_SECTIONS: &'static [repo_tools::config::SectionMeta] = &[];
 
             /// Registers command-line arguments for every section field.
             pub(crate) fn add_args(
@@ -93,11 +96,11 @@ mod legacy;
 mod lod;
 
 pub use antialiasing::Antialiasing;
-use graphics::__AgentConfigGraphicsFile;
+use graphics::__SettingsSchemaGraphicsFile;
 pub use graphics::{Graphics, GraphicsEffects};
 pub use legacy::LegacyField;
 pub use legacy::{LegacySettingChange, LegacySettingValue};
-use lod::__AgentConfigLodFile;
+use lod::__SettingsSchemaLodFile;
 pub use lod::{Lod, LodDistances, LodFades, LodTerrain};
 
 /// Every engine setting for the game executable.
@@ -105,7 +108,7 @@ pub use lod::{Lod, LodDistances, LodFades, LodTerrain};
 /// ```no_run
 /// println!("{}", openfnv_settings::Settings::markdown());
 /// ```
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 #[config(
     prefix = "OPENFNV",
     file = "openfnv.toml",
@@ -143,7 +146,7 @@ pub struct Settings {
 }
 
 /// Filesystem paths used by OpenFNV.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct Paths {
     /// Directory containing FalloutNV.esm and the game archives.
     ///
@@ -174,7 +177,7 @@ pub struct Paths {
 }
 
 /// Diagnostic output and tracing.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct Diagnostics {
     /// Which trace event groups to record.
     ///
@@ -210,7 +213,7 @@ pub struct Diagnostics {
 }
 
 /// Temporary debug session controls.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct Debug {
     /// Character movement speed in game units per second.
     ///
@@ -275,7 +278,7 @@ pub struct Debug {
 }
 
 /// Gameplay timing and simulation settings.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct Gameplay {
     /// Default delay between quest script updates in seconds.
     ///
@@ -286,7 +289,7 @@ pub struct Gameplay {
 }
 
 /// Monitor and window presentation options.
-#[derive(Debug, Clone, AgentConfig)]
+#[derive(Debug, Clone, SettingsSchema)]
 pub struct Display {
     /// Whether frame presentation waits for vertical synchronization.
     ///
@@ -303,7 +306,7 @@ pub struct Display {
 }
 
 /// Groups of trace events the layer may record; TOML uses the kebab-case names.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, AgentValueEnum)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, SettingsValueEnum)]
 pub enum TraceTargets {
     /// Tracing is disabled.
     #[default]

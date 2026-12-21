@@ -75,7 +75,7 @@ fn help_snapshot_is_plain_and_stable() {
     assert_eq!(help, include_str!("../../tests/help.snapshot"));
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 #[config(prefix = "OPENFNV", file = "override-test.toml", title = "Override")]
 struct OverrideSettings {
     /// Graphics section linked to the Graphics page.
@@ -87,7 +87,7 @@ struct OverrideSettings {
     display: OverrideDisplay,
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 struct OverrideGraphics {
     /// Inherits the section page and widget.
     #[config(default = true)]
@@ -106,7 +106,7 @@ struct OverrideGraphics {
     brightness: f32,
 }
 
-#[derive(Debug, AgentConfig)]
+#[derive(Debug, SettingsSchema)]
 struct OverrideDisplay {
     /// Display section field inheriting its page.
     #[config(default = true)]
