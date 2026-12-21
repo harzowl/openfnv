@@ -10,11 +10,11 @@ use repo_tools::config::clap::{ArgMatches, Command};
 use repo_tools::config::{ConfigAudit, ConfigError, FieldMeta, UiValue};
 use serde::Deserialize;
 
-use distances::__AgentConfigLodDistancesFile;
+use distances::__SettingsSchemaLodDistancesFile;
 pub use distances::LodDistances;
-use fades::__AgentConfigLodFadesFile;
+use fades::__SettingsSchemaLodFadesFile;
 pub use fades::LodFades;
-use terrain::__AgentConfigLodTerrainFile;
+use terrain::__SettingsSchemaLodTerrainFile;
 pub use terrain::LodTerrain;
 
 /// Draw distances, object fades and terrain level-of-detail thresholds.
@@ -36,18 +36,18 @@ pub struct Lod {
 /// Flat TOML section parser combining the three level-of-detail records.
 #[derive(Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(crate) struct __AgentConfigLodFile {
+pub(crate) struct __SettingsSchemaLodFile {
     /// Terrain level-of-detail keys.
     #[serde(flatten)]
-    terrain: __AgentConfigLodTerrainFile,
+    terrain: __SettingsSchemaLodTerrainFile,
 
     /// Fade keys.
     #[serde(flatten)]
-    fades: __AgentConfigLodFadesFile,
+    fades: __SettingsSchemaLodFadesFile,
 
     /// Distant load-distance keys.
     #[serde(flatten)]
-    distances: __AgentConfigLodDistancesFile,
+    distances: __SettingsSchemaLodDistancesFile,
 }
 
 /// Flat field metadata in declaration order for the `lod` settings section.
@@ -81,7 +81,7 @@ const LOD_FIELDS: [FieldMeta; 25] = [
 
 composite_section_adapter! {
     Lod,
-    __AgentConfigLodFile,
+    __SettingsSchemaLodFile,
     LOD_FIELDS,
     terrain: LodTerrain => terrain,
     fades: LodFades => fades,

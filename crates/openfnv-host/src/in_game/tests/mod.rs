@@ -65,6 +65,7 @@ fn field_overrides_change_hidden_and_moved_pages() {
         key: "graphics",
         docs: "",
         fields: &[],
+        children: &[],
         in_ui: Some("Graphics"),
         ui: Some(UiControl::Toggle),
         range: None,

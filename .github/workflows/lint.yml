@@ -38,7 +38,7 @@ jobs:
     if: ${{ always() && (github.event_name != 'pull_request' || !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) || contains(github.event.pull_request.labels.*.name, 'ci:run')) && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') }}
     permissions:
       contents: read
-    uses: harzowl/repo-kit/.github/workflows/lint.yml@402b0d9e8d8217b06bb7d05a9dd9be27d3bfe3c2
+    uses: harzowl/repo-kit/.github/workflows/lint.yml@1a6ed8c5f5c1bc2d2e3cbc6412e7f405a7e4c2be
     with:
       lint_command: tools/lint.sh
       system_packages: libwayland-dev libxkbcommon-dev

@@ -1,9 +1,9 @@
 //! Distant block and grass load-distance settings.
 
-use repo_tools::config::AgentConfig;
+use repo_tools::config::SettingsSchema;
 
 /// Distant block and grass load-distance settings.
-#[derive(Debug, Clone, Copy, AgentConfig)]
+#[derive(Debug, Clone, Copy, SettingsSchema)]
 pub struct LodDistances {
     /// Distance within which distant object LOD blocks are kept.
     ///

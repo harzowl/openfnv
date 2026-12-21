@@ -1,6 +1,6 @@
 preset = "rust-workspace"
 submodule_path = "docs/repo-kit"
-synced_ref = "402b0d9e8d8217b06bb7d05a9dd9be27d3bfe3c2"
+synced_ref = "1a6ed8c5f5c1bc2d2e3cbc6412e7f405a7e4c2be"
 languages = ["rust"]
 managed = [
   "tools/check.sh",
