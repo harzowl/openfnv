@@ -12,8 +12,11 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 
 mod policy;
+mod state;
 mod types;
 mod window;
+
+use state::{JobState, Pending};
 
 pub use policy::JobPolicy;
 pub use types::{JobOutcome, JobPhase, JobResponse, JobStatus};
@@ -47,21 +50,6 @@ impl CancelToken {
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
-}
-
-/// Request envelope stored in the single pending slot.
-struct Pending<Re, K> {
-    /// Caller-defined key echoed in the response.
-    key: Arc<K>,
-
-    /// Generation assigned to the request.
-    generation: u64,
-
-    /// Request payload shared between the queue and retry state.
-    request: Arc<Re>,
-
-    /// Cancellation flag shared with the worker.
-    cancel: CancelToken,
 }
 
 /// Single-slot mailbox between the main thread and the worker.
@@ -142,26 +130,11 @@ impl<Re> Responses<Re> {
 
 /// Shared worker and caller state for one bounded job service.
 pub struct JobService<K, Re, T, E> {
-    /// Caller-defined key of the latest accepted request.
-    key: Option<Arc<K>>,
+    /// Retry and response queue policy supplied at construction.
+    policy: JobPolicy,
 
-    /// Last key accepted through [`Self::submit_if_changed`].
-    accepted_key: Option<K>,
-
-    /// Generation of the latest accepted request.
-    generation: u64,
-
-    /// Request payload kept so a failed job can be retried without cloning it.
-    last_request: Option<Arc<Re>>,
-
-    /// Retry attempts already scheduled for the latest generation.
-    retries: u32,
-
-    /// Maximum automatic retries after the initial attempt.
-    max_retries: u32,
-
-    /// Cancellation token for the currently running or queued attempt.
-    current_cancel: Option<CancelToken>,
+    /// Request lifecycle state for the latest accepted request.
+    state: JobState<K, Re>,
 
     /// Shared mailbox to the worker.
     mailbox: Arc<Mailbox<Re, K>>,
@@ -171,12 +144,6 @@ pub struct JobService<K, Re, T, E> {
 
     /// Whether the worker is currently executing a job.
     running: Arc<AtomicBool>,
-
-    /// Latest lifecycle phase tracked by the service.
-    phase: JobPhase,
-
-    /// Most recent failure message, when a retry or failure occurred.
-    last_error: Option<String>,
 
     /// Worker thread joined when the service is dropped.
     worker: Option<JoinHandle<()>>,
@@ -233,18 +200,11 @@ where
             })?;
 
         Ok(Self {
-            key: None,
-            accepted_key: None,
-            generation: 0,
-            last_request: None,
-            retries: 0,
-            max_retries: policy.max_retries(),
-            current_cancel: None,
+            policy,
+            state: JobState::new(),
             mailbox,
             responses,
             running,
-            phase: JobPhase::Idle,
-            last_error: None,
             worker: Some(worker),
         })
     }
@@ -255,12 +215,10 @@ where
     /// submission always allocates a new generation so a scan can refresh the
     /// same key.
     pub fn submit(&mut self, key: K, request: Re) -> u64 {
-        self.generation = self.generation.wrapping_add(1);
-        self.retries = 0;
-        self.last_error = None;
+        let pending = self.state.accept(key, request);
+        let generation = pending.generation;
 
-        let generation = self.generation;
-        self.enqueue(Arc::new(key), Arc::new(request), generation);
+        self.enqueue(pending);
 
         generation
     }
@@ -271,73 +229,39 @@ where
     /// unchanged. Scene and collision windows use this to suppress repeated
     /// per-frame updates for the same cell and radius until a new key arrives.
     pub fn submit_if_changed(&mut self, key: K, request: Re) -> Option<u64> {
-        if self.accepted_key.as_ref() == Some(&key) {
+        if !self.state.accept_changed(&key) {
             return None;
         }
-
-        self.accepted_key = Some(key.clone());
 
         Some(self.submit(key, request))
     }
 
-    /// Queues one attempt and cancels the previous attempt.
-    fn enqueue(&mut self, key: Arc<K>, request: Arc<Re>, generation: u64) {
-        if let Some(previous) = self.current_cancel.take() {
-            previous.cancel();
+    /// Queues one accepted attempt, cancelling any pending mailbox request.
+    fn enqueue(&mut self, pending: Pending<Re, K>) {
+        let mut state = self
+            .mailbox
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        if let Some(previous) = state.pending.take() {
+            previous.cancel.cancel();
         }
 
-        let cancel = CancelToken::new();
-        let pending = Pending {
-            key: Arc::clone(&key),
-            generation,
-            request: Arc::clone(&request),
-            cancel: cancel.clone(),
-        };
-
-        {
-            let mut state = self
-                .mailbox
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-
-            if let Some(previous) = state.pending.take() {
-                previous.cancel.cancel();
-            }
-
-            state.pending = Some(pending);
-            self.mailbox.wake.notify_one();
-        }
-
-        self.key = Some(key);
-        self.last_request = Some(request);
-        self.current_cancel = Some(cancel);
-        self.phase = JobPhase::Queued;
+        state.pending = Some(pending);
+        self.mailbox.wake.notify_one();
     }
 
     /// Returns the latest accepted generation.
     #[must_use]
     pub fn generation(&self) -> u64 {
-        self.generation
+        self.state.generation()
     }
 
     /// Returns a snapshot of the latest request's lifecycle state.
     #[must_use]
     pub fn status(&self) -> JobStatus {
-        let phase = if self.running.load(Ordering::Acquire)
-            && matches!(self.phase, JobPhase::Queued | JobPhase::Running)
-        {
-            JobPhase::Running
-        } else {
-            self.phase
-        };
-
-        JobStatus {
-            phase,
-            generation: self.generation,
-            retries: self.retries,
-            last_error: self.last_error.clone(),
-        }
+        self.state.status(self.running.load(Ordering::Acquire))
     }
 
     /// Polls the oldest queued response, scheduling a retry or discarding stale work.
@@ -349,13 +273,13 @@ where
         loop {
             let response = self.responses.pop()?;
 
-            if response.generation != self.generation {
+            if response.generation != self.state.generation() {
                 continue;
             }
 
             match response.result {
                 Ok(value) => {
-                    self.phase = JobPhase::Ready;
+                    self.state.finish_success();
 
                     return Some(JobResponse {
                         key: response.key,
@@ -364,23 +288,15 @@ where
                     });
                 }
                 Err(error) => {
-                    let message = error.to_string();
-                    self.last_error = Some(message);
+                    self.state.record_error(error.to_string());
 
-                    if self.retries < self.max_retries {
-                        self.retries += 1;
-                        self.phase = JobPhase::Retrying;
-
-                        if let (Some(key), Some(request)) =
-                            (self.key.take(), self.last_request.clone())
-                        {
-                            self.enqueue(key, request, self.generation);
-                        }
+                    if let Some(pending) = self.state.retry(self.policy.max_retries()) {
+                        self.enqueue(pending);
 
                         continue;
                     }
 
-                    self.phase = JobPhase::Failed;
+                    self.state.fail();
 
                     return Some(JobResponse {
                         key: response.key,
@@ -396,7 +312,7 @@ where
 impl<K, Re, T, E> Drop for JobService<K, Re, T, E> {
     /// Cancels queued and running work, closes the mailbox and joins the worker.
     fn drop(&mut self) {
-        if let Some(cancel) = self.current_cancel.take() {
+        if let Some(cancel) = self.state.take_cancel() {
             cancel.cancel();
         }
 

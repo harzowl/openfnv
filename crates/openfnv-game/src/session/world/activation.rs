@@ -145,14 +145,14 @@ impl Session {
 
     /// Returns the eye position and unit view direction.
     fn view_ray(&self) -> Option<(Position, Direction)> {
-        let position = self.physics.character_position(&self.character)?;
+        let position = self.physics.character_position(&self.player.character)?;
         let origin = Position::new(
             position.x,
             position.y,
-            position.z + self.character.eye_height(),
+            position.z + self.player.character.eye_height(),
         );
-        let (yaw_sine, yaw_cosine) = self.rotation.yaw.sin_cos();
-        let (pitch_sine, pitch_cosine) = self.rotation.pitch.sin_cos();
+        let (yaw_sine, yaw_cosine) = self.player.rotation.yaw.sin_cos();
+        let (pitch_sine, pitch_cosine) = self.player.rotation.pitch.sin_cos();
         let direction = Direction::new(
             -yaw_sine * pitch_cosine,
             yaw_cosine * pitch_cosine,
@@ -169,9 +169,12 @@ impl Session {
         direction: Direction,
         length: f32,
     ) -> Option<(ReferenceHandle, f32)> {
-        let hit =
-            self.physics
-                .ray_hit(origin, direction, GameUnits::new(length), &self.character)?;
+        let hit = self.physics.ray_hit(
+            origin,
+            direction,
+            GameUnits::new(length),
+            &self.player.character,
+        )?;
         let owner = hit.owner?;
         let reference = self.reference_handle(owner)?;
 
@@ -195,7 +198,7 @@ impl Session {
             direction,
             GameUnits::new(radius),
             GameUnits::new(length),
-            &self.character,
+            &self.player.character,
         );
         let mut search = FuzzySearch {
             session: self,
@@ -239,7 +242,7 @@ impl Session {
             origin,
             direction,
             GameUnits::new(length + LINE_EPSILON),
-            &self.character,
+            &self.player.character,
         );
 
         match hit {

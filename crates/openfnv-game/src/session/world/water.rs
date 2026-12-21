@@ -9,23 +9,24 @@ impl Session {
     /// Updates the controller's swimming state from the active cell's water depth.
     pub(crate) fn update_swimming(&mut self) {
         let Some(water) = self.water_height() else {
-            self.character.set_swimming(false);
+            self.player.character.set_swimming(false);
 
             return;
         };
 
-        let Some(position) = self.physics.character_position(&self.character) else {
-            self.character.set_swimming(false);
+        let Some(position) = self.physics.character_position(&self.player.character) else {
+            self.player.character.set_swimming(false);
 
             return;
         };
 
-        let config = *self.character.config();
+        let config = *self.player.character.config();
         let feet = position.z - config.center_height();
         let actor_height = config.actor_height().max(f32::EPSILON);
         let depth = (water - feet) / actor_height;
 
-        self.character
+        self.player
+            .character
             .set_swimming(depth >= SWIMMING_DEPTH_THRESHOLD);
     }
 
@@ -35,7 +36,7 @@ impl Session {
         self.world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .cell_water_height(self.cell)
+            .cell_water_height(self.player.cell)
     }
 
     /// Returns whether the camera eye sits below the active cell's water surface.

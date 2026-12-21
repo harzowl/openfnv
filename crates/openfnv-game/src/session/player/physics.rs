@@ -10,18 +10,18 @@ impl Session {
     /// Sets whether temporary free-flight mode is active.
     // TODO(#239): remove with the retail console.
     pub fn set_flying(&mut self, flying: bool) {
-        self.flying = flying;
+        self.player.set_flying(flying);
     }
 
     /// Returns the character's ground speed in game units per second.
     #[must_use]
     pub fn move_speed(&self) -> f32 {
-        self.character.move_speed()
+        self.player.character.move_speed()
     }
 
     /// Changes the character's ground speed in game units per second.
     pub fn set_move_speed(&mut self, move_speed: GameUnitsPerSecond) {
-        self.character.set_move_speed(move_speed);
+        self.player.character.set_move_speed(move_speed);
     }
 
     /// Applies a SpeedMult actor value to ground speed using the loaded GMSTs.
@@ -34,7 +34,8 @@ impl Session {
             speed_multiplier,
         );
 
-        self.character
+        self.player
+            .character
             .set_move_speed(GameUnitsPerSecond::new(speed));
     }
 
@@ -43,7 +44,7 @@ impl Session {
     /// Interior cells start without static geometry; pausing gravity and
     /// movement avoids sinking the player before the collision worker arrives.
     pub fn hold_for_collision(&mut self) {
-        self.physics_pending = true;
+        self.player.hold_for_collision();
     }
 
     /// Replaces the physics world with one prepared for `cell_id`.
@@ -51,7 +52,7 @@ impl Session {
     /// The character keeps its centre and vertical motion. The host builds
     /// the static world off the main thread and swaps it in one frame.
     pub fn replace_physics(&mut self, physics: PhysicsWorld, cell_id: FormId) -> bool {
-        let Some(position) = self.physics.character_position(&self.character) else {
+        let Some(position) = self.physics.character_position(&self.player.character) else {
             return false;
         };
         let Some(cell) = self
@@ -69,7 +70,7 @@ impl Session {
             return false;
         }
 
-        self.worldspace = {
+        let worldspace = {
             let world = self
                 .world
                 .read()
@@ -77,17 +78,15 @@ impl Session {
 
             world.cell(cell).and_then(|cell| cell.worldspace())
         };
-
-        let config = *self.character.config();
+        let config = *self.player.character.config();
         self.physics = physics;
 
         let mut character = self.physics.add_character(position, config);
-        character.copy_vertical_motion_from(&self.character);
-        self.character = character;
+        character.copy_vertical_motion_from(&self.player.character);
+        self.player.character = character;
+        self.player.set_cell(cell, cell_id, worldspace);
         self.physics.refresh_queries();
-        self.cell = cell;
-        self.cell_id = cell_id;
-        self.physics_pending = false;
+        self.player.physics_pending = false;
 
         true
     }

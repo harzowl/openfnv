@@ -33,7 +33,7 @@ impl Session {
 
     /// Centers the player on an exterior grid cell in the current or first worldspace.
     pub fn center_on_exterior(&mut self, x: i32, y: i32) -> bool {
-        let current = self.worldspace;
+        let current = self.player.worldspace;
         let cell = self.with_world_cell(|world| {
             let space = current.or_else(|| world.first_worldspace());
 
@@ -110,16 +110,14 @@ impl Session {
         let position = Position::new(
             transform.position.x,
             transform.position.y,
-            transform.position.z + self.character.center_height(),
+            transform.position.z + self.player.character.center_height(),
         );
 
         self.physics
-            .teleport_character(&mut self.character, position);
-        self.cell = cell;
-        self.cell_id = cell_id;
-        self.worldspace = worldspace;
-        self.rotation = player_rotation(transform.rotation);
-        self.physics_pending = true;
+            .teleport_character(&mut self.player.character, position);
+        self.player.set_cell(cell, cell_id, worldspace);
+        self.player.rotation = player_rotation(transform.rotation);
+        self.player.physics_pending = true;
 
         let target = transform.position;
         self.enter_weather_cell(cell, target);
@@ -134,14 +132,14 @@ impl Session {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         self.weather
-            .enter_cell(&world, cell, self.worldspace, target);
+            .enter_cell(&world, cell, self.player.worldspace, target);
     }
 
     /// Recomputes the imposter references listed by the cell's active regions.
     pub(crate) fn enter_imposter_cell(&mut self, cell: CellHandle, target: Position) {
         self.active_imposters.clear();
 
-        let Some(worldspace) = self.worldspace else {
+        let Some(worldspace) = self.player.worldspace else {
             return;
         };
 
@@ -240,11 +238,12 @@ impl Session {
     /// The host adds the new window's static colliders after this call. The
     /// character keeps its position and loses its velocity across the rebuild.
     pub fn reset_static_collision(&mut self) {
-        let Some(position) = self.physics.character_position(&self.character) else {
+        let Some(position) = self.physics.character_position(&self.player.character) else {
             return;
         };
 
-        let gravity = openfnv_core::Acceleration::new(0.0, 0.0, self.character.config().gravity);
+        let gravity =
+            openfnv_core::Acceleration::new(0.0, 0.0, self.player.character.config().gravity);
         self.physics = PhysicsWorld::new(gravity);
 
         let terrain = {
@@ -253,7 +252,7 @@ impl Session {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-            terrain::snapshot_window_terrain(&world, self.cell, self.cell_radius)
+            terrain::snapshot_window_terrain(&world, self.player.cell, self.cell_radius)
         };
 
         let stats = terrain::add_window_terrain_snapshot(&mut self.physics, &terrain);
@@ -262,18 +261,18 @@ impl Session {
             tracing::warn!(rejected = stats.rejected, "terrain colliders rejected");
         }
 
-        self.character = self
+        self.player.character = self
             .physics
-            .add_character(position, *self.character.config());
+            .add_character(position, *self.player.character.config());
     }
 
     /// Moves the current cell to the grid square under the character.
     pub(crate) fn update_cell(&mut self) {
-        let Some(worldspace) = self.worldspace else {
+        let Some(worldspace) = self.player.worldspace else {
             return;
         };
 
-        let Some(position) = self.physics.character_position(&self.character) else {
+        let Some(position) = self.physics.character_position(&self.player.character) else {
             return;
         };
 
@@ -290,7 +289,7 @@ impl Session {
                 return;
             };
 
-            if cell == self.cell {
+            if cell == self.player.cell {
                 return;
             }
 
@@ -312,8 +311,8 @@ impl Session {
             return;
         }
 
-        self.cell = cell;
-        self.cell_id = cell_id;
+        let worldspace = self.player.worldspace;
+        self.player.set_cell(cell, cell_id, worldspace);
         self.enter_weather_cell(cell, position);
         self.enter_imposter_cell(cell, position);
     }

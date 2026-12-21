@@ -289,26 +289,15 @@ impl World {
         &mut self,
         reference: ReferenceHandle,
     ) -> Option<crate::reference::Reference> {
-        let (form, cell) = {
-            let value = self.references.get(reference)?;
-
-            (value.form(), value.cell())
-        };
-
-        self.unindex_reference(reference);
-
-        if let Some(cell) = self.cells.get_mut(cell) {
-            cell.remove(reference);
-        }
-
-        let value = self.references.remove(reference)?;
+        let value = self
+            .references
+            .remove_reference(&mut self.cells, reference)?;
 
         if let Some(id) = self.form_data(value.form()).map(crate::form::Form::id) {
             self.reference_owner_overrides.remove(&id);
         }
 
-        self.by_reference_form.remove(&value.form());
-        self.remove_form(form);
+        self.remove_form(value.form());
 
         Some(value)
     }
@@ -322,27 +311,21 @@ impl World {
         };
 
         for reference in &references {
-            self.remove_reference_bucket(*reference, worldspace);
+            self.references
+                .remove_reference_bucket(*reference, worldspace);
         }
-
-        self.unindex_cell(cell);
 
         let value = self.cells.remove(cell)?;
         self.cell_owner_overrides.remove(&cell);
         self.cell_temp_public.remove(&cell);
-
-        let form = value.form();
-
-        self.by_cell_form.remove(&form);
-        self.remove_form(form);
+        self.remove_form(value.form());
 
         for reference in references {
-            if let Some(removed) = self.references.remove(reference) {
+            if let Some(removed) = self.references.remove_raw(reference) {
                 if let Some(id) = self.form_data(removed.form()).map(crate::form::Form::id) {
                     self.reference_owner_overrides.remove(&id);
                 }
 
-                self.by_reference_form.remove(&removed.form());
                 self.remove_form(removed.form());
             }
         }

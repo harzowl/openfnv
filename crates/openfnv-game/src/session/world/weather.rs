@@ -31,12 +31,12 @@ impl Session {
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(mode) = sky_mode(&world, self.cell, self.worldspace) else {
+        let Some(mode) = sky_mode(&world, self.player.cell, self.player.worldspace) else {
             return;
         };
 
         self.weather
-            .update_mode(&world, mode, GameTime::from_hours(self.game_hour));
+            .update_mode(&world, mode, GameTime::from_hours(self.time.game_hour));
     }
 
     /// Returns the persistent current/previous weather transition.
@@ -73,7 +73,7 @@ impl Session {
             &world,
             form,
             override_mode,
-            GameTime::from_hours(self.game_hour),
+            GameTime::from_hours(self.time.game_hour),
         );
 
         true
@@ -95,7 +95,7 @@ impl Session {
             &world,
             form,
             override_others,
-            GameTime::from_hours(self.game_hour),
+            GameTime::from_hours(self.time.game_hour),
         );
 
         true

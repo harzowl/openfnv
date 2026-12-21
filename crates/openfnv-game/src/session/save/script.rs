@@ -50,8 +50,8 @@ pub(crate) fn save_script(session: &Session) -> (SaveScriptState, SaveOpeningSta
         image_spaces: snapshot.image_spaces.clone(),
         player_scale: snapshot.player_scale,
         talking: snapshot.talking,
-        time_multiplier: Some(session.global_time_multiplier),
-        audio_ignore_time_multiplier: session.audio_ignore_time_multiplier,
+        time_multiplier: Some(session.global_time_multiplier()),
+        audio_ignore_time_multiplier: session.audio_ignores_time_multiplier(),
     };
 
     let opening = SaveOpeningState {

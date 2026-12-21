@@ -29,9 +29,7 @@ impl Session {
     /// Returns whole seconds of play time recorded for the save header.
     #[must_use]
     pub fn play_time_seconds(&self) -> u32 {
-        self.play_time_seconds
-            .floor()
-            .clamp(0.0, f64::from(u32::MAX)) as u32
+        self.time.play_time_seconds_u32()
     }
 
     /// Builds the save document for a numbered save slot.
@@ -73,7 +71,7 @@ impl Session {
 
         let play_time = parse_play_time(&loaded.header.play_time).unwrap_or(0);
         self.restore(&loaded)?;
-        self.play_time_seconds = f64::from(play_time);
+        self.time.set_play_time_header(play_time);
 
         Ok(())
     }
@@ -89,7 +87,9 @@ impl Session {
             let cell_form = world
                 .cell(cell)
                 .and_then(|value| world.form_data(value.form()))
-                .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+                .ok_or(SessionError::MissingCell {
+                    cell: self.player.cell_id,
+                })?;
             let worldspace = world.cell(cell).and_then(|value| value.worldspace());
 
             (cell_form.id(), worldspace)
@@ -97,9 +97,9 @@ impl Session {
 
         self.ensure_window(cell)?;
 
-        let changed_cell = cell != self.cell;
+        let changed_cell = cell != self.player.cell;
 
-        let center = self.character.center_height();
+        let center = self.player.character.center_height();
 
         let transform = loaded.state.transform;
 
@@ -107,14 +107,12 @@ impl Session {
 
         let position = Position::new(feet.x, feet.y, feet.z + center);
         self.physics
-            .teleport_character(&mut self.character, position);
-        self.rotation = player_rotation(transform.rotation);
-        self.cell = cell;
-        self.cell_id = cell_id;
-        self.worldspace = worldspace;
+            .teleport_character(&mut self.player.character, position);
+        self.player.rotation = player_rotation(transform.rotation);
+        self.player.set_cell(cell, cell_id, worldspace);
 
         if changed_cell {
-            self.physics_pending = true;
+            self.player.physics_pending = true;
         }
 
         self.apply_globals(&loaded.state.globals);
@@ -151,22 +149,28 @@ impl Session {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let cell = world
-            .cell(self.cell)
-            .ok_or(SessionError::MissingCell { cell: self.cell_id })?;
+            .cell(self.player.cell)
+            .ok_or(SessionError::MissingCell {
+                cell: self.player.cell_id,
+            })?;
 
         let place = if let Some(worldspace) = cell.worldspace() {
             let worldspace = world
                 .form_data(worldspace)
-                .ok_or(SessionError::MissingCell { cell: self.cell_id })?
+                .ok_or(SessionError::MissingCell {
+                    cell: self.player.cell_id,
+                })?
                 .id();
 
-            let grid = cell
-                .grid()
-                .ok_or(SessionError::MissingSpawn { cell: self.cell_id })?;
+            let grid = cell.grid().ok_or(SessionError::MissingSpawn {
+                cell: self.player.cell_id,
+            })?;
 
             Place::Exterior { worldspace, grid }
         } else {
-            Place::Interior { cell: self.cell_id }
+            Place::Interior {
+                cell: self.player.cell_id,
+            }
         };
 
         let feet = Position::new(
@@ -182,14 +186,14 @@ impl Session {
         if let Some(form) = world.global_form_by_editor_id(GAME_HOUR) {
             globals.push(ChangedGlobal {
                 form,
-                value: self.game_hour,
+                value: self.time.game_hour,
             });
         }
 
         if let Some(form) = world.global_form_by_editor_id(GAME_DAYS) {
             globals.push(ChangedGlobal {
                 form,
-                value: self.days_passed as f32,
+                value: self.time.days_passed as f32,
             });
         }
 
@@ -249,12 +253,12 @@ impl Session {
             let value = global.value;
 
             if world.global_form_by_editor_id(GAME_HOUR) == Some(form) && value.is_finite() {
-                self.game_hour = value.rem_euclid(24.0);
+                self.time.game_hour = value.rem_euclid(24.0);
             } else if world.global_form_by_editor_id(GAME_DAYS) == Some(form)
                 && value.is_finite()
                 && value >= 0.0
             {
-                self.days_passed = value.floor() as u32;
+                self.time.days_passed = value.floor() as u32;
             }
         }
     }
@@ -265,7 +269,7 @@ impl Session {
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let Some(cell) = world.cell(self.cell) else {
+        let Some(cell) = world.cell(self.player.cell) else {
             return String::new();
         };
 

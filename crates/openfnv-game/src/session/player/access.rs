@@ -1,9 +1,7 @@
 //! Session pose, state accessors and movement direction helpers.
 
-use std::f32::consts::{PI, TAU};
-
 use openfnv_core::{FormId, GameTime, PlanarDirection, Position, Radians, Triangle};
-use openfnv_data::{Rotation, Transform};
+use openfnv_data::Rotation;
 use openfnv_world::{CellHandle, World};
 
 use super::super::{Input, LOOK_LIMIT, MOUSE_SENSITIVITY, Pose, Session};
@@ -89,9 +87,9 @@ impl Session {
             .world
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let cell = world.cell(self.cell);
+        let cell = world.cell(self.player.cell);
 
-        if self.worldspace.is_none() {
+        if self.player.worldspace.is_none() {
             let clip = cell
                 .and_then(|cell| cell.lighting())
                 .map(|lighting| lighting.fog_clip)
@@ -126,14 +124,7 @@ impl Session {
     /// Returns the current cell and pose, including the eye and centre offsets.
     #[must_use]
     pub fn pose(&self) -> Option<Pose> {
-        let position = self.physics.character_position(&self.character)?;
-
-        Some(Pose {
-            cell: self.cell_id,
-            transform: Transform::new(position, self.rotation),
-            eye_height: self.character.eye_height(),
-            center_height: self.character.center_height(),
-        })
+        self.player.pose(&self.physics)
     }
 
     /// Teleports the player capsule to a world-space feet position.
@@ -141,45 +132,43 @@ impl Session {
     /// Used by scripted `MoveTo`/`SetPos` results, save restoration tests and
     /// opening trigger checkpoints.
     pub fn teleport_player_to(&mut self, feet: Position) {
-        let position = Position::new(feet.x, feet.y, feet.z + self.character.center_height());
-        self.physics
-            .teleport_character(&mut self.character, position);
+        self.player.teleport_player_to(&mut self.physics, feet);
     }
 
     /// Returns whether the temporary fly mode is active.
     #[must_use]
     pub const fn is_flying(&self) -> bool {
-        self.flying
+        self.player.is_flying()
     }
 
     /// Hour used by the sky and weather; advanced by the session clock.
     #[must_use]
     pub const fn game_hour(&self) -> GameTime {
-        GameTime::from_hours(self.game_hour)
+        self.time.game_time()
     }
 
     /// Sets the hour of day, wrapping values outside `0..24`.
     pub fn set_game_hour(&mut self, hour: GameTime) {
-        self.game_hour = hour.wrapped().hours();
+        self.time.set_game_time(hour);
         self.update_weather();
     }
 
     /// Returns whole game days passed since the session started.
     #[must_use]
     pub const fn days_passed(&self) -> u32 {
-        self.days_passed
+        self.time.days_passed
     }
 
     /// Returns the global time multiplier requested by scripts.
     #[must_use]
     pub const fn global_time_multiplier(&self) -> f32 {
-        self.global_time_multiplier
+        self.time.global_time_multiplier
     }
 
     /// Returns whether audio should ignore the global time multiplier.
     #[must_use]
     pub const fn audio_ignores_time_multiplier(&self) -> bool {
-        self.audio_ignore_time_multiplier
+        self.time.audio_ignore_time_multiplier
     }
 
     /// Sets the global time multiplier and audio ignore flag.
@@ -189,8 +178,8 @@ impl Session {
     pub fn set_global_time_multiplier(&mut self, multiplier: f32, ignore_audio: bool) {
         // TODO(#413): reset the multiplier when the dialogue menu opens.
         // TODO(#414): reset the multiplier when the VATS menu closes.
-        self.global_time_multiplier = multiplier;
-        self.audio_ignore_time_multiplier = ignore_audio;
+        self.time
+            .set_global_time_multiplier(multiplier, ignore_audio);
     }
 
     /// Returns whether quest script processing is enabled.
@@ -219,7 +208,7 @@ impl Session {
     /// Returns the current cell, which follows the player across the exterior grid.
     #[must_use]
     pub const fn cell(&self) -> CellHandle {
-        self.cell
+        self.player.cell()
     }
 
     /// Returns the exterior cell window radius used for terrain.
@@ -232,7 +221,7 @@ impl Session {
     pub fn set_cell_radius(&mut self, cell_radius: i32) {
         self.cell_radius = cell_radius;
 
-        if let Err(error) = self.ensure_window(self.cell) {
+        if let Err(error) = self.ensure_window(self.player.cell) {
             tracing::warn!(%error, "cell window payload could not be loaded");
         }
     }
@@ -275,18 +264,12 @@ impl Session {
     /// wraps to `[-pi, pi)`. The look is per host frame, so it lands even when
     /// the clock returns no fixed step.
     pub(crate) fn apply_look(&mut self, look: Rotation) {
-        self.rotation.yaw = wrap_angle(self.rotation.yaw + look.yaw);
-        self.rotation.pitch = (self.rotation.pitch + look.pitch).clamp(-LOOK_LIMIT, LOOK_LIMIT);
+        self.player.apply_look(look);
     }
 
     /// Maps the axes to a world-space horizontal direction.
     pub(crate) fn direction(&self, input: Input) -> PlanarDirection {
-        let (sine, cosine) = self.rotation.yaw.sin_cos();
-
-        PlanarDirection::new(
-            -sine * input.forward + cosine * input.right,
-            cosine * input.forward + sine * input.right,
-        )
+        self.player.direction(input)
     }
 }
 
@@ -335,11 +318,4 @@ pub fn mouse_look(motion: MouseMotion) -> Rotation {
         Radians::new(0.0),
         Radians::new(-motion.horizontal * MOUSE_SENSITIVITY),
     )
-}
-
-/// Wraps an angle to `[-pi, pi)`.
-fn wrap_angle(angle: f32) -> f32 {
-    let angle = angle.rem_euclid(TAU);
-
-    if angle >= PI { angle - TAU } else { angle }
 }
