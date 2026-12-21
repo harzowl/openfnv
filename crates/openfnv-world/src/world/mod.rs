@@ -4,12 +4,13 @@ mod actor;
 mod cells;
 mod edit;
 mod index;
+mod stores;
 pub(crate) mod weather;
 pub use edit::settings::GameSettingChange;
 
 use std::collections::HashMap;
 
-use openfnv_core::{Arena, FormId};
+use openfnv_core::FormId;
 use openfnv_data::{
     Cell as CellData, Climate, GameSetting, Global, ImageSpace, ImageSpaceModifier, LandTexture,
     Landscape, Quest, RecordKind, Reference as ReferenceData, Region, Script, Static,
@@ -20,24 +21,19 @@ use crate::cell::{Cell, CellHandle};
 use crate::error::{Result, WorldError};
 use crate::form::{Form, FormHandle};
 use crate::reference::{Reference, ReferenceHandle};
+use stores::{CellStore, FormStore, ReferenceStore};
 
 /// Owns every arena and component table for one loaded game.
 #[derive(Default)]
 pub struct World {
-    /// Every form header, including cells and references.
-    pub(crate) forms: Arena<Form>,
+    /// Indexed form headers and FormID lookup.
+    forms: FormStore,
 
-    /// Resolved FormID to form header.
-    by_form_id: HashMap<FormId, FormHandle>,
+    /// Indexed cells, form lookup and spatial windows.
+    cells: CellStore,
 
-    /// Exterior grid coordinate to cells inserted there in load order.
-    grid_cells: HashMap<(Option<FormHandle>, i32, i32), Vec<CellHandle>>,
-
-    /// Cells grouped by worldspace in insertion order for window queries.
-    worldspace_cells: HashMap<Option<FormHandle>, Vec<CellHandle>>,
-
-    /// References bucketed by worldspace and grid cell of their position.
-    reference_buckets: HashMap<(Option<FormHandle>, i32, i32), Vec<ReferenceHandle>>,
+    /// Indexed references, form lookup and spatial buckets.
+    references: ReferenceStore,
 
     /// Global forms indexed by their case-sensitive editor ID.
     globals_by_editor_id: HashMap<String, FormHandle>,
@@ -108,18 +104,6 @@ pub struct World {
     /// Dialogue topics, responses and message boxes.
     pub(crate) dialogue: actor::dialogue::DialogueComponents,
 
-    /// Cell arena; insertion order is load order.
-    pub(crate) cells: Arena<Cell>,
-
-    /// Prevents the same cell form from being added twice.
-    by_cell_form: HashMap<FormHandle, CellHandle>,
-
-    /// Lets [`Self::place_reference`] replace an existing placement.
-    by_reference_form: HashMap<FormHandle, ReferenceHandle>,
-
-    /// Reference arena; each cell keeps its own ordered subset.
-    pub(crate) references: Arena<Reference>,
-
     /// Next raw FormID allocated for runtime-spawned references.
     runtime_form_cursor: u32,
 
@@ -148,14 +132,7 @@ impl World {
 
     /// Adds one form to the world index; fails on duplicate IDs and keeps flags raw.
     pub fn add_form(&mut self, id: FormId, kind: RecordKind, flags: u32) -> Result<FormHandle> {
-        if self.by_form_id.contains_key(&id) {
-            return Err(WorldError::DuplicateForm { id });
-        }
-
-        let handle = self.forms.insert(Form::new(id, kind, flags));
-        self.by_form_id.insert(id, handle);
-
-        Ok(handle)
+        self.forms.add(id, kind, flags)
     }
 
     /// Accepts `STAT`, `MSTT`, `DOOR` and `ACTI` forms; rejects every other kind.
@@ -254,15 +231,11 @@ impl World {
     ) -> Result<CellHandle> {
         self.require_cell(form, worldspace)?;
 
-        if self.by_cell_form.contains_key(&form) {
+        let Some(cell) = self.cells.add(form, data, worldspace) else {
             let id = self.forms.get(form).ok_or(WorldError::StaleForm)?.id();
 
             return Err(WorldError::DuplicateCell { id });
-        }
-
-        let cell = self.cells.insert(Cell::new(form, worldspace, data));
-        self.by_cell_form.insert(form, cell);
-        self.index_cell(cell);
+        };
 
         Ok(cell)
     }
@@ -282,16 +255,8 @@ impl World {
     ) -> Result<CellHandle> {
         self.require_cell(form, worldspace)?;
 
-        if let Some(existing) = self.by_cell_form.get(&form).copied() {
-            self.unindex_cell(existing);
-
-            {
-                let cell = self.cells.get_mut(existing).ok_or(WorldError::StaleCell)?;
-                cell.set_data(data);
-                cell.set_worldspace(worldspace);
-            }
-
-            self.index_cell(existing);
+        if let Some(existing) = self.cells.handle(form) {
+            self.cells.update_existing(existing, data, worldspace)?;
 
             return Ok(existing);
         }
@@ -302,7 +267,7 @@ impl World {
     /// `None` when the form is not a cell or has no cell entry.
     #[must_use]
     pub fn cell_by_form(&self, form: FormHandle) -> Option<CellHandle> {
-        self.by_cell_form.get(&form).copied()
+        self.cells.handle(form)
     }
 
     /// Looks the form up first, so an unknown FormID returns `None`.
@@ -355,51 +320,14 @@ impl World {
             });
         }
 
-        if let Some(existing) = self.by_reference_form.get(&form).copied() {
-            self.unindex_reference(existing);
-
-            let previous = self.references.get(existing).map(Reference::cell);
-
-            if previous != Some(cell) {
-                if let Some(previous) = previous.and_then(|value| self.cells.get_mut(value)) {
-                    previous.remove(existing);
-                }
-
-                if let Some(target) = self.cells.get_mut(cell) {
-                    target.push(existing);
-                }
-            }
-
-            let value = self
-                .references
-                .get_mut(existing)
-                .ok_or(WorldError::StaleReference)?;
-            value.set_base(base);
-            value.set_cell(cell);
-            value.set_data(data);
-            self.index_reference(existing);
-
-            return Ok(existing);
-        }
-
-        let reference = self
-            .references
-            .insert(Reference::new(form, base, cell, data));
-        self.by_reference_form.insert(form, reference);
-
-        if let Some(cell) = self.cells.get_mut(cell) {
-            cell.push(reference);
-        }
-
-        self.index_reference(reference);
-
-        Ok(reference)
+        self.references
+            .place(&mut self.cells, form, base, cell, data)
     }
 
     /// `None` when the form has no placed reference.
     #[must_use]
     pub fn reference_by_form(&self, form: FormHandle) -> Option<ReferenceHandle> {
-        self.by_reference_form.get(&form).copied()
+        self.references.handle(form)
     }
 
     /// `None` for a stale handle.
@@ -415,41 +343,13 @@ impl World {
 
     /// Keeps both cell lists in sync; fails on a stale reference or target.
     pub fn move_reference(&mut self, reference: ReferenceHandle, target: CellHandle) -> Result<()> {
-        let current = self
-            .references
-            .get(reference)
-            .map(Reference::cell)
-            .ok_or(WorldError::StaleReference)?;
-
-        if self.cells.get(target).is_none() {
-            return Err(WorldError::StaleCell);
-        }
-
-        self.unindex_reference(reference);
-
-        if let Some(cell) = self.cells.get_mut(current) {
-            cell.remove(reference);
-        }
-
-        if let Some(value) = self.references.get_mut(reference) {
-            value.set_cell(target);
-        }
-
-        if let Some(cell) = self.cells.get_mut(target) {
-            cell.push(reference);
-        }
-
-        self.index_reference(reference);
-
-        Ok(())
+        self.references
+            .move_reference(&mut self.cells, reference, target)
     }
 
     /// Also drops the ID index entry so the ID can be reused.
     fn remove_form(&mut self, form: FormHandle) -> Option<Form> {
-        let value = self.forms.remove(form)?;
-        self.by_form_id.remove(&value.id());
-
-        Some(value)
+        self.forms.remove_form(form)
     }
 
     /// Checks the cell kind and, when supplied, the worldspace kind.

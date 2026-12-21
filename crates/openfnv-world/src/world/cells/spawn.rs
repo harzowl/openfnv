@@ -179,9 +179,10 @@ impl World {
         let mut handles = cell.references().to_vec();
 
         if let Some(grid) = grid
-            && let Some(bucket) = self
-                .reference_buckets
-                .get(&(cell.worldspace(), grid.x, grid.y))
+            && let Some(bucket) =
+                self.references
+                    .reference_buckets
+                    .get(&(cell.worldspace(), grid.x, grid.y))
         {
             handles.extend_from_slice(bucket);
         }

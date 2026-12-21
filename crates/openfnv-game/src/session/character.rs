@@ -149,7 +149,7 @@ impl Session {
     fn apply_runtime_effects(&mut self) {
         if let Some(transform) = self.script.take_player_transform() {
             self.teleport_player_to(transform.position);
-            self.rotation = super::player::access::player_rotation(transform.rotation);
+            self.player.rotation = super::player::access::player_rotation(transform.rotation);
         }
 
         if let Some(scale) = self.script.take_player_scale() {
@@ -160,7 +160,7 @@ impl Session {
         let hour = hour_form.and_then(|id| self.script.global_override(id));
 
         if let Some(value) = hour.filter(|value| value.is_finite()) {
-            self.game_hour = value.rem_euclid(24.0);
+            self.time.game_hour = value.rem_euclid(24.0);
         }
 
         self.sync_profile_to_character();

@@ -11,7 +11,8 @@ impl World {
     /// has no cell there.
     #[must_use]
     pub fn cell_in_grid(&self, worldspace: FormHandle, x: i32, y: i32) -> Option<CellHandle> {
-        self.grid_cells
+        self.cells
+            .grid_cells
             .get(&(Some(worldspace), x, y))
             .and_then(|cells| cells.first().copied())
     }
@@ -34,7 +35,7 @@ impl World {
 
         for x in grid.x.saturating_sub(radius)..=grid.x.saturating_add(radius) {
             for y in grid.y.saturating_sub(radius)..=grid.y.saturating_add(radius) {
-                if let Some(bucket) = self.grid_cells.get(&(worldspace, x, y)) {
+                if let Some(bucket) = self.cells.grid_cells.get(&(worldspace, x, y)) {
                     for handle in bucket {
                         if self.cells.get(*handle).is_some() {
                             cells.push(*handle);
@@ -74,7 +75,7 @@ impl World {
 
         for x in origin.x - radius..=origin.x + radius {
             for y in origin.y - radius..=origin.y + radius {
-                let Some(bucket) = self.reference_buckets.get(&(space, x, y)) else {
+                let Some(bucket) = self.references.reference_buckets.get(&(space, x, y)) else {
                     continue;
                 };
 

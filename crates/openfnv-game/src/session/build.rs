@@ -5,12 +5,12 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use openfnv_core::{Acceleration, Extents, FormId, GameTime, Position};
 use openfnv_loader::DeferredCellWorker;
-use openfnv_physics::{CharacterConfig, PhysicsClock, PhysicsWorld};
+use openfnv_physics::{CharacterConfig, PhysicsWorld};
 use openfnv_world::{WeatherState, World};
 
 use super::{
-    DEFAULT_GAME_HOUR, DEFAULT_TIME_SCALE, Session, character_config, dialogue, opening_ui,
-    player_rotation, terrain, world,
+    DEFAULT_GAME_HOUR, DEFAULT_TIME_SCALE, PlayerState, Session, SessionTime, character_config,
+    dialogue, opening_ui, player_rotation, terrain, world,
 };
 use crate::character::CharacterSheet;
 use crate::error::{Result, SessionError};
@@ -96,30 +96,25 @@ impl Session {
 
         physics.refresh_queries();
 
+        let player = PlayerState::new(
+            cell,
+            cell_id,
+            worldspace,
+            character,
+            player_rotation(spawn.transform.rotation),
+        );
+        let time = SessionTime::new(time_scale, DEFAULT_GAME_HOUR);
         let mut session = Self {
             world: shared,
             cells,
             physics,
-            character,
-            cell,
-            cell_id,
-            worldspace,
+            player,
             cell_radius,
-            clock: PhysicsClock::new(),
-            flying: false,
-            physics_pending: false,
-            rotation: player_rotation(spawn.transform.rotation),
-            jump_requested: false,
-            game_hour: DEFAULT_GAME_HOUR,
-            days_passed: 0,
-            hours_per_second: time_scale / 3600.0,
-            global_time_multiplier: 1.0,
-            audio_ignore_time_multiplier: false,
+            time,
             weather,
             active_imposters: HashSet::new(),
             script,
             plugins: vec!["FalloutNV.esm".to_string()],
-            play_time_seconds: 0.0,
             character_sheet,
             player_scale: 1.0,
             script_actions: Vec::new(),

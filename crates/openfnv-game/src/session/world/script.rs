@@ -11,14 +11,14 @@ use super::super::player::access::player_rotation;
 impl Session {
     /// Builds the read-only script view for the current session frame.
     pub(crate) fn script_view(&self) -> Option<ScriptView> {
-        let position = self.physics.character_position(&self.character)?;
+        let position = self.physics.character_position(&self.player.character)?;
         let feet = Position::new(
             position.x,
             position.y,
-            position.z - self.character.center_height(),
+            position.z - self.player.character.center_height(),
         );
-        let rotation = player_rotation(self.rotation);
-        let interior = self.worldspace.is_none();
+        let rotation = player_rotation(self.player.rotation);
+        let interior = self.player.worldspace.is_none();
         let world = self
             .world
             .read()
@@ -39,11 +39,11 @@ impl Session {
             snowing,
             current_weather,
             weather_percent: frame.percent,
-            game_time: GameTime::from_hours(self.game_hour),
-            day_of_week: self.days_passed % 7,
+            game_time: GameTime::from_hours(self.time.game_hour),
+            day_of_week: self.time.days_passed % 7,
             container: None,
             player_level: 1,
-            player_cell: Some(self.cell_id),
+            player_cell: Some(self.player.cell_id),
             frame_delta: 0.0,
         })
     }

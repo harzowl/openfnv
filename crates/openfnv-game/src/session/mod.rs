@@ -6,8 +6,8 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use openfnv_core::{Extents, FormId, Seconds};
 use openfnv_data::Rotation;
 use openfnv_loader::{DeferredCellWorker, DeferredCells};
-use openfnv_physics::{Character, PhysicsClock, PhysicsWorld};
-use openfnv_world::{CellHandle, FormHandle, WeatherState, World};
+use openfnv_physics::PhysicsWorld;
+use openfnv_world::{CellHandle, WeatherState, World};
 
 use openfnv_obscript::{DisabledControls, ScriptAction, ScriptRuntime};
 
@@ -37,10 +37,12 @@ pub(crate) mod opening_text;
 mod opening_ui;
 mod player;
 mod save;
+mod time;
 mod world;
 
 pub use player::{MouseMotion, mouse_look};
-use player::{character_config, player_rotation};
+use player::{PlayerState, character_config, player_rotation};
+use time::SessionTime;
 use world::terrain;
 pub use world::terrain::{
     TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
@@ -74,55 +76,14 @@ pub struct Session {
     /// Owns bodies, colliders and the fixed-step integration state.
     physics: PhysicsWorld,
 
-    /// Player capsule.
-    character: Character,
-
-    /// Cell containing the player; replaced on teleport.
-    cell: CellHandle,
-
-    /// Cached FormID used by save and door checks.
-    cell_id: FormId,
-
-    /// Worldspace containing the cell.
-    worldspace: Option<FormHandle>,
+    /// Player cell identity, capsule, pose, flight and jump state.
+    player: PlayerState,
 
     /// Exterior cell window radius around the player cell.
     cell_radius: i32,
 
-    /// Fixed-step clock.
-    clock: PhysicsClock,
-
-    /// Temporary free-flight mode.
-    // TODO(#239): remove with the retail console.
-    flying: bool,
-
-    /// Whether a prepared physics world is still on its way.
-    physics_pending: bool,
-
-    /// Player yaw and pitch in radians, shared with the camera.
-    rotation: Rotation,
-
-    /// A jump request latched until a fixed step consumes it.
-    ///
-    /// The original controller stores the request as a flag; latching it here
-    /// keeps a press made on a frame with no fixed step.
-    jump_requested: bool,
-
-    /// Hour of day, clamped to `0..24` by the clock advance.
-    game_hour: f32,
-
-    /// Whole game days passed since the session started.
-    days_passed: u32,
-
-    /// Game hours per real second from `TimeScale`.
-    hours_per_second: f32,
-
-    /// Global script time multiplier applied to simulation and scripts.
-    global_time_multiplier: f32,
-
-    /// Whether audio playback ignores the global time multiplier.
-    // TODO(#418): pass this flag to an audio backend once one exists.
-    audio_ignore_time_multiplier: bool,
+    /// Clock, calendar, time multipliers and play-time accounting.
+    time: SessionTime,
 
     /// Climate, region and forced weather selection with transition state.
     weather: WeatherState,
@@ -135,9 +96,6 @@ pub struct Session {
 
     /// Plugin names recorded in saves written by this session.
     plugins: Vec<String>,
-
-    /// Total real play time for the save header, in seconds.
-    play_time_seconds: f64,
 
     /// Player identity, character creation and progression state.
     character_sheet: CharacterSheet,
@@ -302,33 +260,18 @@ impl Session {
             self.apply_look(input.look);
         }
 
-        let elapsed = delta.value();
-        let scaled_elapsed = elapsed * self.simulation_time_multiplier();
-
-        if elapsed.is_finite() && elapsed > 0.0 {
-            self.play_time_seconds += f64::from(elapsed);
-        }
-
-        let advanced = self.game_hour + scaled_elapsed * self.hours_per_second;
-
-        let days = (advanced / 24.0).floor();
-
-        if days >= 1.0 {
-            self.days_passed = self.days_passed.wrapping_add(days as u32);
-        }
-
-        self.game_hour = advanced.rem_euclid(24.0);
+        let scaled_elapsed = self.time.advance(delta);
         self.decay_weather_flash(delta);
 
-        if self.flying {
+        if self.player.flying {
             player::fly::fly(
                 &mut self.physics,
-                &mut self.character,
-                self.rotation,
+                &mut self.player.character,
+                self.player.rotation,
                 input,
                 scaled_elapsed,
             );
-            self.jump_requested = false;
+            self.player.clear_jump();
             self.update_cell();
             self.update_weather();
             self.update_scripts(Seconds::new(scaled_elapsed));
@@ -336,10 +279,10 @@ impl Session {
             return;
         }
 
-        self.jump_requested |= input.jump;
+        self.player.latch_jump(input.jump);
         self.update_swimming();
 
-        if self.physics_pending {
+        if self.player.physics_pending {
             self.update_cell();
             self.update_weather();
             self.update_scripts(Seconds::new(scaled_elapsed));
@@ -347,17 +290,15 @@ impl Session {
             return;
         }
 
-        let plan = self.clock.advance(Seconds::new(scaled_elapsed));
-
+        let plan = self.time.step_plan(scaled_elapsed);
         let speed_scale = if input.sprint { SPRINT_MULTIPLIER } else { 1.0 };
 
         for index in 0..plan.steps {
             let direction = self.direction(input);
-
-            let jump = self.jump_requested && index == 0;
+            let jump = self.player.jump_for_step(index);
 
             self.physics.move_character(
-                &mut self.character,
+                &mut self.player.character,
                 direction,
                 jump,
                 speed_scale,
@@ -367,7 +308,7 @@ impl Session {
         }
 
         if plan.steps > 0 {
-            self.jump_requested = false;
+            self.player.clear_jump();
         }
 
         if input.activate {
@@ -377,15 +318,6 @@ impl Session {
         self.update_cell();
         self.update_weather();
         self.update_scripts(Seconds::new(scaled_elapsed));
-    }
-
-    /// Returns the non-negative time multiplier used for simulation steps.
-    fn simulation_time_multiplier(&self) -> f32 {
-        if self.global_time_multiplier.is_finite() {
-            self.global_time_multiplier.max(0.0)
-        } else {
-            0.0
-        }
     }
 }
 

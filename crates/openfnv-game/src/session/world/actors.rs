@@ -94,7 +94,7 @@ impl Session {
     pub fn actor_time_dead(&self, form: FormId) -> Option<f32> {
         self.with_world(|world| {
             self.script
-                .actor_time_dead(world, form, GameTime::from_hours(self.game_hour))
+                .actor_time_dead(world, form, GameTime::from_hours(self.time.game_hour))
         })
     }
 
