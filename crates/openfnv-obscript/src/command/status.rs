@@ -69,6 +69,59 @@ pub enum CommandBlocker {
 }
 
 impl CommandBlocker {
+    /// Every prerequisite subsystem recognized in command declarations.
+    pub const ALL: &'static [Self] = &[
+        Self::Inventory,
+        Self::Quests,
+        Self::Combat,
+        Self::Ai,
+        Self::Ui,
+        Self::Renderer,
+        Self::Audio,
+        Self::Physics,
+        Self::World,
+        Self::Settings,
+        Self::Script,
+        Self::Attachments,
+        Self::Ownership,
+        Self::Crime,
+        Self::Progression,
+        Self::LeveledActors,
+    ];
+
+    /// Returns the snake_case identifier accepted by `blocked = ...`.
+    #[must_use]
+    pub const fn id(self) -> &'static str {
+        match self {
+            Self::Inventory => "inventory",
+            Self::Quests => "quests",
+            Self::Combat => "combat",
+            Self::Ai => "ai",
+            Self::Ui => "ui",
+            Self::Renderer => "renderer",
+            Self::Audio => "audio",
+            Self::Physics => "physics",
+            Self::World => "world",
+            Self::Settings => "settings",
+            Self::Script => "script",
+            Self::Attachments => "attachments",
+            Self::Ownership => "ownership",
+            Self::Crime => "crime",
+            Self::Progression => "progression",
+            Self::LeveledActors => "leveled_actors",
+        }
+    }
+
+    /// Resolves a declared blocker identifier, returning `None` for an
+    /// unknown subsystem name.
+    #[must_use]
+    pub fn from_id(value: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|blocker| blocker.id() == value)
+    }
+
     /// Returns the dedicated prerequisite issue number for this blocker.
     #[must_use]
     pub const fn issue(self) -> u32 {
@@ -119,5 +172,24 @@ impl CommandBlocker {
     #[must_use]
     pub fn issue_url(self) -> String {
         format!("https://github.com/harzowl/openfnv/issues/{}", self.issue())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::CommandBlocker;
+
+    #[test]
+    fn every_blocker_identifier_round_trips() {
+        let mut unique = HashSet::new();
+
+        for &blocker in CommandBlocker::ALL {
+            assert!(unique.insert(blocker.id()));
+            assert_eq!(CommandBlocker::from_id(blocker.id()), Some(blocker));
+        }
+
+        assert_eq!(CommandBlocker::from_id("unknown"), None);
     }
 }

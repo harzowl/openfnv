@@ -57,8 +57,11 @@ pub(super) enum ParsedModifierKind {
         mesh_refs: Vec<u32>,
     },
 
-    /// A modifier type precipitation ignores.
-    Other,
+    /// A known NIF block that is not a precipitation modifier.
+    Ignored,
+
+    /// A block whose type name is outside the canonical NIF taxonomy.
+    Unknown,
 }
 
 /// Gravity modifier fields before resolving the gravity object transform.
@@ -187,52 +190,60 @@ pub(super) enum RawShape {
     },
 }
 
-/// Parses one modifier block, or returns `Other` for a block precipitation
-/// does not need.
+/// Parses one modifier block, classifying ignored known kinds separately from
+/// unknown type names.
 pub(super) fn parse_modifier(nif: &Nif, block_index: u32) -> Result<Option<ParsedModifier>> {
-    let Some((mut cursor, type_name)) = cursor_for_block(nif, block_index)? else {
+    let Some((mut cursor, kind)) = cursor_for_block(nif, block_index)? else {
         return Ok(None);
     };
     let name = string_at(nif, cursor.u32()?)?;
     let _order = cursor.u32()?;
     let _target = cursor.u32()?;
     let active = cursor.u8()? != 0;
-    let kind = parse_kind(nif, type_name, &mut cursor)?;
+    let kind = parse_kind(nif, kind, &mut cursor)?;
 
     Ok(Some(ParsedModifier { name, active, kind }))
 }
 
 /// Parses the fields following the shared modifier prefix.
-fn parse_kind(nif: &Nif, type_name: &str, cursor: &mut Cursor<'_>) -> Result<ParsedModifierKind> {
-    let kind = match type_name {
-        "NiPSysBoxEmitter" => ParsedModifierKind::Emitter {
-            emitter: box_emitter(nif, cursor)?,
-        },
-        "NiPSysSphereEmitter" => ParsedModifierKind::Emitter {
-            emitter: sphere_emitter(nif, cursor)?,
-        },
-        "NiPSysCylinderEmitter" => ParsedModifierKind::Emitter {
-            emitter: cylinder_emitter(nif, cursor)?,
-        },
-        "NiPSysMeshEmitter" => ParsedModifierKind::Emitter {
-            emitter: mesh_emitter(nif, cursor)?,
-        },
-        "NiPSysRotationModifier" => ParsedModifierKind::Rotation {
-            speed: cursor.f32()?,
-        },
-        "NiPSysGravityModifier" => ParsedModifierKind::Gravity {
-            gravity: gravity_modifier(nif, cursor)?,
-        },
-        "NiPSysGrowFadeModifier" => ParsedModifierKind::GrowFade {
-            grow_fade: grow_fade_modifier(cursor)?,
-        },
-        "NiPSysMeshUpdateModifier" => ParsedModifierKind::MeshUpdate {
-            mesh_refs: read_optional_refs(nif, cursor)?,
-        },
-        _ => ParsedModifierKind::Other,
+fn parse_kind(
+    nif: &Nif,
+    kind: Option<BlockKind>,
+    cursor: &mut Cursor<'_>,
+) -> Result<ParsedModifierKind> {
+    let Some(kind) = kind else {
+        return Ok(ParsedModifierKind::Unknown);
     };
 
-    Ok(kind)
+    let parsed = match kind {
+        BlockKind::BoxEmitter => ParsedModifierKind::Emitter {
+            emitter: box_emitter(nif, cursor)?,
+        },
+        BlockKind::SphereEmitter => ParsedModifierKind::Emitter {
+            emitter: sphere_emitter(nif, cursor)?,
+        },
+        BlockKind::CylinderEmitter => ParsedModifierKind::Emitter {
+            emitter: cylinder_emitter(nif, cursor)?,
+        },
+        BlockKind::MeshEmitter => ParsedModifierKind::Emitter {
+            emitter: mesh_emitter(nif, cursor)?,
+        },
+        BlockKind::RotationModifier => ParsedModifierKind::Rotation {
+            speed: cursor.f32()?,
+        },
+        BlockKind::GravityModifier => ParsedModifierKind::Gravity {
+            gravity: gravity_modifier(nif, cursor)?,
+        },
+        BlockKind::GrowFadeModifier => ParsedModifierKind::GrowFade {
+            grow_fade: grow_fade_modifier(cursor)?,
+        },
+        BlockKind::MeshUpdateModifier => ParsedModifierKind::MeshUpdate {
+            mesh_refs: read_optional_refs(nif, cursor)?,
+        },
+        _ => ParsedModifierKind::Ignored,
+    };
+
+    Ok(parsed)
 }
 
 /// Parses a gravity modifier after its shared prefix.

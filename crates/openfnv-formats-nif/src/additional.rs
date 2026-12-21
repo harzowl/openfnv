@@ -81,7 +81,7 @@ impl Nif {
     /// Parses an `NiAdditionalGeometryData` block, returning `None` for any
     /// other block type or when the block layout does not add up.
     pub fn parse_additional_geometry(&self, block: Block) -> Result<Option<AdditionalGeometry>> {
-        if self.block_type(block) != Some("NiAdditionalGeometryData") {
+        if self.block_kind(block) != Some(BlockKind::AdditionalGeometryData) {
             return Ok(None);
         }
 

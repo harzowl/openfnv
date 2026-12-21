@@ -142,7 +142,7 @@ const fn identity() -> TransformMatrix {
 impl Nif {
     /// Parses a `bhkCollisionObject`; returns `None` for another block type.
     pub fn parse_collision_object(&self, block: Block) -> Result<Option<CollisionObject>> {
-        if self.block_type(block) != Some("bhkCollisionObject") {
+        if self.block_kind(block) != Some(BlockKind::CollisionObject) {
             return Ok(None);
         }
 
@@ -161,14 +161,15 @@ impl Nif {
     /// Parses the shape reference of a `bhkRigidBody` or `bhkRigidBodyT`;
     /// only the transformed variant carries the local offset.
     pub fn parse_rigid_body(&self, block: Block) -> Result<Option<RigidBody>> {
-        if !matches!(
-            self.block_type(block),
-            Some("bhkRigidBody" | "bhkRigidBodyT")
-        ) {
+        let Some(kind) = self.block_kind(block) else {
+            return Ok(None);
+        };
+
+        if !matches!(kind, BlockKind::RigidBody | BlockKind::RigidBodyTransformed) {
             return Ok(None);
         }
 
-        let transformed = self.block_type(block) == Some("bhkRigidBodyT");
+        let transformed = kind == BlockKind::RigidBodyTransformed;
         let mut cursor = Cursor::start(self.block_body(block));
         let shape = optional_ref(&mut cursor, self)?;
         let offset = if transformed {
@@ -202,13 +203,17 @@ impl Nif {
             return Ok(None);
         }
 
-        match self.block_type(block) {
-            Some("bhkConvexVerticesShape") => self.convex_vertices(block).map(Some),
-            Some("bhkBoxShape") => self.box_shape(block).map(Some),
-            Some("bhkSphereShape") => self.sphere_shape(block).map(Some),
-            Some("bhkCapsuleShape") => self.capsule_shape(block).map(Some),
-            Some("bhkPackedNiTriStripsShape") => self.packed(block),
-            Some("bhkMoppBvTreeShape") => {
+        let Some(kind) = self.block_kind(block) else {
+            return Ok(None);
+        };
+
+        match kind {
+            BlockKind::ConvexVerticesShape => self.convex_vertices(block).map(Some),
+            BlockKind::BoxShape => self.box_shape(block).map(Some),
+            BlockKind::SphereShape => self.sphere_shape(block).map(Some),
+            BlockKind::CapsuleShape => self.capsule_shape(block).map(Some),
+            BlockKind::PackedTriStripsShape => self.packed(block),
+            BlockKind::MoppBvTreeShape => {
                 let mut cursor = Cursor::start(self.block_body(block));
                 let Some(child) = optional_ref(&mut cursor, self)? else {
                     return Ok(None);
@@ -353,7 +358,7 @@ impl Nif {
             return Ok(None);
         };
 
-        if self.block_type(*data) != Some("hkPackedNiTriStripsData") {
+        if self.block_kind(*data) != Some(BlockKind::PackedTriStripsData) {
             return Ok(None);
         }
 

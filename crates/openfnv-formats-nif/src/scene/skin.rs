@@ -51,8 +51,8 @@ impl Nif {
             .ok_or(NifError::InvalidReference { index: skin_index })?;
 
         if !matches!(
-            self.block_type(block),
-            Some("NiSkinInstance" | "BSDismemberSkinInstance")
+            self.block_kind(block),
+            Some(BlockKind::SkinInstance | BlockKind::DismemberSkinInstance)
         ) {
             return Ok(None);
         }
@@ -90,7 +90,7 @@ impl Nif {
             .get(data_index as usize)
             .ok_or(NifError::InvalidReference { index: data_index })?;
 
-        if self.block_type(data_block) != Some("NiSkinData") {
+        if self.block_kind(data_block) != Some(BlockKind::SkinData) {
             return Ok(None);
         }
 

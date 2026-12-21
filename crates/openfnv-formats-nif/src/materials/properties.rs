@@ -224,83 +224,73 @@ impl Specular {
     }
 }
 
-/// Parsed NIF small state property family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum PropertyKind {
-    /// Alpha testing property.
-    Alpha,
-
-    /// Stencil testing property.
-    Stencil,
-
-    /// Z-buffer testing property.
-    ZBuffer,
-
-    /// Shading property.
-    Shade,
-
-    /// Specular lighting property.
-    Specular,
-}
-
-impl PropertyKind {
-    /// Maps one block type name to its property family.
-    fn from_type_name(type_name: &str) -> Option<Self> {
-        match type_name {
-            "NiAlphaProperty" => Some(Self::Alpha),
-            "NiStencilProperty" => Some(Self::Stencil),
-            "NiZBufferProperty" => Some(Self::ZBuffer),
-            "NiShadeProperty" => Some(Self::Shade),
-            "NiSpecularProperty" => Some(Self::Specular),
-            _ => None,
-        }
-    }
-}
-
 impl Nif {
     /// Parses a small state property, or returns `None` for another block.
     pub fn parse_property(&self, block: Block) -> Result<Option<Property>> {
-        let Some(type_name) = self.block_type(block) else {
+        let Some(kind) = self.block_kind(block) else {
             return Ok(None);
         };
-        let Some(kind) = PropertyKind::from_type_name(type_name) else {
-            return Ok(None);
-        };
-
-        let mut cursor = Cursor::start(self.block_body(block));
-        read_object_net(&mut cursor, self)?;
 
         let property = match kind {
-            PropertyKind::Alpha => Property::Alpha {
-                alpha: Alpha {
-                    flags: cursor.u16()?,
-                    threshold: cursor.u8()?,
-                },
-            },
-            PropertyKind::Stencil => Property::Stencil {
-                stencil: Stencil {
-                    flags: cursor.u16()?,
-                    reference: cursor.u32()?,
-                    mask: cursor.u32()?,
-                },
-            },
-            PropertyKind::ZBuffer => Property::ZBuffer {
-                zbuffer: ZBuffer {
-                    flags: cursor.u16()?,
-                },
-            },
-            PropertyKind::Shade => Property::Shade {
-                shade: Shade {
-                    flags: cursor.u16()?,
-                },
-            },
-            PropertyKind::Specular => Property::Specular {
-                specular: Specular {
-                    flags: cursor.u16()?,
-                },
-            },
+            BlockKind::AlphaProperty => {
+                let mut cursor = self.property_cursor(block)?;
+
+                Property::Alpha {
+                    alpha: Alpha {
+                        flags: cursor.u16()?,
+                        threshold: cursor.u8()?,
+                    },
+                }
+            }
+            BlockKind::StencilProperty => {
+                let mut cursor = self.property_cursor(block)?;
+
+                Property::Stencil {
+                    stencil: Stencil {
+                        flags: cursor.u16()?,
+                        reference: cursor.u32()?,
+                        mask: cursor.u32()?,
+                    },
+                }
+            }
+            BlockKind::ZBufferProperty => {
+                let mut cursor = self.property_cursor(block)?;
+
+                Property::ZBuffer {
+                    zbuffer: ZBuffer {
+                        flags: cursor.u16()?,
+                    },
+                }
+            }
+            BlockKind::ShadeProperty => {
+                let mut cursor = self.property_cursor(block)?;
+
+                Property::Shade {
+                    shade: Shade {
+                        flags: cursor.u16()?,
+                    },
+                }
+            }
+            BlockKind::SpecularProperty => {
+                let mut cursor = self.property_cursor(block)?;
+
+                Property::Specular {
+                    specular: Specular {
+                        flags: cursor.u16()?,
+                    },
+                }
+            }
+            _ => return Ok(None),
         };
 
         Ok(Some(property))
+    }
+
+    /// Opens a property body after its `NiObjectNET` prefix.
+    fn property_cursor(&self, block: Block) -> Result<Cursor<'_>> {
+        let mut cursor = Cursor::start(self.block_body(block));
+        read_object_net(&mut cursor, self)?;
+
+        Ok(cursor)
     }
 }

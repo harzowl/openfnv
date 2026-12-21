@@ -48,7 +48,7 @@ impl Nif {
         for index in &node.object.extra_data {
             let extra = *self.blocks().get(*index as usize)?;
 
-            if self.block_type(extra) != Some("BSBound") {
+            if self.block_kind(extra) != Some(BlockKind::Bound) {
                 continue;
             }
 
@@ -98,11 +98,11 @@ impl Nif {
     /// Returns `None` when the block is not a node type. Block and string
     /// references are validated against the file tables.
     pub fn parse_node(&self, block: Block) -> Result<Option<Node>> {
-        let Some(type_name) = self.block_type(block) else {
+        let Some(kind) = self.block_kind(block) else {
             return Ok(None);
         };
 
-        if !is_node(type_name) {
+        if !kind.is_node() {
             return Ok(None);
         }
 
@@ -135,20 +135,4 @@ impl Nif {
             effects,
         }))
     }
-}
-
-/// Returns whether a block type name is a scene node.
-pub(crate) fn is_node(type_name: &str) -> bool {
-    matches!(
-        type_name,
-        "NiNode"
-            | "BSFadeNode"
-            | "BSMultiBoundNode"
-            | "BSOrderedNode"
-            | "BSTreeNode"
-            | "BSLeafAnimNode"
-            | "NiBillboardNode"
-            | "NiSwitchNode"
-            | "NiLODNode"
-    )
 }

@@ -61,13 +61,8 @@ impl Nif {
     /// Returns `None` for a block that is not `NiTriShapeData` or
     /// `NiTriStripsData`.
     pub fn parse_geometry_data(&self, block: Block) -> Result<Option<GeometryData>> {
-        let Some(type_name) = self.block_type(block) else {
+        let Some(strips) = self.block_kind(block).and_then(BlockKind::geometry_strips) else {
             return Ok(None);
-        };
-        let strips = match type_name {
-            "NiTriShapeData" => false,
-            "NiTriStripsData" => true,
-            _ => return Ok(None),
         };
         let mut cursor = Cursor::start(self.block_body(block));
         let _group = cursor.u32()?;

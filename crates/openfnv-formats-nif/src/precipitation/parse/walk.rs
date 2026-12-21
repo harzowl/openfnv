@@ -7,7 +7,7 @@ use crate::precipitation::PrecipitationTransform;
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
 
-use super::{block_at, is_node_type, is_particle_system};
+use super::block_at;
 
 /// Maximum node nesting followed while collecting precipitation models.
 const MAX_DEPTH: usize = 64;
@@ -73,15 +73,15 @@ impl Graph {
         }
 
         let block = block_at(nif, index)?;
-        let Some(type_name) = nif.block_type(block) else {
+        let Some(kind) = nif.block_kind(block) else {
             return Ok(());
         };
 
-        if is_node_type(type_name) {
-            self.visit_node(nif, index, block, type_name, state)
-        } else if crate::scene::shape::is_shape(type_name) {
+        if kind.is_node() {
+            self.visit_node(nif, index, block, kind, state)
+        } else if kind.is_shape() {
             self.visit_shape(nif, index, block, state)
-        } else if is_particle_system(type_name) {
+        } else if kind.is_particle_system() {
             self.visit_system(nif, index, block, state)
         } else {
             Ok(())
@@ -94,7 +94,7 @@ impl Graph {
         nif: &Nif,
         index: u32,
         block: Block,
-        type_name: &str,
+        kind: BlockKind,
         state: &VisitState<'_>,
     ) -> Result<()> {
         let node = nif
@@ -104,7 +104,7 @@ impl Graph {
             .parent
             .then_child(&PrecipitationTransform::from_object(&node.object));
         let material = self.record(nif, index, world, &node.object, state.inherited)?;
-        let billboard = if type_name == "NiBillboardNode" {
+        let billboard = if kind == BlockKind::BillboardNode {
             Some(read_billboard_mode(nif, block)?)
         } else {
             None

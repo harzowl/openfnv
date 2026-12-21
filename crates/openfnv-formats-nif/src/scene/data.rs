@@ -8,8 +8,7 @@ use crate::materials::{MaterialProperty, Shader, TextureSet};
 use crate::prelude::*;
 use crate::scene::Node;
 use crate::scene::geometry::GeometryData;
-use crate::scene::is_node;
-use crate::scene::shape::{Segment, is_shape};
+use crate::scene::shape::Segment;
 
 /// The maximum node nesting a scene build follows.
 pub(crate) const MAX_DEPTH: usize = 64;
@@ -121,8 +120,12 @@ impl Nif {
         Ok(())
     }
 
-    /// Validates one block index and returns its block and type name.
-    pub(crate) fn checked_block(&self, index: u32, depth: usize) -> Result<Option<(Block, &str)>> {
+    /// Validates one block index and returns its block and known kind.
+    pub(crate) fn checked_block(
+        &self,
+        index: u32,
+        depth: usize,
+    ) -> Result<Option<(Block, BlockKind)>> {
         if depth > MAX_DEPTH {
             return Err(NifError::SceneTooDeep { depth });
         }
@@ -132,23 +135,23 @@ impl Nif {
             .get(index as usize)
             .ok_or(NifError::InvalidReference { index })?;
 
-        Ok(self.block_type(block).map(|type_name| (block, type_name)))
+        Ok(self.block_kind(block).map(|kind| (block, kind)))
     }
 
-    /// Returns one parsed scene node with its block and type name.
+    /// Returns one parsed scene node with its block and known kind.
     pub(crate) fn checked_node(
         &self,
         index: u32,
         depth: usize,
-    ) -> Result<Option<(Block, &str, Node)>> {
-        let Some((block, type_name)) = self.checked_block(index, depth)? else {
+    ) -> Result<Option<(Block, BlockKind, Node)>> {
+        let Some((block, kind)) = self.checked_block(index, depth)? else {
             return Ok(None);
         };
         let Some(node) = self.parse_node(block)? else {
             return Ok(None);
         };
 
-        Ok(Some((block, type_name, node)))
+        Ok(Some((block, kind, node)))
     }
 
     /// Resolves the object's properties on top of the inherited material.
@@ -180,15 +183,15 @@ impl Nif {
         depth: usize,
         mut matrices: Option<&mut HashMap<u32, TransformMatrix>>,
     ) -> Result<()> {
-        let Some((block, type_name)) = self.checked_block(index, depth)? else {
+        let Some((block, kind)) = self.checked_block(index, depth)? else {
             return Ok(());
         };
 
-        if is_node(type_name) {
+        if kind.is_node() {
             let Some(node) = self.parse_node(block)? else {
                 return Ok(());
             };
-            let world = parent.multiply(&node_matrix(type_name, depth, &node.object));
+            let world = parent.multiply(&node_matrix(kind, depth, &node.object));
             let material =
                 self.record_object(index, world, &node.object, inherited, &mut matrices)?;
 
@@ -202,7 +205,7 @@ impl Nif {
                     matrices.as_deref_mut(),
                 )?;
             }
-        } else if is_shape(type_name) {
+        } else if kind.is_shape() {
             let Some(shape) = self.parse_shape(block)? else {
                 return Ok(());
             };
@@ -387,8 +390,8 @@ fn is_editor_marker(name: Option<&str>) -> bool {
 /// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
 /// render transform. Applying it turns whole room tiles; keep its translation
 /// and scale instead.
-pub(crate) fn node_matrix(type_name: &str, depth: usize, object: &Object) -> TransformMatrix {
-    if depth == 0 && type_name == "BSFadeNode" {
+pub(crate) fn node_matrix(kind: BlockKind, depth: usize, object: &Object) -> TransformMatrix {
+    if depth == 0 && kind.root_ignores_rotation() {
         object_translation_scale(object)
     } else {
         object_matrix(object)
