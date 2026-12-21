@@ -57,9 +57,11 @@ pub struct CompletionPopup {
     pub window_start: usize,
 }
 
+#[bon::bon]
 impl CompletionHint {
     /// Returns the hint and candidates for the token containing or preceding
     /// `cursor`.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn for_input(input: &str, cursor: usize) -> Option<Self> {
         if input.trim().is_empty() {
             return None;

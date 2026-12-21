@@ -11,7 +11,6 @@ use openfnv_world::World;
 use super::super::{app_with_session, flat_cell, flat_landscape};
 use super::settings::assert_lines;
 use crate::SessionHost;
-use openfnv_game::Session;
 
 const REFERENCE: u32 = 0x0100_0904;
 const INTERIOR: u32 = 0x0000_0abe;
@@ -125,7 +124,7 @@ fn world_with_travel_and_reference() -> (World, FormId) {
 
 fn world_app() -> App {
     let (world, cell_id) = world_with_travel_and_reference();
-    let session = Session::new(world, cell_id, 2).expect("session");
+    let session = crate::tests::session_for(world, cell_id, 2);
 
     app_with_session(session)
 }

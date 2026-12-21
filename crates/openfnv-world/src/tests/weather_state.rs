@@ -13,8 +13,11 @@ fn state_world() -> (World, FormHandle, FormHandle, FormHandle) {
     let climate = add(&mut world, 0x820, RecordKind::Climate);
     let clear = add(&mut world, 0x821, RecordKind::Weather);
     let storm = add(&mut world, 0x822, RecordKind::Weather);
-    let clear_data = openfnv_data::WeatherData::default().with_transition_spread(255);
-    let storm_data = openfnv_data::WeatherData::default().with_transition_spread(128);
+    let mut clear_data = openfnv_data::WeatherData::default();
+    let mut storm_data = openfnv_data::WeatherData::default();
+
+    clear_data.set_transition_spread(255);
+    storm_data.set_transition_spread(128);
 
     for (form, name, weather_data) in [(clear, "Clear", clear_data), (storm, "Storm", storm_data)] {
         world
@@ -333,9 +336,10 @@ fn interior_sky_uses_xccm_and_ignores_region_weather() {
 fn precipitation_checks_current_and_previous_thresholds() {
     let (mut world, space, climate) = region_weather_world();
     let rainy = named_weather(&mut world, 0x840, "Rainy");
-    let data = openfnv_data::WeatherData::default()
-        .with_flags(0x04)
-        .with_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128));
+    let mut data = openfnv_data::WeatherData::default();
+
+    data.set_flags(0x04);
+    data.set_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128));
     world
         .set_weather(
             rainy,

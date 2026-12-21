@@ -16,7 +16,6 @@ use openfnv_world::World;
 use crate::SessionHost;
 use crate::tests::console::settings::assert_lines;
 use crate::tests::{app_with_session, flat_cell};
-use openfnv_game::Session;
 
 const ACTOR_BASE: u32 = 0x0100_0900;
 const FACTION: u32 = 0x0100_0901;
@@ -187,7 +186,7 @@ fn actor_world() -> (World, FormId) {
 
 fn with_actor(run: impl FnOnce(&mut SessionHost)) {
     let (world, cell) = actor_world();
-    let mut app = app_with_session(Session::new(world, cell, 2).expect("session"));
+    let mut app = app_with_session(crate::tests::session_for(world, cell, 2));
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
     run(&mut host);

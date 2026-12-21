@@ -85,8 +85,10 @@ impl Default for SaveCatalog {
 #[bon::bon]
 impl SaveCatalog {
     /// Builds the shared scanner and starts its named worker when available.
-    #[builder]
-    pub(crate) fn new(#[builder(default)] policy: SaveCatalogPolicy) -> Self {
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub(crate) fn open(
+        #[builder(default = SaveCatalogPolicy::default())] policy: SaveCatalogPolicy,
+    ) -> Self {
         let mut catalog = Self {
             jobs: None,
             requested: None,

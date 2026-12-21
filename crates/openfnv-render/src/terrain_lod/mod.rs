@@ -77,11 +77,11 @@ pub(crate) struct TerrainLodService {
 #[bon::bon]
 impl TerrainLodService {
     /// Starts the worker with the shared archives and model cache.
-    #[builder]
-    pub(crate) fn new(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub(crate) fn spawn(
         handles: crate::scene::worker::SessionHandles,
 
-        #[builder(default)] policy: JobPolicy,
+        #[builder(default = JobPolicy::default())] policy: JobPolicy,
     ) -> std::io::Result<Self> {
         let crate::scene::worker::SessionHandles {
             world: _,

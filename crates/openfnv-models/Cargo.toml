@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bon.workspace = true
 openfnv-assets = { version = "0.1.0", path = "../openfnv-assets" }
 openfnv-core = { version = "0.1.0", path = "../openfnv-core" }
 openfnv-data = { version = "0.1.0", path = "../openfnv-data" }

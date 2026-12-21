@@ -206,7 +206,7 @@ fn console_weather_commands_use_declaration_aliases_and_session_weather() {
         .set_weather(weather_handle, weather)
         .expect("weather data");
 
-    let session = Session::new(world, cell_id, 2).expect("session");
+    let session = crate::tests::session_for(world, cell_id, 2);
     let mut app = app_with_session(session);
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 

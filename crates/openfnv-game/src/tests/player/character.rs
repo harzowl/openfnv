@@ -16,7 +16,13 @@ fn session_tuning_comes_from_gamemsts_and_skeleton_bounds() {
     add_game_setting(&mut world, 0x943, "fJumpSwimmingMult", 3.5);
 
     let bound = Extents::new(20.0, 10.0, 50.0);
-    let session = Session::new_with_bound(world, id, 2, Some(bound)).expect("session");
+    let session = Session::builder()
+        .world(world)
+        .cell_id(id)
+        .cell_radius(2)
+        .half_extents(bound)
+        .build()
+        .expect("session");
     let pose = session.pose().expect("pose");
 
     assert!((pose.center_height - 50.0).abs() < 0.001);
@@ -27,7 +33,7 @@ fn session_tuning_comes_from_gamemsts_and_skeleton_bounds() {
 fn water_session(water_height: f32) -> Session {
     let (world, id) = water_world(0x2, None, Some(water_height));
 
-    Session::new(world, id, 2).expect("session")
+    crate::tests::test_session(world, id, 2)
 }
 
 fn jump_peak(session: &mut Session) -> f32 {

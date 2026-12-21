@@ -40,7 +40,12 @@ fn goodsprings_app() -> Option<(App, FormId)> {
 /// Opens a headless terrain LOD app with or without an empty scene stream resource.
 pub(super) fn goodsprings_app_with_scene(init_scene: bool) -> Option<(App, FormId)> {
     let (world, assets, root_id, _name, _settings) = goodsprings_lod()?;
-    let session = Session::new(world, FormId::from_raw(0x000d_aebb), 2).expect("session");
+    let session = Session::builder()
+        .world(world)
+        .cell_id(FormId::from_raw(0x000d_aebb))
+        .cell_radius(2)
+        .build()
+        .expect("session");
     let mut app = super::lod_plugin_app();
 
     if init_scene {

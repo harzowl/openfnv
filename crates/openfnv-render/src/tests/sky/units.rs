@@ -9,6 +9,10 @@ use crate::sky::*;
 use openfnv_data::WeatherSlot;
 
 fn weather_with_wind(wind: u8) -> Weather {
+    let mut weather_data = WeatherData::default();
+
+    weather_data.set_wind_speed(wind);
+
     Weather {
         cloud_layer_count: 3,
         cloud_layer_speeds: CloudLayerSpeeds {
@@ -17,7 +21,7 @@ fn weather_with_wind(wind: u8) -> Weather {
             third_layer: 0,
             fourth_layer: 255,
         },
-        weather_data: WeatherData::default().with_wind_speed(wind),
+        weather_data,
         ..Weather::default()
     }
 }
@@ -152,8 +156,12 @@ fn cloud_layers_wrap_and_scale_with_wind() {
     assert!((third.speed - 0.1).abs() < 1e-6, "{}", third.speed);
     assert_eq!(third.texture.as_deref(), Some("sky\\lower.dds"));
 
+    let mut half_weather_data = WeatherData::default();
+
+    half_weather_data.set_wind_speed(128);
+
     let half_wind = Weather {
-        weather_data: WeatherData::default().with_wind_speed(128),
+        weather_data: half_weather_data,
         ..weather
     };
     let slow = CloudLayer::from_weather(&half_wind, None, 1.0, 1, day);

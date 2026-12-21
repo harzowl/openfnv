@@ -15,7 +15,7 @@ use super::super::add_landscape_cell;
 use crate::{Input, Session};
 
 fn stepped_session(world: World, cell_id: FormId) -> Session {
-    let mut session = Session::new(world, cell_id, 0).expect("session");
+    let mut session = crate::tests::test_session(world, cell_id, 0);
     session.step(Input::default(), Seconds::new(0.016));
 
     session
@@ -99,11 +99,14 @@ fn weather_script() -> Script {
 }
 
 fn weather(name: &str) -> Weather {
+    let mut weather_data = openfnv_data::WeatherData::default();
+
+    weather_data.set_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128));
+    weather_data.set_flags(0x04);
+
     Weather {
         editor_id: Some(name.to_string()),
-        weather_data: openfnv_data::WeatherData::default()
-            .with_precipitation_thresholds(openfnv_data::PrecipitationThresholds::new(128, 128))
-            .with_flags(0x04),
+        weather_data,
         ..Weather::default()
     }
 }
@@ -126,7 +129,7 @@ fn add_weather_forms(world: &mut World) {
     world.set_weather(wet, weather("Wet")).expect("wet");
 
     let mut clear = weather("Dry");
-    clear.weather_data = clear.weather_data.with_flags(0);
+    clear.weather_data.set_flags(0);
     world.set_weather(dry, clear).expect("dry");
 
     let climate_data = Climate {
@@ -293,7 +296,7 @@ fn session_runs_honest_hearts_rain_script_when_available() {
     openfnv_loader::LoadStats::load_set(&set, &mut world).expect("load set");
 
     let cell = FormId::from_raw(0x000d_aebb);
-    let mut session = Session::new(world, cell, 0).expect("session");
+    let mut session = crate::tests::test_session(world, cell, 0);
     let rain = FormId::from_raw(0x0101_0c78);
     assert!(session.force_weather(rain, true));
     session.step(Input::default(), Seconds::new(0.016));
@@ -405,7 +408,7 @@ fn session_applies_time_multiplier_requested_by_a_quest_script() {
     let script = compiled_quest_script("TestTimeScript", body, Vec::new());
     install_test_script(&mut world, script);
 
-    let mut session = Session::new(world, cell_id, 0).expect("session");
+    let mut session = crate::tests::test_session(world, cell_id, 0);
     session.step(Input::default(), Seconds::new(0.1));
 
     assert!((session.global_time_multiplier() - 0.5).abs() < f32::EPSILON);

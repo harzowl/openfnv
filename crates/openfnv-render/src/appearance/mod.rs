@@ -251,7 +251,11 @@ fn preview_actor(host: &SessionHost, identity: PreviewIdentity) -> PreviewActor 
     let head = parts.head_model().map(str::to_string);
 
     if let (Some(head), Some(hair_style)) = (head, identity.appearance.hair_style)
-        && let Some(part) = RaceActorPart::from_hair(&world, hair_style, &head)
+        && let Some(part) = RaceActorPart::builder()
+            .world(&world)
+            .hair_style(hair_style)
+            .head_model(&head)
+            .build()
     {
         parts.push(part);
     }

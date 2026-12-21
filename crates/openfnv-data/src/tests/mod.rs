@@ -24,6 +24,14 @@ fn fields<'a, const N: usize>(values: [(&[u8; 4], &'a [u8]); N]) -> Vec<RecordFi
         .collect()
 }
 
+/// Decodes reference fields through the shared builder.
+fn reference<'a>(
+    flags: RecordFlags,
+    values: impl IntoIterator<Item = RecordField<'a>>,
+) -> Result<Reference, DataError> {
+    Reference::builder().flags(flags).fields(values).build()
+}
+
 fn transform() -> Vec<u8> {
     let mut data = Vec::new();
 
@@ -149,7 +157,7 @@ fn decodes_a_reference() {
     let base = 0x0000_0800u32.to_le_bytes();
     let scale = 2.0f32.to_le_bytes();
     let data = transform();
-    let reference = Reference::decode(
+    let reference = reference(
         RecordFlags::from_raw(0),
         fields([
             (b"EDID", b"RockRef\0"),
@@ -181,7 +189,7 @@ fn decodes_a_reference() {
 fn reference_scale_defaults_to_one() {
     let base = 0x0000_0800u32.to_le_bytes();
     let data = transform();
-    let reference = Reference::decode(
+    let reference = reference(
         RecordFlags::from_raw(0),
         fields([(b"NAME", &base), (b"DATA", &data)]),
     )
@@ -197,7 +205,7 @@ fn decodes_reference_special_render_flags() {
     let base = 0x900u32.to_le_bytes();
     let data = transform();
     let flags = 0x0000_0002u32.to_le_bytes();
-    let reference = Reference::decode(
+    let reference = reference(
         RecordFlags::from_raw(0),
         fields([(b"NAME", &base), (b"DATA", &data), (b"XSRF", &flags)]),
     )
@@ -213,11 +221,11 @@ fn reference_requires_base_and_transform() {
     let data = transform();
 
     assert!(matches!(
-        Reference::decode(RecordFlags::from_raw(0), fields([(b"DATA", &data)])),
+        reference(RecordFlags::from_raw(0), fields([(b"DATA", &data)])),
         Err(DataError::MissingBase)
     ));
     assert!(matches!(
-        Reference::decode(RecordFlags::from_raw(0), fields([(b"NAME", &base)])),
+        reference(RecordFlags::from_raw(0), fields([(b"NAME", &base)])),
         Err(DataError::MissingTransform)
     ));
 }
@@ -229,7 +237,7 @@ fn decodes_reference_enable_state() {
 
     for (flags, xesp_flags, opposite) in [(0x800, 0x01, true), (0, 0x02, false)] {
         let xesp = xesp(0x801, xesp_flags);
-        let reference = Reference::decode(
+        let reference = reference(
             RecordFlags::from_raw(flags),
             fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &xesp)]),
         )
@@ -248,9 +256,9 @@ fn rejects_a_short_enable_parent() {
     let data = transform();
 
     assert!(matches!(
-        Reference::decode(
+        reference(
             RecordFlags::from_raw(0),
-            fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &[0u8; 4]),]),
+            fields([(b"NAME", &base), (b"DATA", &data), (b"XESP", &[0u8; 4]),])
         ),
         Err(DataError::WrongSize { expected: 5, .. })
     ));
@@ -356,7 +364,7 @@ fn decodes_first_cell_records_from_the_retail_plugin() {
         .find_map(|record| {
             let subrecords = plugin.subrecords(record).ok()?;
 
-            Reference::decode(
+            reference(
                 record.flags,
                 subrecords.iter().map(crate::RecordField::from_subrecord),
             )

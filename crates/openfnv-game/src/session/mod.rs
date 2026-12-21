@@ -6,7 +6,7 @@ use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 use openfnv_core::{Extents, FormId, Seconds};
 use openfnv_data::Rotation;
 use openfnv_loader::{DeferredCellWorker, DeferredCells};
-use openfnv_physics::PhysicsWorld;
+use openfnv_physics::{CharacterConfig, PhysicsWorld};
 use openfnv_world::{CellHandle, WeatherState, World};
 
 use openfnv_obscript::{DisabledControls, ScriptAction, ScriptRuntime};
@@ -121,23 +121,20 @@ pub(crate) fn lock_world(world: &RwLock<World>) -> RwLockWriteGuard<'_, World> {
     world.write().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[bon::bon]
 impl Session {
-    /// Builds a session for one exterior cell and cell window radius.
+    /// Builds a session for one cell and cell window radius.
     ///
-    /// Errors when the cell is absent or lacks heights, a grid or an entry spawn.
-    pub fn new(world: World, cell_id: FormId, cell_radius: i32) -> Result<Self> {
-        Self::new_with_bound(world, cell_id, cell_radius, None)
-    }
-
-    /// Builds a session using the player skeleton's `BSBound` half extents.
-    ///
-    /// `None` keeps the engine's fallback humanoid extents. Move speed, jump
-    /// height and gravity come from the loaded world's game settings.
-    pub fn new_with_bound(
+    /// The player bound defaults to the engine's fallback humanoid extents when
+    /// omitted. Move speed, jump height and gravity come from the loaded world's
+    /// game settings.
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn open(
         world: World,
         cell_id: FormId,
         cell_radius: i32,
-        half_extents: Option<Extents>,
+
+        #[builder(default = CharacterConfig::fallback_half_extents())] half_extents: Extents,
     ) -> Result<Self> {
         let shared = Arc::new(RwLock::new(world));
 
@@ -148,12 +145,12 @@ impl Session {
     ///
     /// The initial cell window is materialised before the session starts; later
     /// cell transitions load only cells entering the window.
-    pub fn new_with_cells(
+    pub(crate) fn new_with_cells(
         mut world: World,
         mut cells: DeferredCells,
         cell_id: FormId,
         cell_radius: i32,
-        half_extents: Option<Extents>,
+        half_extents: Extents,
     ) -> Result<Self> {
         cells.preload_script_references(&mut world)?;
 
@@ -165,7 +162,10 @@ impl Session {
         cells.preload_spawn_references(&mut world, cell)?;
 
         let shared = Arc::new(RwLock::new(world));
-        let worker = DeferredCellWorker::start(Arc::clone(&shared), cells)
+        let worker = DeferredCellWorker::builder()
+            .world(Arc::clone(&shared))
+            .cells(cells)
+            .build()
             .map_err(|source| SessionError::CellWorker { source })?;
 
         Self::build(shared, Some(worker), cell_id, cell_radius, half_extents)

@@ -159,14 +159,16 @@ impl HostAdapter<'_> {
                     stacks.push(stack);
                 }
             } else if self.world.item_by_form(form).is_some() {
-                stacks.push(InventoryStack::from_parts(
-                    form,
-                    count,
-                    health.unwrap_or(1.0),
-                    false,
-                    None,
-                    None,
-                ));
+                stacks.push(
+                    InventoryStack::builder()
+                        .item(form)
+                        .count(count)
+                        .condition(health.unwrap_or(1.0))
+                        .equipped(false)
+                        .owner(None)
+                        .leveled_item(None)
+                        .build(),
+                );
             }
         }
 

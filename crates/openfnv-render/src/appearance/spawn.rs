@@ -139,10 +139,10 @@ fn preview_scene_mesh(
     world: &openfnv_core::TransformMatrix,
     textured: bool,
 ) -> SceneMesh {
-    SceneMesh::without_terrain(
-        Vertex::from_mesh_with_world(mesh, world),
-        mesh.geometry.indices.clone(),
-        RenderMaterial::from_nif(&mesh.material),
-        textured.then_some(0),
-    )
+    SceneMesh::builder()
+        .vertices(Vertex::from_mesh_with_world(mesh, world))
+        .indices(mesh.geometry.indices.clone())
+        .material(RenderMaterial::from_nif(&mesh.material))
+        .texture(textured.then_some(0))
+        .build()
 }

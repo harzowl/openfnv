@@ -83,8 +83,10 @@ pub struct Item {
     pub contained_items: Vec<ContainerEntry>,
 }
 
+#[bon::bon]
 impl Item {
     /// Decodes one item or container subrecord stream for its record family.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn decode<'a>(
         kind: ItemKind,
         fields: impl IntoIterator<Item = crate::RecordField<'a>>,

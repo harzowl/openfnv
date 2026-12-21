@@ -143,7 +143,10 @@ fn skinned_part_vertices(
     rotations: &[BoneRotation],
 ) -> PosedVertices {
     let posed = pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations);
-    let skinned = SkinnedVertices::from_mesh(source, &posed);
+    let skinned = SkinnedVertices::builder()
+        .mesh(source)
+        .posed_nodes(&posed)
+        .build();
     let positions = skinned
         .positions
         .iter()

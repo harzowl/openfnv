@@ -18,7 +18,10 @@ type CommandResult = Result<ConsoleOutcome, ScriptError>;
 /// Converts one travel result into the console close outcome.
 fn travel_outcome(moved: bool) -> ConsoleOutcome {
     if moved {
-        ConsoleOutcome::done().with_close_console()
+        ConsoleOutcome {
+            close_console: true,
+            ..ConsoleOutcome::done()
+        }
     } else {
         ConsoleOutcome::done()
     }

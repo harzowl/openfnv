@@ -94,12 +94,12 @@ pub(crate) fn restore_inventory(saved: &SaveInventoryState) -> InventorySnapshot
 
 /// Converts one saved stack back into runtime stack state.
 fn restore_stack(stack: &SavedInventoryStack) -> InventoryStack {
-    InventoryStack::from_parts(
-        stack.item,
-        stack.count,
-        stack.condition,
-        stack.equipped,
-        stack.owner,
-        stack.leveled_item,
-    )
+    InventoryStack::builder()
+        .item(stack.item)
+        .count(stack.count)
+        .condition(stack.condition)
+        .equipped(stack.equipped)
+        .owner(stack.owner)
+        .leveled_item(stack.leveled_item)
+        .build()
 }

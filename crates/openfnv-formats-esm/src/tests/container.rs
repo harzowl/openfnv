@@ -56,10 +56,19 @@ fn rejects_plugins_newer_than_the_engine() {
     let at_limit = spec(0);
 
     assert!(matches!(
-        Plugin::from_bytes("newer.esp", header(newer)),
+        Plugin::builder()
+            .name("newer.esp")
+            .bytes(header(newer))
+            .build(),
         Err(EsmError::VersionTooHigh { .. })
     ));
-    assert!(Plugin::from_bytes("limit.esp", header(at_limit)).is_ok());
+    assert!(
+        Plugin::builder()
+            .name("limit.esp")
+            .bytes(header(at_limit))
+            .build()
+            .is_ok()
+    );
 }
 
 #[test]
@@ -93,7 +102,7 @@ fn rejects_master_data_without_a_master() {
     let bytes = record(signature(b"TES4"), flags(0), form(0), 2, data);
 
     assert!(matches!(
-        Plugin::from_bytes("bad.esp", bytes),
+        Plugin::builder().name("bad.esp").bytes(bytes).build(),
         Err(EsmError::MasterDataWithoutMaster { .. })
     ));
 }
@@ -107,9 +116,27 @@ fn rejects_bad_headers() {
     let compressed = hdr(0x40000, 0, 0);
     let localized = hdr(0x80, 0, 0);
 
-    assert!(Plugin::from_bytes("bad.esp", bad_signature).is_err());
-    assert!(Plugin::from_bytes("compressed.esp", compressed).is_err());
-    assert!(Plugin::from_bytes("localized.esp", localized).is_err());
+    assert!(
+        Plugin::builder()
+            .name("bad.esp")
+            .bytes(bad_signature)
+            .build()
+            .is_err()
+    );
+    assert!(
+        Plugin::builder()
+            .name("compressed.esp")
+            .bytes(compressed)
+            .build()
+            .is_err()
+    );
+    assert!(
+        Plugin::builder()
+            .name("localized.esp")
+            .bytes(localized)
+            .build()
+            .is_err()
+    );
 }
 
 #[test]
@@ -199,8 +226,20 @@ fn rejects_group_and_record_overruns() {
     let mut group_overrun = bytes.clone();
     group_overrun[group_offset + 4..group_offset + 8].copy_from_slice(&u32::MAX.to_le_bytes());
 
-    assert!(Plugin::from_bytes("record.esp", record_overrun).is_err());
-    assert!(Plugin::from_bytes("group.esp", group_overrun).is_err());
+    assert!(
+        Plugin::builder()
+            .name("record.esp")
+            .bytes(record_overrun)
+            .build()
+            .is_err()
+    );
+    assert!(
+        Plugin::builder()
+            .name("group.esp")
+            .bytes(group_overrun)
+            .build()
+            .is_err()
+    );
 }
 
 #[test]

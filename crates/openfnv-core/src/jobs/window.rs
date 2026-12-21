@@ -71,12 +71,12 @@ where
     T: Send + 'static,
     E: fmt::Display + Send + Sync + 'static,
 {
-    /// Starts a named window worker using the shared job policy defaults.
-    #[builder]
-    pub fn new<F>(
+    /// Starts a keyed window worker with shared policy defaults.
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn start<F>(
         thread_name: impl Into<String>,
 
-        #[builder(default)] policy: JobPolicy,
+        #[builder(default = JobPolicy::default())] policy: JobPolicy,
         worker: F,
     ) -> std::io::Result<Self>
     where

@@ -1767,18 +1767,18 @@ dependencies = [
 
 [[package]]
 name = "bon"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a05442cd7005532d0cfedec676b5b9333d2b4c7c3afabe2b1a9ce2742fbe2ee6"
+checksum = "7ed3b5bb051fa6dea4d3c76a53381fc77e0db320d30da832cdd1d5c1257b2206"
 dependencies = [
  "bon-macros",
 ]
 
 [[package]]
 name = "bon-macros"
-version = "3.10.3"
+version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93833e97ac7c46ba97045afcf247238c27057538fcf2f06344662ddd5f567be6"
+checksum = "7b8a07831e6b0d9038b116b052b6534bfb96d7a2363c77dcb3a141368bec7b42"
 dependencies = [
  "darling",
  "ident_case",
@@ -4090,6 +4090,7 @@ dependencies = [
 name = "openfnv-assets"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-formats-bsa",
  "openfnv-test-support",
  "thiserror 2.0.21",
@@ -4117,6 +4118,7 @@ dependencies = [
 name = "openfnv-data"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-core",
  "openfnv-formats-esm",
  "openfnv-test-support",
@@ -4127,6 +4129,7 @@ dependencies = [
 name = "openfnv-formats-audio"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "hound",
  "lewton",
  "nanomp3",
@@ -4158,6 +4161,7 @@ dependencies = [
 name = "openfnv-formats-esm"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "flate2",
  "openfnv-core",
  "openfnv-test-support",
@@ -4189,6 +4193,7 @@ dependencies = [
 name = "openfnv-game"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-esm",
@@ -4234,6 +4239,7 @@ dependencies = [
 name = "openfnv-loader"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-core",
  "openfnv-data",
  "openfnv-formats-esm",
@@ -4248,6 +4254,7 @@ dependencies = [
 name = "openfnv-models"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-assets",
  "openfnv-core",
  "openfnv-data",
@@ -4260,6 +4267,7 @@ dependencies = [
 name = "openfnv-obscript"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "inventory",
  "openfnv-core",
  "openfnv-data",
@@ -4319,6 +4327,7 @@ dependencies = [
 name = "openfnv-save"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-core",
  "openfnv-data",
  "rmp-serde",
@@ -4339,6 +4348,7 @@ dependencies = [
 name = "openfnv-test-support"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "flate2",
  "openfnv-core",
  "tempfile",
@@ -4348,6 +4358,7 @@ dependencies = [
 name = "openfnv-ui"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "openfnv-core",
  "openfnv-obscript",
  "openfnv-save",
@@ -4877,6 +4888,7 @@ dependencies = [
 name = "repo-tools"
 version = "0.1.0"
 dependencies = [
+ "bon",
  "clap",
  "etcetera",
  "repo-tools-derive",

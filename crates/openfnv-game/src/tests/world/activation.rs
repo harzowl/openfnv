@@ -151,7 +151,7 @@ fn add_float_setting(world: &mut World, raw: u32, editor_id: &str, value: f32) {
 fn empty_door_session() -> Session {
     let (world, start, _) = door_world();
 
-    Session::new(world, start, 2).expect("session")
+    crate::tests::test_session(world, start, 2)
 }
 
 fn door_session_with_setting(editor_id: &str, data: Vec<u8>) -> Session {
@@ -159,7 +159,7 @@ fn door_session_with_setting(editor_id: &str, data: Vec<u8>) -> Session {
 
     add_setting(&mut world, 0x820, editor_id, data);
 
-    Session::new(world, start, 2).expect("session")
+    crate::tests::test_session(world, start, 2)
 }
 
 fn door_session() -> Session {
@@ -209,7 +209,7 @@ fn fuzzy_session(radius: Option<f32>) -> Session {
         )
         .expect("reference");
 
-    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let mut session = crate::tests::test_session(world, cell_id, 2);
     replace_with_hull(
         &mut session,
         Some(FormId::from_raw(0x804)),
@@ -223,7 +223,7 @@ fn fuzzy_session(radius: Option<f32>) -> Session {
 #[test]
 fn enters_an_interior_through_a_door() {
     let (world, start, inside) = door_world();
-    let mut session = Session::new(world, start, 2).expect("session");
+    let mut session = crate::tests::test_session(world, start, 2);
 
     door_collision(&mut session);
     assert!(session.activation_target().is_some());

@@ -116,14 +116,14 @@ fn decodes_armor_addons_and_actor_bases() {
 
 #[test]
 fn decodes_item_biped_model_list_and_maps_new_record_kinds() {
-    let item = Item::decode(
-        ItemKind::Armor,
-        fields([
+    let item = Item::builder()
+        .kind(ItemKind::Armor)
+        .fields(fields([
             (b"BIPL", &0x0100_0800u32.to_le_bytes()),
             (b"SCRI", &0x0100_0801u32.to_le_bytes()),
-        ]),
-    )
-    .expect("armor biped list");
+        ]))
+        .build()
+        .expect("armor biped list");
     assert_eq!(item.biped_model_list, Some(FormId::from_raw(0x0100_0800)));
     assert_eq!(item.script, Some(FormId::from_raw(0x0100_0801)));
 
@@ -226,11 +226,11 @@ fn decodes_actor_base_fields_and_creature_data() {
     creature_data.extend_from_slice(&[0, 0, 0, 0]);
     creature_data.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7]);
 
-    let creature = ActorBase::decode_for_signature(
-        Signature::new(b'C', b'R', b'E', b'A'),
-        fields([(b"DATA", &creature_data), (b"RNAM", &[3])]),
-    )
-    .expect("creature");
+    let creature = ActorBase::builder()
+        .signature(Signature::new(b'C', b'R', b'E', b'A'))
+        .records(fields([(b"DATA", &creature_data), (b"RNAM", &[3])]))
+        .build()
+        .expect("creature");
 
     assert_eq!(creature.creature_type, Some(6));
     assert_eq!(creature.base_health, 77);

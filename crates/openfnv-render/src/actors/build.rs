@@ -102,7 +102,11 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
     let head = parts.head_model().map(str::to_string);
 
     if let (Some(head), Some(hair)) = (head, actor.hair)
-        && let Some(part) = RaceActorPart::from_hair(world, hair, &head)
+        && let Some(part) = RaceActorPart::builder()
+            .world(world)
+            .hair_style(hair)
+            .head_model(&head)
+            .build()
     {
         parts.push(part);
     }

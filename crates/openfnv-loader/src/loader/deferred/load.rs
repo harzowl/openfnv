@@ -44,8 +44,10 @@ fn cell_id_of_library(
     Ok(cell_id)
 }
 
+#[bon::bon]
 impl DeferredLoad {
     /// Indexes the library eagerly while recording per-cell payload ranges.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn load_library(library: PluginLibrary, world: &mut World) -> Result<Self> {
         let _span = tracing::info_span!("load_plugins").entered();
         let plugin_count = library.len();

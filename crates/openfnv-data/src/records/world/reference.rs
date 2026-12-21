@@ -122,6 +122,7 @@ const ENABLE_PARENT_BYTES: usize = 5;
 /// `XESP` flag bit that inverts the parent's enabled state.
 const ENABLE_PARENT_OPPOSITE: u8 = 0x01;
 
+#[bon::bon]
 impl Reference {
     /// Builds the column-vector world transform of this placed reference.
     ///
@@ -132,6 +133,7 @@ impl Reference {
     }
 
     /// Decodes a placed-reference subrecord stream and its record-header flags.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn decode<'a>(
         flags: RecordFlags,
         fields: impl IntoIterator<Item = crate::RecordField<'a>>,

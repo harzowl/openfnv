@@ -112,12 +112,15 @@ pub(crate) fn decode_reference(
     subrecords: &[Subrecord],
     mut resolve: impl FnMut(FormId) -> Result<FormId>,
 ) -> Result<Option<Reference>> {
-    let mut data = match Reference::decode(
-        info.flags,
-        subrecords
-            .iter()
-            .map(openfnv_data::RecordField::from_subrecord),
-    ) {
+    let mut data = match Reference::builder()
+        .flags(info.flags)
+        .fields(
+            subrecords
+                .iter()
+                .map(openfnv_data::RecordField::from_subrecord),
+        )
+        .build()
+    {
         Ok(data) => data,
         Err(DataError::MissingBase | DataError::MissingTransform) => return Ok(None),
         Err(error) => return Err(error.into()),
@@ -196,12 +199,14 @@ pub(crate) fn decode_dialogue_info(
     let topic = topic
         .map(|id| resolve(plugin, load_order, id))
         .transpose()?;
-    let mut response = openfnv_data::DialogueInfo::decode(
-        topic,
-        subrecords
-            .iter()
-            .map(openfnv_data::RecordField::from_subrecord),
-    )?;
+    let mut response = openfnv_data::DialogueInfo::builder()
+        .topic(topic)
+        .fields(
+            subrecords
+                .iter()
+                .map(openfnv_data::RecordField::from_subrecord),
+        )
+        .build()?;
 
     for quest in &mut response.quests {
         *quest = resolve(plugin, load_order, *quest)?;

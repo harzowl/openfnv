@@ -106,9 +106,11 @@ pub struct RaceActorPart {
     pub bone_attachment: Option<BoneAttachment>,
 }
 
+#[bon::bon]
 impl RaceActorPart {
     /// Builds one actor hair part attached to the supplied head model.
     #[must_use]
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn from_hair(world: &World, hair_style: FormId, head_model: &str) -> Option<Self> {
         let model = world.hair_by_form(hair_style)?.model.as_deref()?;
 
@@ -276,7 +278,11 @@ fn actor_placements(
     }
 
     if let (Some(head), Some(hair_style)) = (head, actor.hair)
-        && let Some(part) = RaceActorPart::from_hair(world, hair_style, &head)
+        && let Some(part) = RaceActorPart::builder()
+            .world(world)
+            .hair_style(hair_style)
+            .head_model(&head)
+            .build()
     {
         push_actor_part(out, owner, imposter, transform, part);
     }

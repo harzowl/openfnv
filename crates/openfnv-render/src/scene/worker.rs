@@ -165,13 +165,13 @@ impl SessionWorker for SceneService {
 #[bon::bon]
 impl SceneService {
     /// Starts the worker with shared world, archive and model handles.
-    #[builder]
-    pub(crate) fn new(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub(crate) fn spawn(
         world: Arc<RwLock<World>>,
         assets: Arc<AssetSource>,
         models: Arc<ModelCache>,
 
-        #[builder(default)] policy: JobPolicy,
+        #[builder(default = JobPolicy::default())] policy: JobPolicy,
     ) -> std::io::Result<Self> {
         let mut cache = ChunkCache::<ChunkKey, PreparedChunk>::default();
         let service = KeyedService::builder()

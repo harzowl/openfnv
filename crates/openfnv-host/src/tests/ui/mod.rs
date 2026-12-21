@@ -129,7 +129,7 @@ fn door_session() -> Session {
 
     let door = add_door(&mut world, cell_id);
 
-    let mut session = Session::new(world, cell_id, 2).expect("session");
+    let mut session = crate::tests::session_for(world, cell_id, 2);
 
     let mut physics = PhysicsWorld::new(openfnv_core::Acceleration::new(0.0, 0.0, -800.0));
 

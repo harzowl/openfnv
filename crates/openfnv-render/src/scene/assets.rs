@@ -155,7 +155,12 @@ pub(crate) fn triangle_mesh_shell() -> Mesh {
 impl SceneMesh {
     /// Builds an empty scene mesh carrying one NIF material for asset conversion.
     pub(crate) fn from_material(material: RenderMaterial, textured: bool) -> Self {
-        Self::without_terrain(Vec::new(), Vec::new(), material, textured.then_some(0))
+        Self::builder()
+            .vertices(Vec::new())
+            .indices(Vec::new())
+            .material(material)
+            .texture(textured.then_some(0))
+            .build()
     }
 }
 

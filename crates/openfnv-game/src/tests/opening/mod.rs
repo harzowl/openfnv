@@ -23,7 +23,7 @@ fn teleport_to_reference(session: &mut Session, editor_id: &str) {
 fn doc_session() -> Option<(Session, FormId)> {
     let world = retail_world()?;
     let cell = FormId::from_raw(0x0010_3df9);
-    let session = Session::new(world, cell, 2).expect("Doc Mitchell house session");
+    let session = crate::tests::test_session(world, cell, 2);
 
     Some((session, cell))
 }

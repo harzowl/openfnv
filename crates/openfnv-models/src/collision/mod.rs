@@ -33,12 +33,14 @@ pub struct CollisionWindowSnapshot {
     pub chunks: Vec<CollisionChunkSnapshot>,
 }
 
+#[bon::bon]
 impl CollisionWindowSnapshot {
     /// Captures the placements needed by a cell window without loading any model.
     ///
     /// Callers take a short read lock, copy this snapshot, then extract collision
     /// geometry and parse models outside the lock.
     #[must_use]
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn from_world(
         world: &World,
         center: CellHandle,

@@ -2,7 +2,8 @@
 
 use openfnv_core::FormId;
 
-use super::deferred::{deferred_fixture, group, header, record, reference_data, tag, xclc};
+use super::deferred::{deferred_fixture, reference_data};
+use super::plugin_bytes::{group, header, record, tag, xclc};
 
 fn teleport_reference_data(
     base: u32,

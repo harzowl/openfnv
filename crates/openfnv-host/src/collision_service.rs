@@ -26,13 +26,13 @@ pub(crate) struct CollisionService {
 #[bon::bon]
 impl CollisionService {
     /// Starts the worker with shared world, archive source and model cache.
-    #[builder]
-    pub(crate) fn new(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub(crate) fn spawn(
         assets: Arc<AssetSource>,
-        world: Arc<RwLock<World>>,
         models: Arc<ModelCache>,
+        world: Arc<RwLock<World>>,
 
-        #[builder(default)] policy: JobPolicy,
+        #[builder(default = JobPolicy::default())] policy: JobPolicy,
     ) -> std::io::Result<Self> {
         let mut cache = CollisionCache::default();
         let service = KeyedService::builder()
@@ -119,9 +119,18 @@ fn snapshot_collision_window(
         return Err(SnapshotError::Cancelled);
     }
 
-    let terrain = openfnv_game::TerrainWindowSnapshot::from_world(world, cell, key.radius);
+    let terrain = openfnv_game::TerrainWindowSnapshot::builder()
+        .world(world)
+        .cell(cell)
+        .radius(key.radius)
+        .build();
     let cancelled = || cancel.is_cancelled();
-    let Some(colliders) = CollisionWindowSnapshot::from_world(world, cell, key.radius, &cancelled)
+    let Some(colliders) = CollisionWindowSnapshot::builder()
+        .world(world)
+        .center(cell)
+        .radius(key.radius)
+        .cancelled(&cancelled)
+        .build()
     else {
         return Err(SnapshotError::Cancelled);
     };

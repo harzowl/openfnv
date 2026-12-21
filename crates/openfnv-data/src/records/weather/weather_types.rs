@@ -327,58 +327,37 @@ impl WeatherData {
         scaled_byte(self.sun_glare, maximum, minimum)
     }
 
-    /// Returns a copy with the transition spread byte replaced.
-    #[must_use]
-    pub const fn with_transition_spread(mut self, value: u8) -> Self {
+    /// Replaces the transition spread byte.
+    pub const fn set_transition_spread(&mut self, value: u8) {
         self.transition_spread = value;
-
-        self
     }
 
-    /// Returns a copy with the sun glare byte replaced.
-    #[must_use]
-    pub const fn with_sun_glare(mut self, value: u8) -> Self {
+    /// Replaces the sun glare byte.
+    pub const fn set_sun_glare(&mut self, value: u8) {
         self.sun_glare = value;
-
-        self
     }
 
-    /// Returns a copy with the rain/snow flag byte replaced.
-    #[must_use]
-    pub const fn with_flags(mut self, value: u8) -> Self {
+    /// Replaces the rain/snow flag byte.
+    pub const fn set_flags(&mut self, value: u8) {
         self.precipitation_flags = value;
-
-        self
     }
 
-    /// Returns a copy with the wind speed byte replaced.
-    #[must_use]
-    pub const fn with_wind_speed(mut self, value: u8) -> Self {
+    /// Replaces the wind speed byte.
+    pub const fn set_wind_speed(&mut self, value: u8) {
         self.wind_speed = value;
-
-        self
     }
 
-    /// Returns a copy with the precipitation threshold bytes replaced.
-    #[must_use]
-    pub const fn with_precipitation_thresholds(
-        mut self,
-        thresholds: PrecipitationThresholds,
-    ) -> Self {
+    /// Replaces the precipitation threshold bytes.
+    pub const fn set_precipitation_thresholds(&mut self, thresholds: PrecipitationThresholds) {
         self.precipitation_begin = thresholds.begin;
         self.precipitation_end = thresholds.end;
-
-        self
     }
 
-    /// Returns a copy with the lightning colour bytes replaced.
-    #[must_use]
-    pub const fn with_lightning(mut self, red: u8, green: u8, blue: u8) -> Self {
+    /// Replaces the lightning colour bytes.
+    pub const fn set_lightning(&mut self, red: u8, green: u8, blue: u8) {
         self.lightning_red = red;
         self.lightning_green = green;
         self.lightning_blue = blue;
-
-        self
     }
 
     /// Decodes a 15-byte or legacy 12-byte `DATA` payload.

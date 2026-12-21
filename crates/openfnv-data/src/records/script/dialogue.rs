@@ -247,10 +247,12 @@ fn decode_response_data(data: &[u8]) -> Result<DialogueResponseData> {
     })
 }
 
+#[bon::bon]
 impl DialogueInfo {
     /// Decodes an `INFO` subrecord stream.
+    #[builder(start_fn = builder, finish_fn = build)]
     pub fn decode<'a>(
-        topic: Option<FormId>,
+        #[builder(required)] topic: Option<FormId>,
         fields: impl IntoIterator<Item = crate::RecordField<'a>>,
     ) -> Result<Self> {
         let mut info = Self {

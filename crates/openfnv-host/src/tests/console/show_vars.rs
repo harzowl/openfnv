@@ -7,7 +7,6 @@ use openfnv_data::{
     ContainerEntry, Item, ItemKind, Position, RecordKind, Reference as ReferenceData, Rotation,
     Script, ScriptReference, ScriptVariable, Static, Transform,
 };
-use openfnv_game::Session;
 
 use super::super::{app_with_session, flat_cell};
 use super::settings::assert_lines;
@@ -174,7 +173,7 @@ fn console_show_vars_prints_reference_and_item_script_locals() {
     seed_scripts(&mut world);
     seed_objects(&mut world, cell_id);
 
-    let mut app = app_with_session(Session::new(world, cell_id, 2).expect("session"));
+    let mut app = app_with_session(crate::tests::session_for(world, cell_id, 2));
     let mut host = app.world_mut().resource_mut::<SessionHost>();
 
     assert_lines(

@@ -161,11 +161,11 @@ where
     ///
     /// The required thread name and job closure are enforced by the builder.
     /// Omitted policy fields use [`JobPolicy::default`].
-    #[builder]
-    pub fn new<F>(
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn spawn<F>(
         thread_name: impl Into<String>,
 
-        #[builder(default)] policy: JobPolicy,
+        #[builder(default = JobPolicy::default())] policy: JobPolicy,
         mut worker: F,
     ) -> std::io::Result<Self>
     where

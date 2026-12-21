@@ -58,13 +58,15 @@ pub struct PcmBuffer {
     samples: Vec<f32>,
 }
 
+#[bon::bon]
 impl PcmBuffer {
     /// Wraps decoded interleaved samples with their format.
     ///
     /// The sample count is trimmed to a whole number of frames when the
     /// decoder returns trailing partial data.
     #[must_use]
-    pub fn new(format: AudioFormat, mut samples: Vec<f32>) -> Self {
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn from_samples(format: AudioFormat, mut samples: Vec<f32>) -> Self {
         let channels = usize::from(format.channels());
 
         let remainder = samples.len() % channels;

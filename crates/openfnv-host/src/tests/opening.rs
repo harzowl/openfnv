@@ -62,7 +62,12 @@ fn doc_house_session_with_collision() -> Option<(Session, FormId)> {
 
     let physics = wait_for_collision(&mut service, cell);
     let session_world = load_retail_world(&path)?;
-    let mut session = Session::new(session_world, cell, 0).ok()?;
+    let mut session = Session::builder()
+        .world(session_world)
+        .cell_id(cell)
+        .cell_radius(0)
+        .build()
+        .ok()?;
 
     assert!(session.replace_physics(physics, cell));
 
@@ -183,7 +188,7 @@ fn opening_dialogue_resolves_and_decodes_retail_voice_and_lip_assets() {
         return;
     };
     let cell = FormId::from_raw(0x0010_3df9);
-    let mut session = Session::new(world, cell, 0).expect("Doc Mitchell session");
+    let mut session = crate::tests::session_for(world, cell, 0);
     let (speaker, asset) =
         first_opening_dialogue(&mut session).expect("first Doc Mitchell dialogue line");
 

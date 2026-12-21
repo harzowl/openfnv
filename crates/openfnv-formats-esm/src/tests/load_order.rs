@@ -15,7 +15,12 @@ use super::*;
 fn open_set(files: &[(&str, Vec<u8>)]) -> (TempDir, PluginSet) {
     let borrowed = files
         .iter()
-        .map(|(name, bytes)| FileSpec::new(name, bytes.as_slice()))
+        .map(|(name, bytes)| {
+            FileSpec::builder()
+                .name(name)
+                .bytes(bytes.as_slice())
+                .build()
+        })
         .collect::<Vec<_>>();
     let temp = openfnv_test_support::write_files(&borrowed);
     let set = PluginSet::open(&temp.paths).expect("open plugin set");
@@ -30,7 +35,10 @@ fn resolves_reserved_ids_to_the_base_plugin() {
         "DeadMoney.esm".to_string(),
     ])
     .expect("load order");
-    let plugin = Plugin::from_bytes("DeadMoney.esm", header(with_masters(&["FalloutNV.esm"])))
+    let plugin = Plugin::builder()
+        .name("DeadMoney.esm")
+        .bytes(header(with_masters(&["FalloutNV.esm"])))
+        .build()
         .expect("plugin");
 
     assert_eq!(
@@ -102,10 +110,10 @@ fn plugin_set_links_master_names_case_insensitively() {
 
 #[test]
 fn plugin_set_rejects_a_missing_master() {
-    let temp = write_files(&[FileSpec::new(
-        "Addon.esp",
-        &header(with_masters(&["Missing.esm"])),
-    )]);
+    let temp = write_files(&[FileSpec::builder()
+        .name("Addon.esp")
+        .bytes(&header(with_masters(&["Missing.esm"])))
+        .build()]);
 
     assert!(PluginSet::open(&temp.paths).is_err());
 }
@@ -122,7 +130,11 @@ fn resolves_masters_and_self() {
         next_object_id: 16,
         ..with_masters(&["FalloutNV.esm"])
     };
-    let plugin = Plugin::from_bytes("DeadMoney.esm", header(value)).expect("plugin");
+    let plugin = Plugin::builder()
+        .name("DeadMoney.esm")
+        .bytes(header(value))
+        .build()
+        .expect("plugin");
 
     assert_eq!(
         plugin
@@ -155,11 +167,11 @@ fn rejects_missing_masters_and_maps_high_bytes_above_the_master_count_to_self() 
         masters,
         ..spec(0)
     };
-    let plugin = Plugin::from_bytes(
-        "GunRunnersArsenal.esm",
-        header(header_spec(vec![("FalloutNV.esm".to_string(), 0)])),
-    )
-    .expect("plugin");
+    let plugin = Plugin::builder()
+        .name("GunRunnersArsenal.esm")
+        .bytes(header(header_spec(vec![("FalloutNV.esm".to_string(), 0)])))
+        .build()
+        .expect("plugin");
 
     assert_eq!(
         plugin
@@ -178,11 +190,11 @@ fn rejects_missing_masters_and_maps_high_bytes_above_the_master_count_to_self() 
         0
     );
 
-    let plugin = Plugin::from_bytes(
-        "DeadMoney.esm",
-        header(header_spec(vec![("Missing.esm".to_string(), 0)])),
-    )
-    .expect("plugin");
+    let plugin = Plugin::builder()
+        .name("DeadMoney.esm")
+        .bytes(header(header_spec(vec![("Missing.esm".to_string(), 0)])))
+        .build()
+        .expect("plugin");
     assert!(plugin.resolve(&order, form(0x0000_0800)).is_err());
 }
 
@@ -203,8 +215,14 @@ fn plugin_library_opens_bodies_only_when_requested() {
         ..with_masters(&["FalloutNV.esm"])
     });
     let borrowed = [
-        FileSpec::new("FalloutNV.esm", base.as_slice()),
-        FileSpec::new("Addon.esp", addon.as_slice()),
+        FileSpec::builder()
+            .name("FalloutNV.esm")
+            .bytes(base.as_slice())
+            .build(),
+        FileSpec::builder()
+            .name("Addon.esp")
+            .bytes(addon.as_slice())
+            .build(),
     ];
     let temp = openfnv_test_support::write_files(&borrowed);
     let library = PluginLibrary::open(&temp.paths).expect("library");

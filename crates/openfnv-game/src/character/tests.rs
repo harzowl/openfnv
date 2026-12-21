@@ -7,6 +7,14 @@ use openfnv_world::World;
 use super::*;
 use crate::tests::add_setting;
 
+/// Builds a level-one character sheet for tests.
+fn sheet(name: &str, default_race: FormId) -> CharacterSheet {
+    CharacterSheet::builder()
+        .name(name)
+        .default_race(default_race)
+        .build()
+}
+
 /// Builds settings with the retail plugin GMST overrides.
 fn retail_settings() -> StatSettings {
     let mut world = World::new();
@@ -79,7 +87,7 @@ fn validates_names_and_enforces_tag_and_trait_limits() {
     assert!(!CharacterSheet::valid_name("Bad\\Name"));
     assert!(!CharacterSheet::valid_name("Bad~Name"));
 
-    let mut sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut sheet = sheet("Courier", CharacterSheet::default_race());
 
     assert!(sheet.set_name("Vault Dweller"));
     assert!(!sheet.set_name(" "));
@@ -112,7 +120,7 @@ fn validates_names_and_enforces_tag_and_trait_limits() {
 #[test]
 fn derives_exact_retail_starting_stats_at_base_special() {
     let settings = retail_settings();
-    let mut sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut sheet = sheet("Courier", CharacterSheet::default_race());
 
     let skills = sheet.skills(&settings);
 
@@ -142,7 +150,7 @@ fn derives_exact_retail_starting_stats_at_base_special() {
 #[test]
 fn skill_rounding_uses_attribute_floor_and_luck_ceil() {
     let settings = retail_settings();
-    let mut sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut sheet = sheet("Courier", CharacterSheet::default_race());
 
     sheet.special_mut().luck = 7;
     sheet.special_mut().agility = 8;
@@ -157,7 +165,7 @@ fn skill_rounding_uses_attribute_floor_and_luck_ceil() {
 #[test]
 fn derived_stats_follow_allocated_special() {
     let settings = retail_settings();
-    let mut sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut sheet = sheet("Courier", CharacterSheet::default_race());
 
     sheet.special_mut().strength = 8;
     sheet.special_mut().endurance = 9;
@@ -175,7 +183,7 @@ fn derived_stats_follow_allocated_special() {
 
 #[test]
 fn extreme_special_uses_script_comparison_order() {
-    let mut sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let mut sheet = sheet("Courier", CharacterSheet::default_race());
 
     sheet.special_mut().intelligence = 8;
     sheet.special_mut().luck = 6;
@@ -201,7 +209,7 @@ fn extreme_special_uses_script_comparison_order() {
 
 #[test]
 fn appearance_defaults_use_opaque_retail_hair_color() {
-    let sheet = CharacterSheet::new("Courier", CharacterSheet::default_race());
+    let sheet = sheet("Courier", CharacterSheet::default_race());
     let appearance = sheet.appearance();
 
     assert_eq!(

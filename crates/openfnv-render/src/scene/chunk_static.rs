@@ -319,12 +319,14 @@ pub(in crate::scene) fn place_model(
             result.textured += 1;
         }
 
-        result.meshes.push(SceneMesh::without_terrain(
-            Vertex::from_mesh_with_world(source, &world),
-            source.geometry.indices.clone(),
-            material,
-            texture,
-        ));
+        result.meshes.push(
+            SceneMesh::builder()
+                .vertices(Vertex::from_mesh_with_world(source, &world))
+                .indices(source.geometry.indices.clone())
+                .material(material)
+                .texture(texture)
+                .build(),
+        );
         result.fades.push((!placement.imposter).then_some(fade));
         result
             .imposters

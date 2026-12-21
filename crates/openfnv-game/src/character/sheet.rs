@@ -88,10 +88,12 @@ pub struct CharacterSheet {
     appearance: Appearance,
 }
 
+#[bon::bon]
 impl CharacterSheet {
     /// Creates a new level-one character with default identity and SPECIAL.
     #[must_use]
-    pub fn new(name: impl Into<String>, default_race: FormId) -> Self {
+    #[builder(start_fn = builder, finish_fn = build)]
+    pub fn create(name: impl Into<String>, default_race: FormId) -> Self {
         Self {
             name: name.into(),
             sex: Sex::Male,
@@ -153,7 +155,10 @@ impl CharacterSheet {
             .filter(|value| !value.is_empty())
             .unwrap_or_else(|| DEFAULT_NAME.to_string());
 
-        Self::new(name, DEFAULT_RACE)
+        Self::builder()
+            .name(name)
+            .default_race(DEFAULT_RACE)
+            .build()
     }
 
     /// Returns the player base actor form.
