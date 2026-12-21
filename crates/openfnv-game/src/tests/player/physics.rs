@@ -24,7 +24,7 @@ fn keeps_a_jump_rising_across_a_physics_replacement() {
     let before = session.pose().expect("pose").transform.position.z;
     let mut physics = openfnv_physics::PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
     session.with_world(|world| {
-        crate::add_window_terrain(&mut physics, world, session.cell(), 2);
+        crate::TerrainAddStats::add_window(&mut physics, world, session.cell(), 2);
     });
 
     let cell = session.pose().expect("pose").cell;
@@ -55,10 +55,10 @@ fn terrain_window_follows_the_cell_radius() {
         .cell_by_id(FormId::from_raw(0x900))
         .expect("center cell");
     let mut narrow = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
-    crate::add_window_terrain(&mut narrow, &world, center, 1);
+    crate::TerrainAddStats::add_window(&mut narrow, &world, center, 1);
     assert_eq!(narrow.body_count(), 2);
 
     let mut wide = PhysicsWorld::new(Acceleration::new(0.0, 0.0, -800.0));
-    crate::add_window_terrain(&mut wide, &world, center, 2);
+    crate::TerrainAddStats::add_window(&mut wide, &world, center, 2);
     assert_eq!(wide.body_count(), 3);
 }

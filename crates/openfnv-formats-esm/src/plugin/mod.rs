@@ -10,16 +10,15 @@ pub use record_source::PluginRecordSource;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
 
 use crate::error::{EsmError, Result};
 use crate::plugin::load_order::LoadOrder;
-use crate::record::bytes::{read_file, signature, u16_le, u32_le};
+use crate::record::bytes::{read_file, u16_le, u32_le};
 use crate::record::compression::record_data;
 use crate::record::group::{Group, GroupKind, GroupLabel};
-use crate::record::header::{HEADER_SIZE, PluginHeader, parse_header};
+use crate::record::header::{HEADER_SIZE, ParsedHeader, PluginHeader};
 use crate::record::signature::{RecordFlags, Signature};
 use crate::record::subrecord::{Subrecord, Subrecords};
 use openfnv_core::{FormId, ResolvedFormId};
@@ -117,65 +116,13 @@ impl Plugin {
         Self::from_bytes(name, bytes)
     }
 
-    /// Reads only the `TES4` header record from a plugin file.
-    ///
-    /// Discovery needs the master flag and master list without keeping the
-    /// whole plugin bytes in memory.
-    pub fn open_header(path: impl AsRef<Path>) -> Result<PluginHeader> {
-        let path = path.as_ref();
-        let mut file = std::fs::File::open(path).map_err(|source| EsmError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        let file_len = file
-            .metadata()
-            .map_err(|source| EsmError::Io {
-                path: path.to_path_buf(),
-                source,
-            })?
-            .len();
-        let mut prefix = [0u8; HEADER_SIZE];
-        file.read_exact(&mut prefix)
-            .map_err(|source| EsmError::Io {
-                path: path.to_path_buf(),
-                source,
-            })?;
-
-        let data_size = u32_le(&prefix, 4)?;
-        let total = HEADER_SIZE
-            .checked_add(
-                usize::try_from(data_size)
-                    .map_err(|_| EsmError::record_overrun_at_start(data_size))?,
-            )
-            .ok_or(EsmError::record_overrun_at_start(data_size))?;
-
-        let total_len =
-            u64::try_from(total).map_err(|_| EsmError::record_overrun_at_start(data_size))?;
-
-        if total_len > file_len {
-            return Err(EsmError::record_overrun_at_start(data_size));
-        }
-
-        let mut header_bytes = vec![0u8; total];
-        header_bytes[..HEADER_SIZE].copy_from_slice(&prefix);
-        file.read_exact(&mut header_bytes[HEADER_SIZE..])
-            .map_err(|source| EsmError::Io {
-                path: path.to_path_buf(),
-                source,
-            })?;
-
-        let parsed = parse_header(&header_bytes)?;
-
-        Ok(parsed.header)
-    }
-
     /// Opens a plugin from a filename and its bytes.
     ///
     /// The filename is metadata for the load order; the bytes are the only
     /// source of records. The reader owns the bytes and builds its index once.
     pub fn from_bytes(name: impl Into<String>, bytes: Vec<u8>) -> Result<Self> {
         let bytes: Arc<[u8]> = Arc::from(bytes);
-        let parsed = parse_header(&bytes)?;
+        let parsed = ParsedHeader::parse(&bytes)?;
         let mut index = Index::default();
 
         index_range(&bytes, parsed.body_start, bytes.len(), None, 0, &mut index)?;
@@ -236,21 +183,24 @@ impl Plugin {
     /// compressed record shares one decompressed buffer across its subrecords.
     pub fn subrecords(&self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
         if !info.flags.is_compressed() {
-            let range = record_range(info)?;
+            let range = RecordRange::for_record(info)?;
             let _ = self.stored_data(info)?;
+            let data = self
+                .bytes
+                .get(range.start..range.end)
+                .ok_or(EsmError::RecordOverrun {
+                    offset: info.data_offset,
+                    size: 0,
+                })?;
+            let mut cursor = Subrecords::new(data, info.data_offset);
 
-            return parse_subrecords_shared(
-                Arc::clone(&self.bytes),
-                range.start,
-                range.end,
-                info.data_offset,
-            );
+            return cursor.collect_shared(&self.bytes, range.start);
         }
 
         let bytes: Arc<[u8]> = Arc::from(self.record_data(info)?.into_owned());
-        let end = bytes.len();
+        let mut cursor = Subrecords::new(&bytes, info.data_offset);
 
-        parse_subrecords_shared(bytes, 0, end, info.data_offset)
+        cursor.collect_shared(&bytes, 0)
     }
 
     /// Maps a file-local FormID into the load order.
@@ -269,7 +219,7 @@ impl Plugin {
 
     /// Returns the stored data slice for an indexed record.
     fn stored_data(&self, info: &RecordInfo) -> Result<&[u8]> {
-        let range = record_range(info)?;
+        let range = RecordRange::for_record(info)?;
 
         self.bytes
             .get(range.start..range.end)
@@ -289,49 +239,26 @@ pub(crate) struct RecordRange {
     pub(crate) end: usize,
 }
 
-/// Returns a record's checked stored byte range.
-pub(crate) fn record_range(info: &RecordInfo) -> Result<RecordRange> {
-    let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
-        offset: info.offset,
-        size: info.data_size,
-    })?;
-    let end = info
-        .data_offset
-        .checked_add(length)
-        .ok_or(EsmError::RecordOverrun {
+impl RecordRange {
+    /// Returns the checked stored byte range for one indexed record.
+    pub(crate) fn for_record(info: &RecordInfo) -> Result<Self> {
+        let length = usize::try_from(info.data_size).map_err(|_| EsmError::RecordOverrun {
             offset: info.offset,
             size: info.data_size,
         })?;
+        let end = info
+            .data_offset
+            .checked_add(length)
+            .ok_or(EsmError::RecordOverrun {
+                offset: info.offset,
+                size: info.data_size,
+            })?;
 
-    Ok(RecordRange {
-        start: info.data_offset,
-        end,
-    })
-}
-
-/// Splits shared record bytes into subrecord views without copying payloads.
-///
-/// `start` is the offset of the record data inside `bytes`, and `data_offset`
-/// is its absolute file offset for error reporting. The returned subrecords
-/// hold ranges in `bytes` relative to `start`.
-pub(crate) fn parse_subrecords_shared(
-    bytes: Arc<[u8]>,
-    start: usize,
-    end: usize,
-    data_offset: usize,
-) -> Result<Vec<Subrecord>> {
-    let data = bytes.get(start..end).ok_or(EsmError::RecordOverrun {
-        offset: data_offset,
-        size: 0,
-    })?;
-    let mut cursor = Subrecords::new(data, data_offset);
-    let mut out = Vec::new();
-
-    while let Some(subrecord) = cursor.next()? {
-        out.push(Subrecord::from_ref(&bytes, start, &subrecord));
+        Ok(Self {
+            start: info.data_offset,
+            end,
+        })
     }
-
-    Ok(out)
 }
 
 /// Walks records and groups between `start` and `end`.
@@ -350,7 +277,7 @@ fn index_range(
     let mut position = start;
 
     while position < end {
-        let signature = signature(bytes, position)?;
+        let signature = Signature::read(bytes, position)?;
 
         position = if signature == Signature::GRUP {
             index_group(bytes, position, end, parent, depth, index)?

@@ -4,6 +4,8 @@ use syn::meta::ParseNestedMeta;
 use syn::spanned::Spanned;
 use syn::{Attribute, Expr, Ident};
 
+use crate::model::Command;
+
 /// One positional command argument.
 pub(crate) struct Field {
     /// Struct field name.
@@ -47,33 +49,38 @@ pub(crate) enum ArgKind {
     Short,
 }
 
-/// Parses fields in wire order and rejects a required field after an optional one.
-pub(crate) fn parse_fields(
-    fields: impl IntoIterator<Item = syn::Field>,
-) -> syn::Result<Vec<Field>> {
-    let mut parsed = Vec::new();
-    let mut optional_seen = false;
+impl Command {
+    /// Parses fields in wire order and rejects a required field after an optional one.
+    pub(crate) fn parse_fields(
+        &mut self,
+        fields: impl IntoIterator<Item = syn::Field>,
+    ) -> syn::Result<()> {
+        let mut parsed = Vec::new();
+        let mut optional_seen = false;
 
-    for field in fields {
-        let span = field.span();
-        let ident = field
-            .ident
-            .ok_or_else(|| syn::Error::new(span, "field needs a name"))?;
-        let field = parse_field(&field.attrs, ident)?;
+        for field in fields {
+            let span = field.span();
+            let ident = field
+                .ident
+                .ok_or_else(|| syn::Error::new(span, "field needs a name"))?;
+            let field = parse_field(&field.attrs, ident)?;
 
-        if field.optional {
-            optional_seen = true;
-        } else if optional_seen {
-            return Err(syn::Error::new(
-                span,
-                "required fields cannot follow optional fields",
-            ));
+            if field.optional {
+                optional_seen = true;
+            } else if optional_seen {
+                return Err(syn::Error::new(
+                    span,
+                    "required fields cannot follow optional fields",
+                ));
+            }
+
+            parsed.push(field);
         }
 
-        parsed.push(field);
-    }
+        self.fields = parsed;
 
-    Ok(parsed)
+        Ok(())
+    }
 }
 
 /// Parses one field's `#[arg(...)]` attribute.

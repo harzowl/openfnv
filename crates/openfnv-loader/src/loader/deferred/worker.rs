@@ -10,7 +10,6 @@ use openfnv_world::{CellHandle, World};
 use crate::LoadStats;
 use crate::error::{LoadError, Result};
 
-use super::load::decode_pending;
 use super::{DeferredCells, DeferredRecord};
 
 /// One deferred cell-window request handled by the background worker.
@@ -256,5 +255,5 @@ fn decode_staged(
     pending: &[DeferredRecord],
     cancel: &CancelToken,
 ) -> Result<Option<super::DecodedBatch>> {
-    decode_pending(library, pending, &|| cancel.is_cancelled())
+    super::DecodedBatch::decode_pending(library, pending, &|| cancel.is_cancelled())
 }

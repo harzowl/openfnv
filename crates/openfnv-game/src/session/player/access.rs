@@ -305,17 +305,17 @@ impl MouseMotion {
             vertical,
         }
     }
-}
 
-/// Converts accumulated mouse motion into a look delta in radians.
-///
-/// The host reports horizontal motion to the right and vertical motion down.
-/// Both axes are negated so moving right turns right and moving down looks down.
-#[must_use]
-pub fn mouse_look(motion: MouseMotion) -> Rotation {
-    Rotation::new(
-        Radians::new(-motion.vertical * MOUSE_SENSITIVITY),
-        Radians::new(0.0),
-        Radians::new(-motion.horizontal * MOUSE_SENSITIVITY),
-    )
+    /// Converts accumulated mouse motion into a look delta in radians.
+    ///
+    /// The host reports horizontal motion to the right and vertical motion down.
+    /// Both axes are negated so moving right turns right and moving down looks down.
+    #[must_use]
+    pub fn look(self) -> Rotation {
+        Rotation::new(
+            Radians::new(-self.vertical * MOUSE_SENSITIVITY),
+            Radians::new(0.0),
+            Radians::new(-self.horizontal * MOUSE_SENSITIVITY),
+        )
+    }
 }

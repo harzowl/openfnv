@@ -242,24 +242,22 @@ fn paste_clipboard(console: &mut ConsoleState, clipboard: Option<&mut Clipboard>
     }
 }
 
-/// Handles one keyboard event for text insertion and OS-driven key repeat.
-pub(crate) fn handle_keyboard_event(
-    console: &mut ConsoleState,
-    event: &KeyboardInput,
-    modifiers: Modifiers,
-) {
-    if event.state != ButtonState::Pressed {
-        return;
-    }
+impl ConsoleState {
+    /// Handles one keyboard event for text insertion and OS-driven key repeat.
+    pub(crate) fn handle_keyboard_event(&mut self, event: &KeyboardInput, modifiers: Modifiers) {
+        if event.state != ButtonState::Pressed {
+            return;
+        }
 
-    if event.repeat {
-        handle_repeat_event(console, event, modifiers);
+        if event.repeat {
+            handle_repeat_event(self, event, modifiers);
 
-        return;
-    }
+            return;
+        }
 
-    if !modifiers.blocks_text() {
-        insert_event_text(console, event);
+        if !modifiers.blocks_text() {
+            insert_event_text(self, event);
+        }
     }
 }
 

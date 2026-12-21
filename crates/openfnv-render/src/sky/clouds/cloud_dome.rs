@@ -60,55 +60,59 @@ struct CloudTextures {
     blend: f32,
 }
 
-/// Spawns the four cloud layers in model order.
-pub(crate) fn spawn_clouds(
-    scene: &Scene,
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<SkyCloudMaterial>,
-    scale: f32,
-    root: Entity,
-) -> Vec<CloudDome> {
-    let mut layers = Vec::new();
+impl CloudDome {
+    /// Spawns the four cloud layers in model order.
+    pub(crate) fn spawn_layers(
+        scene: &Scene,
+        commands: &mut Commands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<SkyCloudMaterial>,
+        scale: f32,
+        root: Entity,
+    ) -> Vec<Self> {
+        let mut layers = Vec::new();
 
-    for (index, source) in scene.meshes.iter().take(CLOUD_LAYERS).enumerate() {
-        let vertices = sky_vertices(source, scale);
-        let Some(bevy_mesh) = mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
-            openfnv_core::Rgba::white_with_alpha(color.alpha)
-        }) else {
-            continue;
-        };
-        let mesh = meshes.add(bevy_mesh);
-        let default_texture = source
-            .material
-            .sky
-            .as_ref()
-            .map(|sky| sky.texture.as_str())
-            .filter(|texture| !texture.is_empty())
-            .map(str::to_string);
-        let depth_bias = CLOUD_DEPTH_BIAS + index as f32 * CLOUD_DEPTH_STEP;
-        let material = materials.add(SkyCloudMaterial::new(depth_bias));
+        for (index, source) in scene.meshes.iter().take(CLOUD_LAYERS).enumerate() {
+            let vertices = sky_vertices(source, scale);
+            let Some(bevy_mesh) =
+                mesh_from_vertices(&vertices, &source.geometry.indices, |color| {
+                    openfnv_core::Rgba::white_with_alpha(color.alpha)
+                })
+            else {
+                continue;
+            };
+            let mesh = meshes.add(bevy_mesh);
+            let default_texture = source
+                .material
+                .sky
+                .as_ref()
+                .map(|sky| sky.texture.as_str())
+                .filter(|texture| !texture.is_empty())
+                .map(str::to_string);
+            let depth_bias = CLOUD_DEPTH_BIAS + index as f32 * CLOUD_DEPTH_STEP;
+            let material = materials.add(SkyCloudMaterial::new(depth_bias));
 
-        let entity = commands
-            .spawn((
-                Mesh3d(mesh),
-                MeshMaterial3d(material.clone()),
-                Transform::IDENTITY,
-                Visibility::Hidden,
-                ChildOf(root),
-                CloudLayerMarker,
-            ))
-            .id();
-        layers.push(CloudDome {
-            entity,
-            material,
-            base_texture: default_texture.clone(),
-            default_texture,
-            scroll: 0.0,
-        });
+            let entity = commands
+                .spawn((
+                    Mesh3d(mesh),
+                    MeshMaterial3d(material.clone()),
+                    Transform::IDENTITY,
+                    Visibility::Hidden,
+                    ChildOf(root),
+                    CloudLayerMarker,
+                ))
+                .id();
+            layers.push(Self {
+                entity,
+                material,
+                base_texture: default_texture.clone(),
+                default_texture,
+                scroll: 0.0,
+            });
+        }
+
+        layers
     }
-
-    layers
 }
 
 /// Advances each cloud layer's vertical UV scroll by its weather speed.

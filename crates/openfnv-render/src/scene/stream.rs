@@ -42,7 +42,7 @@ mod access;
 mod assets;
 mod fade;
 
-use assets::{remove_material, retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
+use assets::{retire_chunk_stream, spawn_chunk_stream, update_chunk_stream_fades};
 use fade::start_fade_out;
 
 /// System set covering request, spawn, retire and fade updates for scene chunks.
@@ -254,7 +254,7 @@ impl ChunkStream {
             }
 
             for material in batch.materials.drain(..).take(RETIRE_PER_FRAME) {
-                remove_material(&material, materials, terrain_materials);
+                material.remove_from(materials, terrain_materials);
             }
 
             for handle in batch.images.drain(..).take(RETIRE_PER_FRAME) {
@@ -422,7 +422,7 @@ fn release_chunk_now(
     }
 
     for material in &chunk.materials {
-        remove_material(material, materials, terrain_materials);
+        material.remove_from(materials, terrain_materials);
     }
 
     for handle in &chunk.images {

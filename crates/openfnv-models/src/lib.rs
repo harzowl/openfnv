@@ -12,24 +12,18 @@ pub mod collision;
 mod placement;
 pub mod transform;
 
-pub use actor::{BoneRotation, SkinnedVertices, pose_part_nodes, skin_mesh_vertices};
+pub use actor::{BoneRotation, SkinnedVertices, pose_part_nodes};
 pub use cache::{Model, ModelCache, ModelCacheMetrics};
 pub use collision::shapes::{LocalCollider, LocalColliders, LocalShape};
 pub use collision::{
     ColliderShape, CollisionCache, CollisionCacheMetrics, CollisionChunkSnapshot,
-    CollisionWindowSnapshot, StaticCollider, colliders_for_reference, colliders_from_placements,
-    snapshot_colliders_in_window, static_colliders, static_colliders_around,
-    static_colliders_around_cached, static_colliders_around_cancellable,
+    CollisionWindowSnapshot, StaticCollider, WorldCollisionExt,
 };
 pub use placement::{
-    ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, actor_head_model,
-    cell_reference_placements, hair_actor_part, race_actor_models, race_actor_parts,
-    reference_placements,
+    ActorPartKind, BoneAttachment, ModelPlacement, RaceActorPart, RaceActorPartsExt,
+    WorldPlacementExt,
 };
-pub use transform::{
-    PlacedMesh, multiply, place_mesh, place_scene, place_scene_with_transform, placement_transform,
-    pose_rotation, reference_transform,
-};
+pub use transform::PlacedMesh;
 
 /// Snapshot of a scene or collider chunk cache shared by trace reporting.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -60,40 +54,4 @@ impl From<CollisionCacheMetrics> for ChunkCacheMetrics {
             evictions: value.evictions,
         }
     }
-}
-
-/// Emits one trace event with chunk, asset and model cache residency counters.
-pub fn trace_window_cache_metrics(
-    assets: &openfnv_assets::AssetSource,
-    models: &ModelCache,
-    chunks: ChunkCacheMetrics,
-) {
-    let assets = assets.cache_metrics();
-    let models = models.metrics();
-
-    tracing::trace!(
-        target: "openfnv_models",
-        chunk_entries = chunks.entries,
-        chunk_max_entries = chunks.max_entries,
-        chunk_hits = chunks.hits,
-        chunk_misses = chunks.misses,
-        chunk_evictions = chunks.evictions,
-        asset_entries = assets.entries,
-        asset_bytes = assets.bytes,
-        asset_max_entries = assets.max_entries,
-        asset_max_bytes = assets.max_bytes,
-        asset_hits = assets.hits,
-        asset_misses = assets.misses,
-        asset_evictions = assets.evictions,
-        asset_coalesced = assets.coalesced,
-        asset_missing = assets.missing,
-        asset_read_errors = assets.read_errors,
-        model_entries = models.entries,
-        model_max_entries = models.max_entries,
-        model_hits = models.hits,
-        model_misses = models.misses,
-        model_evictions = models.evictions,
-        model_coalesced = models.coalesced,
-        "cache residency"
-    );
 }

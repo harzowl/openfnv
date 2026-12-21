@@ -7,14 +7,14 @@ pub(crate) mod settings;
 pub(crate) mod update;
 
 use bevy::prelude::*;
-use openfnv_save::{SaveEntry, list_saves};
+use openfnv_save::SaveEntry;
 
 use crate::DataDirectory;
 use crate::console::ConsoleState;
 use crate::save_catalog::SaveCatalog;
 
 pub(crate) use display::control_color;
-pub(crate) use openfnv_ui::menu::{entry_place, entry_prefix};
+pub(crate) use openfnv_ui::menu::SaveEntryExt;
 
 pub(crate) use openfnv_ui::menu::{Action, Page};
 
@@ -122,7 +122,7 @@ impl StartMenu {
 
                     cached
                 } else {
-                    match list_saves(&directory) {
+                    match SaveEntry::list(&directory) {
                         Ok(entries) => entries,
                         Err(error) => {
                             tracing::warn!(%error, "could not list saves");

@@ -30,7 +30,7 @@ pub(super) fn spawn(parent: &mut ChildSpawnerCommands<'_>) {
             WeatherCycleButton,
         ))
         .with_children(|button| {
-            button.spawn(crate::ui::text("Cycle Weather", 16.0));
+            button.spawn(crate::ui::UiText::body("Cycle Weather"));
         });
 }
 

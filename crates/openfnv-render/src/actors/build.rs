@@ -7,17 +7,13 @@ use openfnv_assets::AssetSource;
 use openfnv_core::{FormId, TransformMatrix};
 use openfnv_formats_nif::Mesh as NifMesh;
 use openfnv_game::Session;
-use openfnv_models::{
-    ActorPartKind, Model, ModelCache, RaceActorPart, actor_head_model, hair_actor_part,
-    race_actor_parts, reference_transform,
-};
+use openfnv_models::{ActorPartKind, Model, ModelCache, RaceActorPart, RaceActorPartsExt};
 use openfnv_world::World;
 
-use super::{ActorAssetStores, ActorInstance, ActorPart};
-use crate::scene::assets::{
-    load_texture_handle, material_from_scene, mesh_from_vertices, resolve_actor_texture_path,
-    source_scene_mesh,
-};
+use crate::scene::world::SceneMesh;
+
+use super::{ActorAssetStores, ActorInstance, ActorPart, ActorSceneState};
+use crate::scene::assets::{load_texture_handle, mesh_from_vertices, resolve_actor_texture_path};
 use crate::{GameAssets, RenderMaterial, Vertex};
 
 /// One placed actor captured from the world before asset loading.
@@ -38,22 +34,25 @@ struct ActorSnapshot {
     eye_texture: Option<String>,
 }
 
-/// Spawns every enabled placed actor in one cell and returns their instances.
-pub(super) fn spawn_cell_actors(
-    commands: &mut Commands,
-    assets: &GameAssets,
-    session: &Session,
-    cell: FormId,
-    stores: &mut ActorAssetStores<'_>,
-) -> Vec<ActorInstance> {
-    let source = assets.source.clone();
-    let cache = assets.model_cache_handle();
-    let snapshots = snapshot_cell_actors(session, cell);
+impl ActorSceneState {
+    /// Rebuilds this state's actors from every enabled placement in one cell.
+    pub(super) fn load_cell_actors(
+        &mut self,
+        commands: &mut Commands,
+        assets: &GameAssets,
+        session: &Session,
+        cell: FormId,
+        stores: &mut ActorAssetStores<'_>,
+    ) {
+        let source = assets.source.clone();
+        let cache = assets.model_cache_handle();
+        let snapshots = snapshot_cell_actors(session, cell);
 
-    snapshots
-        .into_iter()
-        .filter_map(|snapshot| spawn_actor(commands, &source, &cache, snapshot, stores))
-        .collect()
+        self.actors = snapshots
+            .into_iter()
+            .filter_map(|snapshot| spawn_actor(commands, &source, &cache, snapshot, stores))
+            .collect();
+    }
 }
 
 /// Captures placed actor references and their parts under the world lock.
@@ -99,11 +98,11 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
     let owner = world
         .form_data(reference.form())
         .map(openfnv_world::Form::id)?;
-    let mut parts = race_actor_parts(world, race, female);
-    let head = actor_head_model(&parts).map(str::to_string);
+    let mut parts = RaceActorPart::for_race(world, race, female);
+    let head = parts.head_model().map(str::to_string);
 
     if let (Some(head), Some(hair)) = (head, actor.hair)
-        && let Some(part) = hair_actor_part(world, hair, &head)
+        && let Some(part) = RaceActorPart::from_hair(world, hair, &head)
     {
         parts.push(part);
     }
@@ -115,7 +114,7 @@ fn actor_snapshot(world: &World, reference: &openfnv_world::Reference) -> Option
 
     Some(ActorSnapshot {
         reference: owner,
-        transform: reference_transform(reference.data()),
+        transform: reference.data().world_transform(),
         skeleton: actor.model.clone(),
         parts,
         eye_texture,
@@ -203,8 +202,8 @@ fn build_part(
     );
     let image = path.and_then(|path| load_texture_handle(source, path, &mut stores.images));
     let render_material = RenderMaterial::from_nif(&input.mesh.material);
-    let scene_mesh = source_scene_mesh(render_material, image.is_some());
-    let material = material_from_scene(&scene_mesh, std::slice::from_ref(&image));
+    let scene_mesh = SceneMesh::from_material(render_material, image.is_some());
+    let material = scene_mesh.world_material(std::slice::from_ref(&image));
     let material_handle = stores.materials.add(material);
     let world = snapshot.transform.multiply(&input.mesh.world);
     let vertices = Vertex::from_mesh_with_world(input.mesh, &world);

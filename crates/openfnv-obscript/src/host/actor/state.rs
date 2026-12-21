@@ -7,6 +7,48 @@ use super::super::super::error::ScriptError;
 use super::support::{condition_values, maximum_value, require_actor, target_is_actor};
 use super::{ActorStateEditHost, HostAdapter, PLAYER_REFERENCE};
 
+impl crate::state::SharedState {
+    /// Returns one reference's stored essential override when it has been set.
+    pub(crate) fn essential_override(&self, form: FormId) -> Option<bool> {
+        self.actors
+            .get(&form)
+            .and_then(|state| state.essential_override)
+    }
+
+    /// Stores one disposition override on an actor.
+    pub(crate) fn store_disposition(&mut self, form: FormId, target: FormId, value: i32) {
+        self.actors
+            .entry(form)
+            .or_default()
+            .dispositions
+            .insert(target, value);
+    }
+
+    /// Returns current actor-value layers for one actor value.
+    pub(crate) fn value_layers(
+        &self,
+        form: FormId,
+        value: ActorValue,
+    ) -> crate::actor_state::ActorValueLayers {
+        let state = self.actors.get(&form);
+        let base = state
+            .and_then(|state| state.values.get(&value.index()))
+            .and_then(|layers| layers.base);
+        let permanent = state
+            .map(|state| state.existing_layers(value).permanent)
+            .unwrap_or(0.0);
+        let damage = state
+            .map(|state| state.existing_layers(value).damage)
+            .unwrap_or(0.0);
+
+        crate::actor_state::ActorValueLayers {
+            base,
+            permanent,
+            damage,
+        }
+    }
+}
+
 impl ActorStateEditHost for HostAdapter<'_> {
     fn set_actor_base_essential(
         &mut self,

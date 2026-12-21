@@ -73,7 +73,7 @@ pub(crate) fn load_save(host: &mut SessionHost, path: &Path) -> Result<(), ()> {
 
 /// Number kept by an existing save slot, or the next free slot.
 pub(crate) fn slot_number(directory: &Path, path: &Path) -> u32 {
-    let entries = openfnv_save::list_saves(directory).unwrap_or_default();
+    let entries = openfnv_save::SaveEntry::list(directory).unwrap_or_default();
 
     entries
         .iter()

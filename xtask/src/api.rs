@@ -11,12 +11,28 @@ pub(crate) struct Violation {
     pub(crate) message: String,
 }
 
-/// Checks every item for OpenFNV color, role and unit rules.
-pub(crate) fn failures(file: &syn::File, test_support: bool) -> Vec<Violation> {
-    let mut violations = Vec::new();
-    visit_items(&file.items, test_support, &mut violations);
+/// Accumulates OpenFNV public API rule violations for one parsed file.
+pub(crate) struct ApiVisitor {
+    /// Violations found during traversal.
+    violations: Vec<Violation>,
+}
 
-    violations
+impl ApiVisitor {
+    /// Collects role, color and unit violations from one parsed file.
+    pub(crate) fn collect(file: &syn::File, test_support: bool) -> Self {
+        let mut visitor = Self {
+            violations: Vec::new(),
+        };
+
+        visit_items(&file.items, test_support, &mut visitor.violations);
+
+        visitor
+    }
+
+    /// Returns the collected violations.
+    pub(crate) fn into_violations(self) -> Vec<Violation> {
+        self.violations
+    }
 }
 
 /// Walks module items in source order.

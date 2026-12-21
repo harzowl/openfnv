@@ -19,11 +19,10 @@ mod state;
 mod tests;
 
 pub use error::{Result, SaveError};
-pub use file::{read_metadata, read_save, write_document};
+pub use file::write_document;
 pub use header::{Header, format_play_time, parse_play_time};
 pub use naming::{
-    SaveEntry, backup_path, file_name, list_saves, next_save_number, saves_directory,
-    scrubbed_name, sort_saves,
+    SaveEntry, backup_path, next_save_number, saves_directory, scrubbed_name, sort_saves,
 };
 pub use state::{
     ChangedGlobal, LoadedSave, Place, SaveCharacterState, SaveDocument, SaveInventoryState,

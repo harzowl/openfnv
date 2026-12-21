@@ -44,12 +44,12 @@ fn cell_id_of_library(
     Ok(cell_id)
 }
 
-impl DeferredCells {
+impl DeferredLoad {
     /// Indexes the library eagerly while recording per-cell payload ranges.
-    pub(crate) fn load_library(library: PluginLibrary, world: &mut World) -> Result<DeferredLoad> {
+    pub fn load_library(library: PluginLibrary, world: &mut World) -> Result<Self> {
         let _span = tracing::info_span!("load_plugins").entered();
         let plugin_count = library.len();
-        let mut deferred = Self::new(library);
+        let mut deferred = DeferredCells::new(library);
         let mut stats = LoadStats::default();
 
         for index in 0..plugin_count {
@@ -58,12 +58,7 @@ impl DeferredCells {
             for info in plugin.records() {
                 let id = resolve_library(deferred.library(), index, info.form_id)?;
                 let new_form = world.form(id).is_none();
-                crate::loader::Loader::add_form(
-                    &plugin,
-                    deferred.library().load_order(),
-                    world,
-                    info,
-                )?;
+                crate::loader::add_form(&plugin, deferred.library().load_order(), world, info)?;
 
                 if new_form {
                     deferred.note_form(id, index);
@@ -74,18 +69,20 @@ impl DeferredCells {
             deferred.scan_references(&plugin, index, world)?;
         }
 
-        crate::loader::Loader::log_stats(&stats);
+        stats.log_summary();
         tracing::info!(
             deferred_records = deferred.pending_records(),
             "cell payload deferred"
         );
 
-        Ok(DeferredLoad {
+        Ok(Self {
             cells: deferred,
             stats,
         })
     }
+}
 
+impl DeferredCells {
     /// Scans one plugin body's shared components and queues landscapes.
     fn scan_components(
         &mut self,
@@ -107,13 +104,7 @@ impl DeferredCells {
                         cell_id_of_library(plugin, &self.library, index, world, id, info.group)?;
                     self.record_landscape(index, *info, cell_id, id);
                 }
-                _ => crate::loader::Loader::load_component(
-                    plugin,
-                    self.library.load_order(),
-                    world,
-                    info,
-                    stats,
-                )?,
+                _ => stats.load_component(plugin, self.library.load_order(), world, info)?,
             }
         }
 
@@ -157,7 +148,7 @@ impl DeferredCells {
             records.push(*record);
         }
 
-        match decode_pending(&self.library, &records, &|| false)? {
+        match DecodedBatch::decode_pending(&self.library, &records, &|| false)? {
             Some(batch) => Ok(batch),
             None => Ok(DecodedBatch::default()),
         }
@@ -284,41 +275,44 @@ impl DeferredCells {
     }
 }
 
-/// Decodes a staged list of deferred records without mutating the world.
-///
-/// Checks cancellation between records so a superseded window stops occupying
-/// the worker thread instead of delaying the latest cell request.
-pub(super) fn decode_pending(
-    library: &openfnv_formats_esm::PluginLibrary,
-    pending: &[DeferredRecord],
-    cancelled: &dyn Fn() -> bool,
-) -> Result<Option<DecodedBatch>> {
-    let mut sources: Vec<Option<PluginRecordSource>> = (0..library.len()).map(|_| None).collect();
-    let _span = tracing::trace_span!(
-        "decode_cell_payload",
-        records = pending.len(),
-        references = tracing::field::Empty,
-        landscapes = tracing::field::Empty
-    )
-    .entered();
-    let mut batch = DecodedBatch::default();
+impl DecodedBatch {
+    /// Decodes a staged list of deferred records without mutating the world.
+    ///
+    /// Checks cancellation between records so a superseded window stops occupying
+    /// the worker thread instead of delaying the latest cell request.
+    pub(super) fn decode_pending(
+        library: &openfnv_formats_esm::PluginLibrary,
+        pending: &[DeferredRecord],
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Option<Self>> {
+        let mut sources: Vec<Option<PluginRecordSource>> =
+            (0..library.len()).map(|_| None).collect();
+        let _span = tracing::trace_span!(
+            "decode_cell_payload",
+            records = pending.len(),
+            references = tracing::field::Empty,
+            landscapes = tracing::field::Empty
+        )
+        .entered();
+        let mut batch = Self::default();
 
-    for record in pending {
-        if cancelled() {
-            return Ok(None);
+        for record in pending {
+            if cancelled() {
+                return Ok(None);
+            }
+
+            match decode_record(library, &mut sources, record)? {
+                DecodedRecord::Payload { payload } => batch.payloads.push(payload),
+                DecodedRecord::SkippedLandscape => batch.skipped_landscapes += 1,
+                DecodedRecord::SkippedReference => batch.skipped_references += 1,
+            }
         }
 
-        match decode_record(library, &mut sources, record)? {
-            DecodedRecord::Payload { payload } => batch.payloads.push(payload),
-            DecodedRecord::SkippedLandscape => batch.skipped_landscapes += 1,
-            DecodedRecord::SkippedReference => batch.skipped_references += 1,
-        }
+        _span.record("references", batch.references);
+        _span.record("landscapes", batch.landscapes);
+
+        Ok(Some(batch))
     }
-
-    _span.record("references", batch.references);
-    _span.record("landscapes", batch.landscapes);
-
-    Ok(Some(batch))
 }
 
 /// Result of decoding one staged deferred record.

@@ -6,32 +6,34 @@ use syn::Ident;
 
 use crate::model::{ArgKind, Command, CommandStatus};
 
-/// Builds the shared `CommandMetadata` implementation for one command.
-pub(crate) fn metadata_impl(command: &Command) -> TokenStream {
-    let name = &command.name;
-    let command_name = &command.command_name;
-    let alias = &command.alias;
-    let description = &command.description;
-    let documentation = &command.documentation;
-    let audit = &command.audit;
-    let owner = command.owner;
-    let status = status_tokens(&command.status);
-    let blocker = blocker_tokens(command, &command.status);
-    let arguments = argument_schema(command);
-    let parameters = parameter_schema(command);
+impl Command {
+    /// Builds the shared `CommandMetadata` implementation for this command.
+    pub(crate) fn metadata_impl(&self) -> TokenStream {
+        let name = &self.name;
+        let command_name = &self.command_name;
+        let alias = &self.alias;
+        let description = &self.description;
+        let documentation = &self.documentation;
+        let audit = &self.audit;
+        let owner = self.owner;
+        let status = status_tokens(&self.status);
+        let blocker = blocker_tokens(self, &self.status);
+        let arguments = argument_schema(self);
+        let parameters = parameter_schema(self);
 
-    quote! {
-        impl ::openfnv_obscript::__command_support::CommandMetadata for #name {
-            const NAME: &'static str = #command_name;
-            const ALIAS: &'static str = #alias;
-            const DESCRIPTION: &'static str = #description;
-            const DOCUMENTATION: &'static str = #documentation;
-            const STATUS: ::openfnv_obscript::__command_support::CommandStatus = #status;
-            const BLOCKER: Option<::openfnv_obscript::__command_support::CommandBlocker> = #blocker;
-            const AUDIT: &'static str = #audit;
-            const OWNER: bool = #owner;
-            const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] = &[#(#arguments),*];
-            const PARAMETERS: &'static [::openfnv_obscript::__command_support::CommandParameterDescriptor] = &[#(#parameters),*];
+        quote! {
+            impl ::openfnv_obscript::__command_support::CommandMetadata for #name {
+                const NAME: &'static str = #command_name;
+                const ALIAS: &'static str = #alias;
+                const DESCRIPTION: &'static str = #description;
+                const DOCUMENTATION: &'static str = #documentation;
+                const STATUS: ::openfnv_obscript::__command_support::CommandStatus = #status;
+                const BLOCKER: Option<::openfnv_obscript::__command_support::CommandBlocker> = #blocker;
+                const AUDIT: &'static str = #audit;
+                const OWNER: bool = #owner;
+                const ARGS: &'static [::openfnv_obscript::__command_support::CommandArgument] = &[#(#arguments),*];
+                const PARAMETERS: &'static [::openfnv_obscript::__command_support::CommandParameterDescriptor] = &[#(#parameters),*];
+            }
         }
     }
 }

@@ -33,10 +33,10 @@ pub(crate) use world::region;
 pub(crate) use world::static_record;
 pub(crate) use world::textures;
 
-use openfnv_core::{FormId, GameUnits, Position, Radians};
+use openfnv_core::{FormId, GameUnits, Position, Radians, TransformMatrix};
 use openfnv_formats_esm::Signature;
 
-use crate::bytes::{flag, text, u32_value};
+use crate::bytes::{flag, i32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{CNAM, DATA, EDID, FULL, INAM, NAMD, ONAM, PNAM, WNAM};
@@ -182,6 +182,21 @@ impl CellGrid {
             y: (position.y / size).floor() as i32,
         }
     }
+
+    /// Reads the two signed grid words from an `XCLC` payload.
+    ///
+    /// Retail files use eight-byte and twelve-byte forms; the last four bytes
+    /// of the longer form are not part of the grid.
+    pub(crate) fn decode(signature: Signature, data: &[u8]) -> Result<Self> {
+        if data.len() < 8 {
+            return Err(DataError::wrong_size(signature, data.len(), 8));
+        }
+
+        let x = i32_value(signature, data.get(..4).unwrap_or_default())?;
+        let y = i32_value(signature, data.get(4..8).unwrap_or_default())?;
+
+        Ok(Self { x, y })
+    }
 }
 
 /// A static collection: parts placed relative to a single reference.
@@ -238,6 +253,16 @@ pub struct CollectionPlacement {
 
     /// Uniform scale; `1.0` when the shorter placement omits it.
     pub scale: f32,
+}
+
+impl CollectionPlacement {
+    /// Builds this part's local column-vector transform relative to its collection reference.
+    ///
+    /// Angles are radians and uniform scale is applied before translation.
+    #[must_use]
+    pub fn local_transform(&self) -> TransformMatrix {
+        self.transform.pose_matrix(self.scale)
+    }
 }
 
 /// Reads every 28-byte placement, falling back to the 24-byte form.

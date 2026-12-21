@@ -181,9 +181,8 @@ fn spawn_title_page(panel: &mut ChildSpawnerCommands<'_>) {
 /// Builds the New Game confirmation prompt.
 fn spawn_new_game_confirm_page(panel: &mut ChildSpawnerCommands<'_>) {
     spawn_page(panel, Page::ConfirmNewGame, "New Game", |page| {
-        page.spawn(crate::ui::text(
+        page.spawn(crate::ui::UiText::body(
             "Are you sure you want to start a new game?",
-            16.0,
         ));
         spawn_button(page, "Yes", Action::ConfirmNewGame);
         spawn_button(page, "No", Action::CancelNewGame);
@@ -267,7 +266,7 @@ fn spawn_help_page(panel: &mut ChildSpawnerCommands<'_>) {
         ];
 
         for line in lines {
-            root.spawn(crate::ui::text(line, 16.0));
+            root.spawn(crate::ui::UiText::body(line));
         }
 
         spawn_button(root, "Back", Action::Back);
@@ -277,7 +276,7 @@ fn spawn_help_page(panel: &mut ChildSpawnerCommands<'_>) {
 /// Builds the quit confirmation page.
 fn spawn_quit_page(panel: &mut ChildSpawnerCommands<'_>) {
     spawn_page(panel, Page::Quit, "Quit", |root| {
-        root.spawn(crate::ui::text("Are you sure you want to quit?", 16.0));
+        root.spawn(crate::ui::UiText::body("Are you sure you want to quit?"));
         spawn_button(root, "Exit Game", Action::ExitGame);
         spawn_button(root, "Cancel", Action::Back);
     });
@@ -338,7 +337,7 @@ fn spawn_row(
             MenuButton { action, enabled },
         ))
         .with_children(|row| {
-            let mut text = crate::ui::text(label, font_size);
+            let mut text = crate::ui::UiText::new(label, font_size);
             text.color = TextColor(text_color);
             row.spawn(text);
         });

@@ -226,7 +226,7 @@ pub struct PrecipitationMesh {
 impl Nif {
     /// Parses precipitation particle systems reachable from the model roots.
     pub fn parse_precipitation_model(&self) -> Result<PrecipitationModel> {
-        parse::parse_model(self)
+        PrecipitationModel::parse(self)
     }
 }
 

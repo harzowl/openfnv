@@ -1,7 +1,6 @@
 //! Scene-node hierarchy capture for skeletons and animation.
 
 use crate::prelude::*;
-use crate::scene::data::node_matrix;
 
 /// One scene node in hierarchy order.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +47,7 @@ impl Nif {
         };
         let kind = checked.kind;
         let node = checked.node;
-        let local = node_matrix(kind, depth, &node.object);
+        let local = node.object.node_matrix(kind, depth);
         let world = parent_world.multiply(&local);
         let current = nodes.len();
 

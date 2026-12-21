@@ -359,7 +359,7 @@ pub(crate) fn retail_world() -> Option<World> {
     let plugins = openfnv_formats_esm::PluginSet::open([path]).expect("open plugin");
     let mut world = World::default();
 
-    openfnv_loader::Loader::load_set(&plugins, &mut world).expect("build world");
+    openfnv_loader::LoadStats::load_set(&plugins, &mut world).expect("build world");
 
     Some(world)
 }

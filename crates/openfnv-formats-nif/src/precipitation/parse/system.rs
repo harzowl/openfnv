@@ -8,7 +8,6 @@ use crate::prelude::*;
 use crate::scene::shape::MATERIAL_ENTRY_BYTES;
 
 use super::interpolator;
-use super::mesh;
 use super::modifier::{self, ParsedModifierKind, RawEmitter, RawGravity, RawShape};
 use super::walk::Graph;
 use super::{SystemCandidate, block_at, read_optional_refs};
@@ -19,60 +18,63 @@ const GRAVITY_STRENGTH_SCALE: f32 = 1.6;
 /// Particle generation used by generated precipitation geometry.
 const PARTICLE_GENERATION: u16 = 0;
 
-/// Parses one candidate particle system if it yields renderable geometry.
-pub(super) fn parse_system(
-    nif: &Nif,
-    graph: &Graph,
-    candidate: SystemCandidate,
-) -> Result<Option<PrecipitationSystem>> {
-    let block = block_at(nif, candidate.block)?;
-    let Some(kind) = nif.block_kind(block) else {
-        return Ok(None);
-    };
-    let prefix = nif.read_object_prefix(block)?;
-    let object = prefix.object;
-    let mut cursor = prefix.cursor;
-    let tail = read_system_tail(nif, &mut cursor)?;
-    let modifiers = collect_modifiers(nif, &tail.modifier_refs)?;
-    let Some(controller) = interpolator::first_emitter_controller(nif, object.controller)? else {
-        return Ok(None);
-    };
-    let Some(raw_emitter) =
-        emitter_for_controller(modifiers.emitters, controller.modifier.as_deref())
-    else {
-        return Ok(None);
-    };
-    let world = if tail.world_space {
-        PrecipitationTransform::scaled(candidate.world.scale)
-    } else {
-        candidate.world
-    };
-    let Some(emitter) = build_emitter(nif, graph, world, raw_emitter, controller.birth_rate)?
-    else {
-        return Ok(None);
-    };
-    let Some(template) = resolve_template(kind, modifiers.template) else {
-        return Ok(None);
-    };
-    let gravity = resolve_gravity(graph, world, modifiers.gravity);
-    let grow_fade = modifiers.grow_fade.map(grow_fade_for_generated_particles);
-    let texture = candidate
-        .material
-        .textures
-        .as_ref()
-        .and_then(|set| set.paths.iter().find(|path| !path.is_empty()).cloned());
+impl PrecipitationSystem {
+    /// Parses one candidate particle system if it yields renderable geometry.
+    pub(super) fn parse(
+        nif: &Nif,
+        graph: &Graph,
+        candidate: SystemCandidate,
+    ) -> Result<Option<Self>> {
+        let block = block_at(nif, candidate.block)?;
+        let Some(kind) = nif.block_kind(block) else {
+            return Ok(None);
+        };
+        let prefix = nif.read_object_prefix(block)?;
+        let object = prefix.object;
+        let mut cursor = prefix.cursor;
+        let tail = read_system_tail(nif, &mut cursor)?;
+        let modifiers = collect_modifiers(nif, &tail.modifier_refs)?;
+        let Some(controller) = interpolator::EmitterController::first(nif, object.controller)?
+        else {
+            return Ok(None);
+        };
+        let Some(raw_emitter) =
+            emitter_for_controller(modifiers.emitters, controller.modifier.as_deref())
+        else {
+            return Ok(None);
+        };
+        let world = if tail.world_space {
+            PrecipitationTransform::scaled(candidate.world.scale)
+        } else {
+            candidate.world
+        };
+        let Some(emitter) = build_emitter(nif, graph, world, raw_emitter, controller.birth_rate)?
+        else {
+            return Ok(None);
+        };
+        let Some(template) = resolve_template(kind, modifiers.template) else {
+            return Ok(None);
+        };
+        let gravity = resolve_gravity(graph, world, modifiers.gravity);
+        let grow_fade = modifiers.grow_fade.map(grow_fade_for_generated_particles);
+        let texture = candidate
+            .material
+            .textures
+            .as_ref()
+            .and_then(|set| set.paths.iter().find(|path| !path.is_empty()).cloned());
 
-    Ok(Some(PrecipitationSystem {
-        billboard: billboard_for_parent(candidate.parent_billboard),
-        texture,
-        emitter,
-        rotation_speed: modifiers.rotation_speed,
-        gravity,
-        grow_fade,
-        placement: world,
-        world_space: tail.world_space,
-        template,
-    }))
+        Ok(Some(Self {
+            billboard: billboard_for_parent(candidate.parent_billboard),
+            texture,
+            emitter,
+            rotation_speed: modifiers.rotation_speed,
+            gravity,
+            grow_fade,
+            placement: world,
+            world_space: tail.world_space,
+            template,
+        }))
+    }
 }
 
 /// Builds the emitter data and resolves its volume in system space.
@@ -186,7 +188,7 @@ fn collect_modifiers(nif: &Nif, refs: &[u32]) -> Result<CollectedModifiers> {
     let mut seen_mesh_update = false;
 
     for index in refs {
-        let Some(parsed) = modifier::parse_modifier(nif, *index)? else {
+        let Some(parsed) = modifier::ParsedModifier::parse(nif, *index)? else {
             continue;
         };
         let active = parsed.active;
@@ -300,7 +302,7 @@ fn mesh_from_refs(nif: &Nif, refs: &[u32]) -> Result<Option<PrecipitationMesh>> 
         return Ok(None);
     };
 
-    mesh::resolve_mesh(nif, *first, true)
+    PrecipitationMesh::resolve(nif, *first, true)
 }
 
 /// Finds the emitter modifier named by the first emitter controller.
@@ -399,7 +401,7 @@ fn resolve_mesh_volume(
     let Some(transform) = relative_transform(graph, system_world, Some(*first))? else {
         return Ok(None);
     };
-    let Some(geometry) = mesh::resolve_mesh(nif, *first, false)? else {
+    let Some(geometry) = PrecipitationMesh::resolve(nif, *first, false)? else {
         return Ok(None);
     };
 

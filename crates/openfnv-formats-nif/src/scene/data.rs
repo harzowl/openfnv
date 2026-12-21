@@ -208,7 +208,7 @@ impl Nif {
             let Some(node) = self.parse_node(block)? else {
                 return Ok(());
             };
-            let world = parent.multiply(&node_matrix(kind, depth, &node.object));
+            let world = parent.multiply(&node.object.node_matrix(kind, depth));
             let material =
                 self.record_object(index, world, &node.object, inherited, &mut matrices)?;
 
@@ -353,30 +353,9 @@ fn apply_property(material: &mut Material, property: Property) {
     }
 }
 
-/// Builds a column-vector transform matrix from NIF rows, translation and scale.
-///
-/// The file stores the rotation as three matrix rows that multiply a column
-/// vector. Keeping each row in place matches the engine; transposing turns
-/// ceiling-fan blades vertical and rotates room tiles.
-pub(crate) fn matrix_from_rotation(
-    rotation: RotationMatrix,
-    translation: Offset,
-    scale: f32,
-) -> TransformMatrix {
-    let row = |values: RotationRow, offset: f32| {
-        TransformRow::new(values.x * scale, values.y * scale, values.z * scale, offset)
-    };
-
-    TransformMatrix::from_rows(
-        row(rotation.first_row, translation.x),
-        row(rotation.second_row, translation.y),
-        row(rotation.third_row, translation.z),
-    )
-}
-
 /// Builds the object's translation-rotation-scale matrix in column form.
 fn object_matrix(object: &Object) -> TransformMatrix {
-    matrix_from_rotation(object.rotation, object.translation, object.scale)
+    TransformMatrix::from_rotation_scale(object.rotation, object.translation, object.scale)
 }
 
 /// Builds the object's translation and scale matrix without rotation.
@@ -402,16 +381,18 @@ fn is_editor_marker(name: Option<&str>) -> bool {
     })
 }
 
-/// Builds a node's local matrix.
-///
-/// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
-/// render transform. Applying it turns whole room tiles; keep its translation
-/// and scale instead.
-pub(crate) fn node_matrix(kind: BlockKind, depth: usize, object: &Object) -> TransformMatrix {
-    if depth == 0 && kind.root_ignores_rotation() {
-        object_translation_scale(object)
-    } else {
-        object_matrix(object)
+impl Object {
+    /// Builds a node's local scene matrix.
+    ///
+    /// A root `BSFadeNode` rotation is a bounding and coordinate marker, not a
+    /// render transform. Applying it turns whole room tiles; keep its translation
+    /// and scale instead.
+    pub(crate) fn node_matrix(&self, kind: BlockKind, depth: usize) -> TransformMatrix {
+        if depth == 0 && kind.root_ignores_rotation() {
+            object_translation_scale(self)
+        } else {
+            object_matrix(self)
+        }
     }
 }
 

@@ -106,7 +106,7 @@ impl ScriptRuntime {
 
         let base_essential =
             actor_support::actor_base(world, form).is_some_and(|base| base.is_essential());
-        let ref_essential = actor_support::essential_override(&self.shared, form).unwrap_or(false);
+        let ref_essential = self.shared.essential_override(form).unwrap_or(false);
 
         base_essential || ref_essential
     }
@@ -118,7 +118,7 @@ impl ScriptRuntime {
             return None;
         }
 
-        Some(actor_support::essential_override(&self.shared, form).unwrap_or(false))
+        Some(self.shared.essential_override(form).unwrap_or(false))
     }
 
     /// Counts dead references whose base matches an actor base form.

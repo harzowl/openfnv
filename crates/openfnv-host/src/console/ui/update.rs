@@ -7,7 +7,7 @@ use bevy::text::TextLayoutInfo;
 use bevy::ui::{ComputedNode, RelativeCursorPosition};
 
 use super::layout;
-use super::render_output::{self, OutputMarkerQuery};
+use super::render_output::OutputMarkerQuery;
 use super::scrollbar;
 use super::suggestions;
 use crate::console::ConsoleState;
@@ -121,8 +121,7 @@ pub(crate) fn update(
     let cell_width = observe_metrics(&queries.probe, &mut metrics);
     let line_height = metrics.line_height();
     sync_layout(&mut console, cell_width, line_height, &queries);
-    scrollbar::render(
-        &console,
+    console.render_scrollbar(
         &mut queries.nodes,
         &mut queries.scrollbar_thumbs,
         &queries.scrollbar_tracks,
@@ -151,8 +150,7 @@ fn render_dirty(
     let popup_revision = console.popup_revision();
 
     if force || rendered.output_revision != Some(output_revision) {
-        render_output::render_output(
-            console,
+        console.render_output(
             cell_width,
             line_height,
             &mut queries.nodes,
@@ -258,7 +256,7 @@ fn render_input(
     let cursor = console.input_cursor() as f32;
     let selection = console.input_selection();
     let gutter_width = cell_width * CONSOLE_GUTTER_COLUMNS;
-    let highlighted = highlight::spans(console.input());
+    let highlighted = highlight::InputSpans::parse(console.input());
 
     update_input_spans(spans, &highlighted);
     suggestions::render(

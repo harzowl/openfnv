@@ -13,6 +13,5 @@ mod pcm;
 #[cfg(test)]
 mod tests;
 
-pub use decode::{decode, decode_mp3, decode_ogg, decode_wav};
 pub use error::{AudioFormatError, Result};
 pub use pcm::{AudioFormat, PcmBuffer};

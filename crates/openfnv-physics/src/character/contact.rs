@@ -5,7 +5,7 @@ use rapier3d::parry::shape::TriMesh;
 use rapier3d::prelude::*;
 
 use crate::character::Character;
-use crate::character::triangle::closest_segment_triangle;
+use crate::character::triangle::SegmentTriangleClosest;
 use crate::world::PhysicsWorld;
 
 /// Maximum distinct contact planes kept for one move.
@@ -371,7 +371,7 @@ fn add_trimesh_contacts(
         }
 
         let triangle = trimesh.triangle(triangle_id);
-        let closest = closest_segment_triangle(start, end, &triangle);
+        let closest = SegmentTriangleClosest::closest(start, end, &triangle);
         let offset = closest.on_segment - closest.on_triangle;
         let distance = offset.length();
 

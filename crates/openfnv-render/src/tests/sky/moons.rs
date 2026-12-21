@@ -8,7 +8,7 @@ use openfnv_world::World;
 
 use crate::sky::celestial::moons::{
     FadeAngles, MOON_SHADOW_TEXTURE, MoonKind, MoonsLook, moon_phase, moon_position,
-    moon_shadow_visibility, moon_visibility, phase_texture,
+    moon_shadow_visibility, moon_visibility,
 };
 
 fn climate(flags: u8) -> Climate {
@@ -34,12 +34,12 @@ fn moon_phases_divide_days_and_skip_the_new_moon_texture() {
     assert_eq!(moon_phase(23, 3), 7);
     assert_eq!(moon_phase(24, 3), 0);
     assert_eq!(
-        phase_texture(MoonKind::Masser, 0),
+        MoonKind::Masser.phase_texture(0),
         Some("Textures\\Sky\\Masser_full.dds")
     );
-    assert_eq!(phase_texture(MoonKind::Masser, 4), None);
+    assert_eq!(MoonKind::Masser.phase_texture(4), None);
     assert_eq!(
-        phase_texture(MoonKind::Secunda, 7),
+        MoonKind::Secunda.phase_texture(7),
         Some("Textures\\Sky\\Secunda_three_wax.dds")
     );
 }

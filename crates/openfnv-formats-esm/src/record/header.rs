@@ -1,7 +1,10 @@
 //! The `TES4` header record and its subrecords.
 
+use std::io::Read;
+use std::path::Path;
+
 use crate::error::{EsmError, Result};
-use crate::record::bytes::{cstring, f32_le, signature, slice, u16_le, u32_le, u64_le};
+use crate::record::bytes::{cstring, f32_le, slice, u16_le, u32_le, u64_le};
 use crate::record::signature::{RecordFlags, Signature};
 use crate::record::subrecord::{SubrecordRef, Subrecords};
 
@@ -46,6 +49,58 @@ pub struct PluginHeader {
 }
 
 impl PluginHeader {
+    /// Reads only the `TES4` header record from a plugin file.
+    ///
+    /// Discovery needs the master flag and master list without keeping the
+    /// whole plugin bytes in memory.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let mut file = std::fs::File::open(path).map_err(|source| EsmError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let file_len = file
+            .metadata()
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?
+            .len();
+        let mut prefix = [0u8; HEADER_SIZE];
+        file.read_exact(&mut prefix)
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+
+        let data_size = u32_le(&prefix, 4)?;
+        let total = HEADER_SIZE
+            .checked_add(
+                usize::try_from(data_size)
+                    .map_err(|_| EsmError::record_overrun_at_start(data_size))?,
+            )
+            .ok_or(EsmError::record_overrun_at_start(data_size))?;
+
+        let total_len =
+            u64::try_from(total).map_err(|_| EsmError::record_overrun_at_start(data_size))?;
+
+        if total_len > file_len {
+            return Err(EsmError::record_overrun_at_start(data_size));
+        }
+
+        let mut header_bytes = vec![0u8; total];
+        header_bytes[..HEADER_SIZE].copy_from_slice(&prefix);
+        file.read_exact(&mut header_bytes[HEADER_SIZE..])
+            .map_err(|source| EsmError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+
+        let parsed = ParsedHeader::parse(&header_bytes)?;
+
+        Ok(parsed.header)
+    }
+
     /// Tests the `0x1` flag; a master is a base file other plugins may name in
     /// `MAST`.
     #[must_use]
@@ -92,57 +147,60 @@ pub(crate) struct ParsedHeader {
     pub(crate) body_start: usize,
 }
 
-/// Parses the first `TES4` record and returns the header and the index start.
-pub(crate) fn parse_header(bytes: &[u8]) -> Result<ParsedHeader> {
-    let signature = signature(bytes, 0)?;
+impl ParsedHeader {
+    /// Parses the first `TES4` record and returns the header and index start.
+    pub(crate) fn parse(bytes: &[u8]) -> Result<Self> {
+        let signature = Signature::read(bytes, 0)?;
 
-    if signature != Signature::TES4 {
-        return Err(EsmError::MissingHeader { signature });
+        if signature != Signature::TES4 {
+            return Err(EsmError::MissingHeader { signature });
+        }
+
+        let size = u32_le(bytes, 4)?;
+        let flags = RecordFlags::from_raw(u32_le(bytes, 8)?);
+
+        if flags.is_compressed() {
+            return Err(EsmError::CompressedHeader);
+        }
+
+        if flags.is_localized() {
+            return Err(EsmError::LocalizedUnsupported);
+        }
+
+        let data_len =
+            usize::try_from(size).map_err(|_| EsmError::record_overrun_at_start(size))?;
+        let header_end = HEADER_SIZE
+            .checked_add(data_len)
+            .ok_or(EsmError::record_overrun_at_start(size))?;
+
+        if header_end > bytes.len() {
+            return Err(EsmError::record_overrun_at_start(size));
+        }
+
+        let fields = header_subrecords(bytes, data_len)?;
+
+        if fields.version > MAX_PLUGIN_VERSION {
+            return Err(EsmError::VersionTooHigh {
+                version: fields.version,
+            });
+        }
+
+        Ok(Self {
+            header: PluginHeader {
+                flags,
+                version: fields.version,
+                record_count: fields.record_count,
+                next_object_id: fields.next_object_id,
+                revision: u32_le(bytes, 16)?,
+                form_version: u16_le(bytes, 20)?,
+                unknown: u16_le(bytes, 22)?,
+                author: fields.author,
+                description: fields.description,
+                masters: fields.masters,
+            },
+            body_start: header_end,
+        })
     }
-
-    let size = u32_le(bytes, 4)?;
-    let flags = RecordFlags::from_raw(u32_le(bytes, 8)?);
-
-    if flags.is_compressed() {
-        return Err(EsmError::CompressedHeader);
-    }
-
-    if flags.is_localized() {
-        return Err(EsmError::LocalizedUnsupported);
-    }
-
-    let data_len = usize::try_from(size).map_err(|_| EsmError::record_overrun_at_start(size))?;
-    let header_end = HEADER_SIZE
-        .checked_add(data_len)
-        .ok_or(EsmError::record_overrun_at_start(size))?;
-
-    if header_end > bytes.len() {
-        return Err(EsmError::record_overrun_at_start(size));
-    }
-
-    let fields = header_subrecords(bytes, data_len)?;
-
-    if fields.version > MAX_PLUGIN_VERSION {
-        return Err(EsmError::VersionTooHigh {
-            version: fields.version,
-        });
-    }
-
-    Ok(ParsedHeader {
-        header: PluginHeader {
-            flags,
-            version: fields.version,
-            record_count: fields.record_count,
-            next_object_id: fields.next_object_id,
-            revision: u32_le(bytes, 16)?,
-            form_version: u16_le(bytes, 20)?,
-            unknown: u16_le(bytes, 22)?,
-            author: fields.author,
-            description: fields.description,
-            masters: fields.masters,
-        },
-        body_start: header_end,
-    })
 }
 
 /// The subrecord fields collected from the `TES4` record.

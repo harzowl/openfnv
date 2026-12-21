@@ -12,32 +12,30 @@ pub(crate) struct LodScene {
     pub(crate) scene: Scene,
 }
 
-/// Reads and parses one LOD NIF, returning its raw blocks and scene.
-pub(crate) fn load_lod_scene(
-    assets: &AssetSource,
-    model_path: &str,
-    kind: &str,
-) -> Option<LodScene> {
-    let bytes = assets.read_model(model_path).or_else(|| {
-        tracing::warn!(model = model_path, kind, "lod model missing");
+impl LodScene {
+    /// Reads and parses one LOD NIF, returning its raw blocks and scene.
+    pub(crate) fn load(assets: &AssetSource, model_path: &str, kind: &str) -> Option<Self> {
+        let bytes = assets.read_model(model_path).or_else(|| {
+            tracing::warn!(model = model_path, kind, "lod model missing");
 
-        None
-    })?;
-    let nif = Nif::from_shared_bytes(bytes)
-        .map_err(|error| {
-            tracing::warn!(model = model_path, kind, %error, "lod nif parse failed");
+            None
+        })?;
+        let nif = Nif::from_shared_bytes(bytes)
+            .map_err(|error| {
+                tracing::warn!(model = model_path, kind, %error, "lod nif parse failed");
 
-            error
-        })
-        .ok()?;
-    let scene = nif
-        .build_scene()
-        .map_err(|error| {
-            tracing::warn!(model = model_path, kind, %error, "lod scene failed");
+                error
+            })
+            .ok()?;
+        let scene = nif
+            .build_scene()
+            .map_err(|error| {
+                tracing::warn!(model = model_path, kind, %error, "lod scene failed");
 
-            error
-        })
-        .ok()?;
+                error
+            })
+            .ok()?;
 
-    Some(LodScene { nif, scene })
+        Some(Self { nif, scene })
+    }
 }

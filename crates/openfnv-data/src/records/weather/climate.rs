@@ -103,7 +103,7 @@ impl Climate {
                     });
                 }
                 WLST => {
-                    let entries = weather_entries(signature, data)?;
+                    let entries = ClimateWeather::decode_entries(signature, data)?;
 
                     if !entries.is_empty() {
                         climate.weathers = entries;
@@ -117,24 +117,26 @@ impl Climate {
     }
 }
 
-/// Reads weather chance entries shared by climate and region lists.
-pub(crate) fn weather_entries(signature: Signature, data: &[u8]) -> Result<Vec<ClimateWeather>> {
-    let mut entries = Vec::with_capacity(data.len() / 12);
+impl ClimateWeather {
+    /// Reads weather chance entries shared by climate and region lists.
+    pub(crate) fn decode_entries(signature: Signature, data: &[u8]) -> Result<Vec<Self>> {
+        let mut entries = Vec::with_capacity(data.len() / 12);
 
-    for entry in data.as_chunks::<12>().0 {
-        let weather = crate::bytes::u32_value(signature, &entry[..4])?;
-        let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
-        let global = crate::bytes::u32_value(signature, &entry[8..12])?;
+        for entry in data.as_chunks::<12>().0 {
+            let weather = crate::bytes::u32_value(signature, &entry[..4])?;
+            let chance = crate::bytes::u32_value(signature, &entry[4..8])?;
+            let global = crate::bytes::u32_value(signature, &entry[8..12])?;
 
-        entries.push(ClimateWeather {
-            weather: FormId::from_raw(weather),
-            chance,
-            global: (global != 0).then(|| FormId::from_raw(global)),
-        });
+            entries.push(Self {
+                weather: FormId::from_raw(weather),
+                chance,
+                global: (global != 0).then(|| FormId::from_raw(global)),
+            });
+        }
+
+        entries.reverse();
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.chance));
+
+        Ok(entries)
     }
-
-    entries.reverse();
-    entries.sort_by_key(|entry| std::cmp::Reverse(entry.chance));
-
-    Ok(entries)
 }

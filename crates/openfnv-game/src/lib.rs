@@ -26,11 +26,8 @@ pub use session::{
     AppearanceModal, DialogueCameraView, DialogueLineView, DialogueTopicChoice, DialogueVoiceAsset,
     Input, LipError, LipSync, LipWeights, MessageModal, MouseMotion, NameModal, OpeningModal,
     PhonemeChannel, Pose, Session, SpecialModal, TagsModal, TraitsModal, eye_color_label,
-    face_preset_label, hair_style_label, mouse_look, race_label, sex_label, skin_tone_label,
-    special_attribute, special_label,
+    face_preset_label, hair_style_label, race_label, sex_label, skin_tone_label, special_attribute,
+    special_label,
 };
-pub use session::{
-    TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot, add_window_terrain,
-    add_window_terrain_snapshot, snapshot_window_terrain,
-};
+pub use session::{TerrainAddStats, TerrainCellSnapshot, TerrainWindowSnapshot};
 pub use startup::StartupWorld;

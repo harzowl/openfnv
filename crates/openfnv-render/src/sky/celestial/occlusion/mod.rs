@@ -11,7 +11,7 @@ mod gpu;
 mod query;
 mod tracker;
 
-pub(crate) use query::{SunOcclusionState, sun_query_matrix};
+pub(crate) use query::SunOcclusionState;
 
 use std::sync::{Arc, Mutex};
 

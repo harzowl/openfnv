@@ -14,11 +14,10 @@ use std::sync::Mutex;
 
 use flate2::read::ZlibDecoder;
 
-use crate::archive::hash::path_hashes;
 use crate::archive::header::Header;
-use crate::archive::parse::{ParsedArchive, parse};
+use crate::archive::parse::ParsedArchive;
 use crate::archive::path::ArchivePath;
-use crate::error::{BsaError, invalid};
+use crate::error::BsaError;
 
 /// Bytes in the four-byte little-endian uncompressed size before each
 /// compressed payload's zlib stream.
@@ -121,7 +120,7 @@ impl Archive {
     /// Parses the header and record tables and builds the archive's index.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, BsaError> {
         let path = path.as_ref().to_path_buf();
-        let parsed = parse(&path)?;
+        let parsed = ParsedArchive::parse(&path)?;
         let entries = build_entries(&parsed);
         let file = File::open(&path).map_err(|source| BsaError::Io {
             path: path.clone(),
@@ -159,7 +158,7 @@ impl Archive {
     /// Finds an entry, verifying stored names when the archive has them.
     #[must_use]
     pub fn find(&self, path: &ArchivePath) -> Option<&Entry> {
-        let key = path_hashes(path)?;
+        let key = PathKey::from_path(path)?;
         let candidates = self.entries.get(&key)?;
         let mut unnamed = None;
 
@@ -197,7 +196,7 @@ impl Archive {
         let mut file = self
             .file
             .lock()
-            .map_err(|_| invalid(&self.path, "archive file lock poisoned"))?;
+            .map_err(|_| BsaError::invalid(&self.path, "archive file lock poisoned"))?;
         let file_len = file
             .metadata()
             .map_err(|source| BsaError::Io {
@@ -211,7 +210,10 @@ impl Archive {
             .saturating_add(u64::from(entry.payload_size))
             > file_len
         {
-            return Err(invalid(&self.path, "file data runs past end of archive"));
+            return Err(BsaError::invalid(
+                &self.path,
+                "file data runs past end of archive",
+            ));
         }
 
         let mut payload = vec![0u8; entry.payload_size as usize];
@@ -236,7 +238,7 @@ impl Archive {
         let mut file = self
             .file
             .lock()
-            .map_err(|_| invalid(&self.path, "archive file lock poisoned"))?;
+            .map_err(|_| BsaError::invalid(&self.path, "archive file lock poisoned"))?;
         let mut bytes = [0u8; 4];
         self.read_at(&mut file, entry.payload_offset, &mut bytes)?;
 
@@ -357,7 +359,7 @@ fn build_entries(parsed: &ParsedArchive) -> HashMap<PathKey, Vec<Entry>> {
 /// Inflates one compressed payload and checks its declared size.
 fn decompress(path: &Path, payload: &[u8]) -> Result<Vec<u8>, BsaError> {
     let Some((size_bytes, compressed)) = payload.split_first_chunk::<4>() else {
-        return Err(invalid(path, "compressed record is too small"));
+        return Err(BsaError::invalid(path, "compressed record is too small"));
     };
 
     let expected = u64::from(u32::from_le_bytes(*size_bytes));

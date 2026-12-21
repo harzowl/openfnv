@@ -10,7 +10,7 @@ use crate::vertex::Vertex;
 mod layers;
 pub(crate) mod material;
 
-use layers::resolve_cell_layers;
+use layers::TerrainLayerStack;
 pub(crate) use layers::{QuadrantSource, TerrainBoundarySnapshot};
 
 /// Landscape texture repeats across one cell edge.
@@ -53,48 +53,49 @@ impl TerrainMesh {
 
         self.weights.get(vertex * layer_count + layer).copied()
     }
-}
 
-/// Builds one mesh per quadrant for a landscape in an exterior cell.
-///
-/// `grid_x` and `grid_y` locate the cell on the exterior grid. Returns an
-/// empty list when the landscape has no heights.
-#[must_use]
-pub fn terrain_meshes(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<TerrainMesh> {
-    terrain_meshes_resolved(landscape, grid_x, grid_y, &BTreeMap::new(), None)
-}
+    /// Builds one mesh per quadrant for a landscape in an exterior cell.
+    ///
+    /// `grid_x` and `grid_y` locate the cell on the exterior grid. Returns an
+    /// empty list when the landscape has no heights.
+    #[must_use]
+    pub fn for_landscape(landscape: &Landscape, grid_x: i32, grid_y: i32) -> Vec<Self> {
+        Self::for_landscape_resolved(landscape, grid_x, grid_y, &BTreeMap::new(), None)
+    }
 
-/// Builds terrain quadrants with resolved textures and shared boundary owners.
-#[must_use]
-pub(crate) fn terrain_meshes_resolved(
-    landscape: &Landscape,
-    grid_x: i32,
-    grid_y: i32,
-    texture_paths: &BTreeMap<FormId, String>,
-    boundary: Option<&TerrainBoundarySnapshot>,
-) -> Vec<TerrainMesh> {
-    let Some(heights) = landscape.heights.as_ref() else {
-        return Vec::new();
-    };
-    let cell_size = CellGrid::world_size().value();
-    let origin = Position::from_xy(grid_x as f32 * cell_size, grid_y as f32 * cell_size);
-    let stacks = resolve_cell_layers(landscape, grid_x, grid_y, texture_paths, boundary);
+    /// Builds terrain quadrants with resolved textures and shared boundary owners.
+    #[must_use]
+    pub(crate) fn for_landscape_resolved(
+        landscape: &Landscape,
+        grid_x: i32,
+        grid_y: i32,
+        texture_paths: &BTreeMap<FormId, String>,
+        boundary: Option<&TerrainBoundarySnapshot>,
+    ) -> Vec<Self> {
+        let Some(heights) = landscape.heights.as_ref() else {
+            return Vec::new();
+        };
+        let cell_size = CellGrid::world_size().value();
+        let origin = Position::from_xy(grid_x as f32 * cell_size, grid_y as f32 * cell_size);
+        let stacks =
+            TerrainLayerStack::resolve_cell(landscape, grid_x, grid_y, texture_paths, boundary);
 
-    Quadrant::ALL
-        .into_iter()
-        .zip(stacks)
-        .map(|(quadrant, stack)| {
-            build_quadrant(
-                heights,
-                landscape.normals.as_ref(),
-                landscape.colors.as_ref(),
-                origin,
-                quadrant,
-                stack.layers,
-                stack.weights,
-            )
-        })
-        .collect()
+        Quadrant::ALL
+            .into_iter()
+            .zip(stacks)
+            .map(|(quadrant, stack)| {
+                build_quadrant(
+                    heights,
+                    landscape.normals.as_ref(),
+                    landscape.colors.as_ref(),
+                    origin,
+                    quadrant,
+                    stack.layers,
+                    stack.weights,
+                )
+            })
+            .collect()
+    }
 }
 
 /// Builds one quadrant mesh, taking missing normals and colours from defaults.

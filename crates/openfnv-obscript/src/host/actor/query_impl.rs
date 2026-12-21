@@ -8,7 +8,7 @@ use super::super::super::error::ScriptError;
 use super::query_support::actor_is_female;
 use super::support::{
     actor_base, actor_level_for, base_with_override, both_actors, current_value, dead_count_value,
-    essential_override, is_dead as actor_is_dead, percentage, permanent_value, require_actor,
+    is_dead as actor_is_dead, percentage, permanent_value, require_actor,
 };
 use super::{ActorQueryHost, HostAdapter, PLAYER_REFERENCE};
 
@@ -141,7 +141,7 @@ impl ActorQueryHost for HostAdapter<'_> {
         }
 
         let base_essential = actor_base(self.world, form).is_some_and(|base| base.is_essential());
-        let ref_essential = essential_override(self.shared, form).unwrap_or(false);
+        let ref_essential = self.shared.essential_override(form).unwrap_or(false);
 
         Ok(base_essential || ref_essential)
     }
@@ -151,7 +151,9 @@ impl ActorQueryHost for HostAdapter<'_> {
             return Ok(false);
         }
 
-        Ok(essential_override(self.shared, form).unwrap_or(false))
+        let essential = self.shared.essential_override(form).unwrap_or(false);
+
+        Ok(essential)
     }
 
     fn is_dead(&self, form: FormId) -> Result<bool, ScriptError> {

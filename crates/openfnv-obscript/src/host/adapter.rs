@@ -8,7 +8,7 @@ use super::super::error::ScriptError;
 use super::super::state::{
     QueuedMove, RemoteVariableKey, SharedState, TimeMultiplierAction, WeatherAction,
 };
-use super::adapter_helpers::{effective_scale, moved_transform, perform_move, update_transform};
+use super::adapter_helpers::{effective_scale, moved_transform, perform_move};
 use super::{PLAYER_REFERENCE, ScriptAngles, ScriptCoreHost, ScriptView};
 
 pub(super) use super::adapter_helpers::effective_transform;
@@ -284,7 +284,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
     ) -> Result<(), ScriptError> {
         let value = value.value();
 
-        update_transform(self, form, |transform| match axis {
+        self.update_transform(form, |transform| match axis {
             b'X' => transform.position.x = value,
             b'Y' => transform.position.y = value,
             b'Z' => transform.position.z = value,
@@ -300,7 +300,7 @@ impl ScriptCoreHost for HostAdapter<'_> {
     ) -> Result<(), ScriptError> {
         let radians = (f64::from(value.value()) / DEGREES_PER_RADIAN) as f32;
 
-        update_transform(self, form, |transform| match axis {
+        self.update_transform(form, |transform| match axis {
             b'X' => transform.rotation.pitch = radians,
             b'Y' => transform.rotation.roll = radians,
             b'Z' => transform.rotation.yaw = radians,

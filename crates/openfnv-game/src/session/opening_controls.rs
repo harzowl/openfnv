@@ -3,7 +3,7 @@
 use openfnv_core::FormId;
 
 use super::Session;
-use super::opening_ui::{FormOption, OpeningModal, appearance_options};
+use super::opening_ui::{AppearanceChoices, FormOption, OpeningModal};
 use crate::character::{Appearance, CharacterSheet, Sex};
 
 impl Session {
@@ -50,7 +50,7 @@ impl Session {
 
     /// Loads hair and eye options for one race and repairs invalid selections.
     fn refresh_appearance_options(&mut self, race: FormId) {
-        let choices = self.with_world(|world| appearance_options(world, race));
+        let choices = self.with_world(|world| AppearanceChoices::from_world(world, race));
 
         if let Some(OpeningModal::Appearance { modal }) = self.opening_ui.modal.as_mut() {
             modal.hair_styles = choices.hair_styles;

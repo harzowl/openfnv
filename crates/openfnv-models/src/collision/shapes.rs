@@ -57,24 +57,21 @@ pub struct LocalCollider {
 }
 
 /// Local body transforms and shapes, cached per parsed model.
-pub type LocalColliders = Vec<LocalCollider>;
-
-/// Applies a matrix to every vertex, returning a new list.
-pub(crate) fn transform_vertices(vertices: &[Position], matrix: &TransformMatrix) -> Vec<Position> {
-    vertices
-        .iter()
-        .map(|vertex| matrix.transform_point(*vertex))
-        .collect()
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LocalColliders {
+    /// Colliders in NIF traversal order.
+    colliders: Vec<LocalCollider>,
 }
 
-/// Extracts the collision shapes of one parsed NIF in NIF space.
-///
-/// Boxes become convex hulls; spheres and capsules keep their analytic
-/// primitives their Havok shapes represent. Returns `None` when collision
-/// traversal fails so a bad model does not fail the whole scene.
-pub(crate) fn colliders_from_nif(nif: &Nif) -> Option<LocalColliders> {
-    Some(
-        nif.collision_bodies()
+impl LocalColliders {
+    /// Extracts the collision shapes of one parsed NIF in NIF space.
+    ///
+    /// Boxes become convex hulls; spheres and capsules keep their analytic
+    /// primitives their Havok shapes represent. Returns `None` when collision
+    /// traversal fails so a bad model does not fail the whole scene.
+    pub(crate) fn from_nif(nif: &Nif) -> Option<Self> {
+        let colliders = nif
+            .collision_bodies()
             .ok()?
             .into_iter()
             .map(|body| {
@@ -114,8 +111,15 @@ pub(crate) fn colliders_from_nif(nif: &Nif) -> Option<LocalColliders> {
 
                 LocalCollider { transform, shape }
             })
-            .collect(),
-    )
+            .collect();
+
+        Some(Self { colliders })
+    }
+
+    /// Returns the colliders in NIF traversal order.
+    pub fn as_slice(&self) -> &[LocalCollider] {
+        &self.colliders
+    }
 }
 
 /// Scales one Havok-space point to game units.

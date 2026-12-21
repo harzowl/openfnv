@@ -8,7 +8,7 @@ use openfnv_obscript::{CommandArgument, CommandParameterKind, command_arguments}
 
 use super::text::{char_len, char_slice};
 use super::types::{ActorValueName, Axis, GlobalName};
-use catalog::{CommandSource, CommandSpec, catalog, find_spec};
+use catalog::{CommandSource, CommandSpec, catalog};
 
 /// Maximum candidate rows shown in the suggestion popup at once.
 pub(crate) const MAX_SUGGESTION_ROWS: usize = 8;
@@ -58,6 +58,52 @@ pub struct CompletionPopup {
 }
 
 impl CompletionHint {
+    /// Returns the hint and candidates for the token containing or preceding
+    /// `cursor`.
+    pub fn for_input(input: &str, cursor: usize) -> Option<Self> {
+        if input.trim().is_empty() {
+            return None;
+        }
+
+        let cursor = cursor.min(char_len(input));
+        let tokens = input_tokens(input);
+        let current = tokens
+            .iter()
+            .position(|token| cursor >= token.start && cursor <= token.end);
+        let (token_index, range, prefix) = match current {
+            Some(index) => {
+                let token = &tokens[index];
+
+                (
+                    index,
+                    token.start..token.end,
+                    char_slice(input, token.start..cursor),
+                )
+            }
+            None => {
+                let index = tokens
+                    .iter()
+                    .take_while(|token| token.end <= cursor)
+                    .count();
+
+                (index, cursor..cursor, String::new())
+            }
+        };
+
+        if token_index == 0 {
+            return Some(command_hint(&prefix, range));
+        }
+
+        let command_token = tokens.first()?;
+
+        Some(argument_completion(
+            &command_token.text,
+            token_index - 1,
+            &prefix,
+            range,
+        ))
+    }
+
     /// Converts a fresh hint into popup content with its first row selected.
     pub fn popup(self) -> CompletionPopup {
         CompletionPopup {
@@ -112,51 +158,6 @@ impl CompletionCycle {
     }
 }
 
-/// Returns the hint and candidates for the token containing or preceding `cursor`.
-pub fn hint_for(input: &str, cursor: usize) -> Option<CompletionHint> {
-    if input.trim().is_empty() {
-        return None;
-    }
-
-    let cursor = cursor.min(char_len(input));
-    let tokens = input_tokens(input);
-    let current = tokens
-        .iter()
-        .position(|token| cursor >= token.start && cursor <= token.end);
-    let (token_index, range, prefix) = match current {
-        Some(index) => {
-            let token = &tokens[index];
-
-            (
-                index,
-                token.start..token.end,
-                char_slice(input, token.start..cursor),
-            )
-        }
-        None => {
-            let index = tokens
-                .iter()
-                .take_while(|token| token.end <= cursor)
-                .count();
-
-            (index, cursor..cursor, String::new())
-        }
-    };
-
-    if token_index == 0 {
-        return Some(command_hint(&prefix, range));
-    }
-
-    let command_token = tokens.first()?;
-
-    Some(argument_completion(
-        &command_token.text,
-        token_index - 1,
-        &prefix,
-        range,
-    ))
-}
-
 /// Builds command-name completion candidates and hint text.
 fn command_hint(prefix: &str, range: Range<usize>) -> CompletionHint {
     let parts = split_command_prefix(prefix);
@@ -206,7 +207,7 @@ fn argument_completion(
         range,
         command_token: false,
     };
-    let Some(spec) = find_spec(command_name) else {
+    let Some(spec) = CommandSpec::find(command_name) else {
         return no_hint(range);
     };
 

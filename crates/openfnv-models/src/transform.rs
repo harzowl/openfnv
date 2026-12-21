@@ -1,66 +1,8 @@
-//! Reference transforms for placed models.
+//! Borrowed mesh placements under placed references.
 
-use openfnv_core::{RotationMatrix, RotationRow, TransformMatrix, TransformRow};
-use openfnv_data::{CollectionPlacement, Reference, Rotation, Transform};
+use openfnv_core::TransformMatrix;
+use openfnv_data::Reference;
 use openfnv_formats_nif::{Mesh, Scene};
-
-/// Multiplies two column-vector 4x4 matrices stored row-major.
-#[must_use]
-pub fn multiply(left: &TransformMatrix, right: &TransformMatrix) -> TransformMatrix {
-    left.multiply(right)
-}
-
-/// Builds the column-vector transform of a placed reference.
-///
-/// Angles are radians. The original `NiRotationMatrix::FromEulerAnglesXYZ` builds
-/// clockwise axis matrices from the positive angles and composes them in
-/// X * Y * Z order. Scale is uniform and is applied before translation.
-#[must_use]
-pub fn reference_transform(reference: &Reference) -> TransformMatrix {
-    pose_transform(reference.transform, reference.scale)
-}
-
-/// Builds a collection part's local transform, relative to its collection reference.
-#[must_use]
-pub fn placement_transform(placement: &CollectionPlacement) -> TransformMatrix {
-    pose_transform(placement.transform, placement.scale)
-}
-
-/// Builds the 3 by 3 column-vector rotation of an Euler pose.
-///
-/// It follows the same clockwise X, Y, Z composition as [`reference_transform`].
-pub fn pose_rotation(rotation: Rotation) -> RotationMatrix {
-    let (sx, cx) = rotation.pitch.sin_cos();
-    let (sy, cy) = rotation.roll.sin_cos();
-    let (sz, cz) = rotation.yaw.sin_cos();
-
-    RotationMatrix::new(
-        RotationRow::new(cy * cz, cy * sz, -sy),
-        RotationRow::new(cx * -sz + sx * sy * cz, cx * cz + sx * sy * sz, sx * cy),
-        RotationRow::new(sx * sz + cx * sy * cz, -sx * cz + cx * sy * sz, cx * cy),
-    )
-}
-
-/// Builds the column-vector transform of a pose and uniform scale.
-fn pose_transform(transform: Transform, scale: f32) -> TransformMatrix {
-    let rotation = pose_rotation(transform.rotation);
-
-    TransformMatrix::from_rows(
-        scaled_row(rotation.first_row, scale, transform.position.x),
-        scaled_row(rotation.second_row, scale, transform.position.y),
-        scaled_row(rotation.third_row, scale, transform.position.z),
-    )
-}
-
-/// Scales one rotation row and appends its translation component.
-fn scaled_row(values: RotationRow, scale: f32, translation: f32) -> TransformRow {
-    TransformRow::new(
-        values.x * scale,
-        values.y * scale,
-        values.z * scale,
-        translation,
-    )
-}
 
 /// One mesh placement borrowing its source geometry.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,30 +14,29 @@ pub struct PlacedMesh<'a> {
     pub world: TransformMatrix,
 }
 
-/// Composes a mesh's world matrix with `transform` without cloning geometry.
-#[must_use]
-pub fn place_mesh<'a>(mesh: &'a Mesh, transform: &TransformMatrix) -> PlacedMesh<'a> {
-    PlacedMesh {
-        mesh,
-        world: transform.multiply(&mesh.world),
+impl<'a> PlacedMesh<'a> {
+    /// Composes a mesh's world matrix with `transform` without cloning geometry.
+    #[must_use]
+    pub fn place(mesh: &'a Mesh, transform: &TransformMatrix) -> Self {
+        Self {
+            mesh,
+            world: transform.multiply(&mesh.world),
+        }
     }
-}
 
-/// Places every mesh of a NIF scene using the reference's own pose.
-#[must_use]
-pub fn place_scene<'a>(scene: &'a Scene, reference: &Reference) -> Vec<PlacedMesh<'a>> {
-    place_scene_with_transform(scene, &reference_transform(reference))
-}
+    /// Places every mesh of a NIF scene using the reference's own pose.
+    #[must_use]
+    pub fn from_scene(scene: &'a Scene, reference: &Reference) -> Vec<Self> {
+        Self::from_scene_with_transform(scene, &reference.world_transform())
+    }
 
-/// Places every mesh of a NIF scene with one already-composed world transform.
-#[must_use]
-pub fn place_scene_with_transform<'a>(
-    scene: &'a Scene,
-    transform: &TransformMatrix,
-) -> Vec<PlacedMesh<'a>> {
-    scene
-        .meshes
-        .iter()
-        .map(|mesh| place_mesh(mesh, transform))
-        .collect()
+    /// Places every mesh of a NIF scene with one already-composed world transform.
+    #[must_use]
+    pub fn from_scene_with_transform(scene: &'a Scene, transform: &TransformMatrix) -> Vec<Self> {
+        scene
+            .meshes
+            .iter()
+            .map(|mesh| Self::place(mesh, transform))
+            .collect()
+    }
 }

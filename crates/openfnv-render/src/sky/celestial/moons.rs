@@ -195,7 +195,7 @@ fn resolve_one(
 
     MoonLook {
         kind,
-        texture: phase_texture(kind, phase),
+        texture: kind.phase_texture(phase),
         shadow_texture: MOON_SHADOW_TEXTURE,
         position,
         size: settings.size,
@@ -254,26 +254,28 @@ pub(crate) fn moon_phase(days_passed: u32, phase_days: u8) -> usize {
     ((days_passed % (days * 8)) / days) as usize
 }
 
-/// Returns the phase texture path, or `None` for the new-moon phase.
-#[must_use]
-pub(crate) fn phase_texture(kind: MoonKind, phase: usize) -> Option<&'static str> {
-    match (kind, phase) {
-        (MoonKind::Masser, 0) => Some("Textures\\Sky\\Masser_full.dds"),
-        (MoonKind::Masser, 1) => Some("Textures\\Sky\\Masser_three_wan.dds"),
-        (MoonKind::Masser, 2) => Some("Textures\\Sky\\Masser_half_wan.dds"),
-        (MoonKind::Masser, 3) => Some("Textures\\Sky\\Masser_one_wan.dds"),
-        (MoonKind::Masser, 4) => None,
-        (MoonKind::Masser, 5) => Some("Textures\\Sky\\Masser_one_wax.dds"),
-        (MoonKind::Masser, 6) => Some("Textures\\Sky\\Masser_half_wax.dds"),
-        (MoonKind::Masser, _) => Some("Textures\\Sky\\Masser_three_wax.dds"),
-        (MoonKind::Secunda, 0) => Some("Textures\\Sky\\Secunda_full.dds"),
-        (MoonKind::Secunda, 1) => Some("Textures\\Sky\\Secunda_three_wan.dds"),
-        (MoonKind::Secunda, 2) => Some("Textures\\Sky\\Secunda_half_wan.dds"),
-        (MoonKind::Secunda, 3) => Some("Textures\\Sky\\Secunda_one_wan.dds"),
-        (MoonKind::Secunda, 4) => None,
-        (MoonKind::Secunda, 5) => Some("Textures\\Sky\\Secunda_one_wax.dds"),
-        (MoonKind::Secunda, 6) => Some("Textures\\Sky\\Secunda_half_wax.dds"),
-        (MoonKind::Secunda, _) => Some("Textures\\Sky\\Secunda_three_wax.dds"),
+impl MoonKind {
+    /// Returns the phase texture path, or `None` for the new-moon phase.
+    #[must_use]
+    pub(crate) fn phase_texture(self, phase: usize) -> Option<&'static str> {
+        match (self, phase) {
+            (Self::Masser, 0) => Some("Textures\\Sky\\Masser_full.dds"),
+            (Self::Masser, 1) => Some("Textures\\Sky\\Masser_three_wan.dds"),
+            (Self::Masser, 2) => Some("Textures\\Sky\\Masser_half_wan.dds"),
+            (Self::Masser, 3) => Some("Textures\\Sky\\Masser_one_wan.dds"),
+            (Self::Masser, 4) => None,
+            (Self::Masser, 5) => Some("Textures\\Sky\\Masser_one_wax.dds"),
+            (Self::Masser, 6) => Some("Textures\\Sky\\Masser_half_wax.dds"),
+            (Self::Masser, _) => Some("Textures\\Sky\\Masser_three_wax.dds"),
+            (Self::Secunda, 0) => Some("Textures\\Sky\\Secunda_full.dds"),
+            (Self::Secunda, 1) => Some("Textures\\Sky\\Secunda_three_wan.dds"),
+            (Self::Secunda, 2) => Some("Textures\\Sky\\Secunda_half_wan.dds"),
+            (Self::Secunda, 3) => Some("Textures\\Sky\\Secunda_one_wan.dds"),
+            (Self::Secunda, 4) => None,
+            (Self::Secunda, 5) => Some("Textures\\Sky\\Secunda_one_wax.dds"),
+            (Self::Secunda, 6) => Some("Textures\\Sky\\Secunda_half_wax.dds"),
+            (Self::Secunda, _) => Some("Textures\\Sky\\Secunda_three_wax.dds"),
+        }
     }
 }
 

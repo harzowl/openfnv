@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::error::{Result, SaveError};
-use crate::file::read_metadata;
 use crate::header::{Header, format_file_play_time, parse_play_time};
 
 /// Directory holding OpenFNV saves below the configured data directory.
@@ -58,17 +57,19 @@ pub fn scrubbed_name(value: &str) -> String {
     out.chars().take(MAX_STEM_CHARS).collect()
 }
 
-/// Builds the generated OpenFNV save file name from a save header.
-#[must_use]
-pub fn file_name(header: &Header) -> String {
-    let seconds = parse_play_time(&header.play_time).unwrap_or(0);
-    let play_time = format_file_play_time(seconds);
-    let stem = format!(
-        "Save {} - {}, {}, {}",
-        header.save_number, header.player_name, header.location, play_time
-    );
+impl Header {
+    /// Builds the generated OpenFNV save file name from a save header.
+    #[must_use]
+    pub fn file_name(&self) -> String {
+        let seconds = parse_play_time(&self.play_time).unwrap_or(0);
+        let play_time = format_file_play_time(seconds);
+        let stem = format!(
+            "Save {} - {}, {}, {}",
+            self.save_number, self.player_name, self.location, play_time
+        );
 
-    format!("{}.{EXTENSION}", scrubbed_name(&stem))
+        format!("{}.{EXTENSION}", scrubbed_name(&stem))
+    }
 }
 
 /// Returns the sibling backup path used when replacing an existing save.
@@ -97,44 +98,46 @@ pub fn next_save_number(entries: &[SaveEntry]) -> u32 {
         .saturating_add(1)
 }
 
-/// Lists readable and corrupt OpenFNV saves newest first.
-pub fn list_saves(directory: &Path) -> Result<Vec<SaveEntry>> {
-    let read_dir = match std::fs::read_dir(directory) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(source) => {
-            return Err(SaveError::Io {
+impl SaveEntry {
+    /// Lists readable and corrupt OpenFNV saves newest first.
+    pub fn list(directory: &Path) -> Result<Vec<Self>> {
+        let read_dir = match std::fs::read_dir(directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => {
+                return Err(SaveError::Io {
+                    path: directory.to_path_buf(),
+                    source,
+                });
+            }
+        };
+        let mut entries = Vec::new();
+
+        for entry in read_dir {
+            let entry = entry.map_err(|source| SaveError::Io {
                 path: directory.to_path_buf(),
                 source,
+            })?;
+            let path = entry.path();
+
+            if !is_save_file(&path) || !path.is_file() {
+                continue;
+            }
+
+            let modified = entry.metadata().ok().and_then(|meta| meta.modified().ok());
+            let header = Header::read_from(&path).ok();
+
+            entries.push(Self {
+                path,
+                header,
+                modified,
             });
         }
-    };
-    let mut entries = Vec::new();
 
-    for entry in read_dir {
-        let entry = entry.map_err(|source| SaveError::Io {
-            path: directory.to_path_buf(),
-            source,
-        })?;
-        let path = entry.path();
+        sort_saves(&mut entries);
 
-        if !is_save_file(&path) || !path.is_file() {
-            continue;
-        }
-
-        let modified = entry.metadata().ok().and_then(|meta| meta.modified().ok());
-        let header = read_metadata(&path).ok();
-
-        entries.push(SaveEntry {
-            path,
-            header,
-            modified,
-        });
+        Ok(entries)
     }
-
-    sort_saves(&mut entries);
-
-    Ok(entries)
 }
 
 /// Sorts saves newest first with a deterministic filename tie-break.

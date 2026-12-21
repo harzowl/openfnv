@@ -7,30 +7,32 @@ use openfnv_core::FormId;
 use crate::SessionHost;
 use crate::terrain_lod::objects::CellCoordinate;
 
-/// Collects the grid cells whose distant-object LOD segments are hidden.
-///
-/// Only cells whose full-detail scene chunk is currently visible are masked.
-/// Masking the whole loaded window before those chunks have spawned makes
-/// distant objects vanish during movement or boundary crossings; the scene
-/// stream promotes finished chunks as they spawn and hides leaving chunks when
-/// their replacement window is complete, so masking the visible cells keeps
-/// the hand-over free of both holes and overlapping geometry.
-pub(super) fn loaded_cells(
-    host: Option<&SessionHost>,
-    scene: Option<&crate::scene::stream::SceneStream>,
-) -> Option<HashSet<CellCoordinate>> {
-    let session = host?.session.as_ref()?;
-    let scene = scene?;
-    let forms: Vec<FormId> = scene.visible_cell_forms().collect();
-    let mut cells = HashSet::new();
+impl CellCoordinate {
+    /// Collects the grid cells whose distant-object LOD segments are hidden.
+    ///
+    /// Only cells whose full-detail scene chunk is currently visible are masked.
+    /// Masking the whole loaded window before those chunks have spawned makes
+    /// distant objects vanish during movement or boundary crossings; the scene
+    /// stream promotes finished chunks as they spawn and hides leaving chunks when
+    /// their replacement window is complete, so masking the visible cells keeps
+    /// the hand-over free of both holes and overlapping geometry.
+    pub(super) fn loaded(
+        host: Option<&SessionHost>,
+        scene: Option<&crate::scene::stream::SceneStream>,
+    ) -> Option<HashSet<Self>> {
+        let session = host?.session.as_ref()?;
+        let scene = scene?;
+        let forms: Vec<FormId> = scene.visible_cell_forms().collect();
+        let mut cells = HashSet::new();
 
-    session.with_world(|world| {
-        for grid in forms.iter().filter_map(|form| cell_grid(world, *form)) {
-            cells.insert(grid);
-        }
-    });
+        session.with_world(|world| {
+            for grid in forms.iter().filter_map(|form| cell_grid(world, *form)) {
+                cells.insert(grid);
+            }
+        });
 
-    Some(cells)
+        Some(cells)
+    }
 }
 
 /// Resolves one cell form to its exterior grid coordinate.

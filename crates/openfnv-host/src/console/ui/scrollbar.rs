@@ -20,35 +20,37 @@ pub(super) struct ScrollbarThumbFilter {
     no_marker: Without<ConsoleOutputMarker>,
 }
 
-/// Updates the right-edge scrollbar visibility, thumb geometry and hover opacity.
-pub(super) fn render(
-    console: &ConsoleState,
-    nodes: &mut Query<ConsoleNodeQuery>,
-    thumbs: &mut Query<&mut BackgroundColor, ScrollbarThumbFilter>,
-    tracks: &Query<&RelativeCursorPosition, With<ConsoleScrollbarTrack>>,
-) {
-    let scrollbar = console.output_scrollbar();
-    let hovered = scrollbar.is_some() && tracks.iter().any(|cursor| cursor.cursor_over);
+impl ConsoleState {
+    /// Updates the right-edge scrollbar visibility, thumb geometry and hover opacity.
+    pub(super) fn render_scrollbar(
+        &self,
+        nodes: &mut Query<ConsoleNodeQuery>,
+        thumbs: &mut Query<&mut BackgroundColor, ScrollbarThumbFilter>,
+        tracks: &Query<&RelativeCursorPosition, With<ConsoleScrollbarTrack>>,
+    ) {
+        let scrollbar = self.output_scrollbar();
+        let hovered = scrollbar.is_some() && tracks.iter().any(|cursor| cursor.cursor_over);
 
-    for mut item in nodes.iter_mut() {
-        match *item.kind {
-            ConsoleNodeKind::ScrollbarTrack => {
-                set_display(&mut item.node, scrollbar.is_some());
+        for mut item in nodes.iter_mut() {
+            match *item.kind {
+                ConsoleNodeKind::ScrollbarTrack => {
+                    set_display(&mut item.node, scrollbar.is_some());
+                }
+                ConsoleNodeKind::ScrollbarThumb => update_thumb(&mut item.node, scrollbar),
+                _ => {}
             }
-            ConsoleNodeKind::ScrollbarThumb => update_thumb(&mut item.node, scrollbar),
-            _ => {}
         }
-    }
 
-    let color = if hovered {
-        SCROLLBAR_HOVER
-    } else {
-        SCROLLBAR_IDLE
-    };
+        let color = if hovered {
+            SCROLLBAR_HOVER
+        } else {
+            SCROLLBAR_IDLE
+        };
 
-    for mut background in thumbs.iter_mut() {
-        if background.0 != color {
-            background.0 = color;
+        for mut background in thumbs.iter_mut() {
+            if background.0 != color {
+                background.0 = color;
+            }
         }
     }
 }

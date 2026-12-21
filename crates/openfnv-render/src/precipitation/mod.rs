@@ -23,10 +23,7 @@ use openfnv_world::WeatherFrame;
 
 use self::blend::{active_particles, current_low_threshold, previous_high_for, transition_share};
 use self::geometry::Random;
-use self::lifecycle::{
-    apply_root_materials, clear_roots, paths_changed, retire_previous, set_roots_visibility,
-    sync_model,
-};
+use self::lifecycle::{paths_changed, set_roots_visibility};
 use self::root::{PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn};
 use self::scripted::{ScriptedFrame, ScriptedPrecipitation};
 use self::simulation::FrameHistory;
@@ -147,19 +144,19 @@ pub(crate) fn update_precipitation(
     mut transforms: Query<&mut Transform, With<PrecipitationRootMarker>>,
 ) {
     if !inputs.settings.settings().graphics.precipitation {
-        clear_roots(&mut assets, &mut state);
+        assets.clear_roots(&mut state);
 
         return;
     }
 
     let Some(host) = inputs.host.as_deref() else {
-        clear_roots(&mut assets, &mut state);
+        assets.clear_roots(&mut state);
 
         return;
     };
 
     let Some(session) = host.session.as_ref() else {
-        clear_roots(&mut assets, &mut state);
+        assets.clear_roots(&mut state);
 
         return;
     };
@@ -168,7 +165,7 @@ pub(crate) fn update_precipitation(
         return;
     };
     let Some(pose) = host.pose() else {
-        clear_roots(&mut assets, &mut state);
+        assets.clear_roots(&mut state);
 
         return;
     };
@@ -249,9 +246,9 @@ fn update_roots(
     sync_scripted(assets, state, weather_root, source, &inputs, transforms);
 
     let share = transition_share(inputs.frame.percent, inputs.has_previous_weather);
-    retire_previous(assets, state, share);
+    assets.retire_previous(state, share);
     advance_time(state, inputs.delta);
-    apply_root_materials(assets, state, &inputs, share);
+    assets.apply_root_materials(state, &inputs, share);
     state
         .scripted
         .apply_materials(assets, state.time, inputs.delta, inputs.camera);
@@ -280,7 +277,7 @@ fn sync_weather_roots(
         random: &random,
         history: &history,
     };
-    sync_model(assets, source, weather_root, spawn, state);
+    assets.sync_model(source, weather_root, spawn, state);
 }
 
 /// Synchronizes scripted activator roots and their placements.

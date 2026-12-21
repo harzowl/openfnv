@@ -3,7 +3,7 @@
 use std::io::Read;
 use std::path::Path;
 
-use crate::error::{BsaError, invalid};
+use crate::error::BsaError;
 
 /// Largest name table accepted from one archive.
 ///
@@ -57,7 +57,7 @@ pub(crate) fn read_bytes(
     let length = length as usize;
 
     if length > MAX_NAME_TABLE_BYTES {
-        return Err(invalid(path, "name table is too large"));
+        return Err(BsaError::invalid(path, "name table is too large"));
     }
 
     let mut bytes = vec![0u8; length];

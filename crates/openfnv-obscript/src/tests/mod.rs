@@ -20,7 +20,7 @@ use openfnv_test_support::script::{condition, line};
 
 use crate::error::ScriptError;
 use crate::vm;
-use crate::vm::bytecode::{FIRST_FUNCTION, FlowOpcode, script_supported, tokenize_expression};
+use crate::vm::bytecode::{FIRST_FUNCTION, FlowOpcode, Token, script_supported};
 use crate::vm::expression;
 use crate::vm::locals::Locals;
 
@@ -129,7 +129,7 @@ fn evaluates_postfix_locals_operators_and_function_calls() {
     locals.set(1, 2.0);
 
     let expr = expression_bytes(&[local(b'f', 1), text("40"), text("+")]);
-    let value = expression::evaluate(&script, &locals, &mut host, &expr).expect("value");
+    let value = expression::Value::evaluate(&script, &locals, &mut host, &expr).expect("value");
     assert_eq!(value.to_f64(), 42.0);
 
     let compare = expression_bytes(&[
@@ -141,14 +141,14 @@ fn evaluates_postfix_locals_operators_and_function_calls() {
         text("!="),
         text("&&"),
     ]);
-    assert!(
-        expression::evaluate(&script, &locals, &mut host, &compare)
-            .expect("compare")
-            .truthy()
-    );
+    let compare_value =
+        expression::Value::evaluate(&script, &locals, &mut host, &compare).expect("compare");
+
+    assert!(compare_value.truthy());
 
     let seconds = [b' ', b'X', 0x0c, 0x10, 0, 0];
-    let value = expression::evaluate(&script, &locals, &mut host, &seconds).expect("seconds");
+    let value =
+        expression::Value::evaluate(&script, &locals, &mut host, &seconds).expect("seconds");
     assert_eq!(value.to_f64(), 0.5);
 }
 
@@ -159,13 +159,13 @@ fn rejects_division_by_zero_and_malformed_expressions() {
     let mut host = MockHost::default();
     let divide = expression_bytes(&[text("1"), text("0"), text("/")]);
     assert_eq!(
-        expression::evaluate(&script, &locals, &mut host, &divide),
+        expression::Value::evaluate(&script, &locals, &mut host, &divide),
         Err(ScriptError::DivisionByZero)
     );
 
     let extra = expression_bytes(&[text("1"), text("2")]);
     assert_eq!(
-        expression::evaluate(&script, &locals, &mut host, &extra),
+        expression::Value::evaluate(&script, &locals, &mut host, &extra),
         Err(ScriptError::BadExpression)
     );
 }
@@ -180,7 +180,7 @@ fn tokenizer_classifies_owner_reference_global_and_local_tokens() {
     bytes.extend_from_slice(b" Z");
     bytes.extend_from_slice(&1u16.to_le_bytes());
 
-    let tokens = tokenize_expression(&bytes).expect("tokens");
+    let tokens = Token::tokenize(&bytes).expect("tokens");
 
     assert_eq!(tokens.len(), 3);
     assert!(matches!(
@@ -205,7 +205,7 @@ fn remote_script_variables_are_tokenized_supported_and_evaluated() {
     bytes.extend_from_slice(&15u16.to_le_bytes());
     bytes.extend_from_slice(b" 1 ==");
 
-    let tokens = tokenize_expression(&bytes).expect("tokens");
+    let tokens = Token::tokenize(&bytes).expect("tokens");
     assert!(matches!(
         tokens[0],
         crate::vm::bytecode::Token::RemoteVariable {
@@ -233,7 +233,7 @@ fn remote_script_variables_are_tokenized_supported_and_evaluated() {
         text("=="),
     ]);
     assert!(
-        expression::evaluate(&script, &locals, &mut host, &compare)
+        expression::Value::evaluate(&script, &locals, &mut host, &compare)
             .expect("compare")
             .truthy()
     );

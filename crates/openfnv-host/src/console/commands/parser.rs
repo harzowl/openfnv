@@ -1,7 +1,7 @@
 //! Declarative-registry-backed console input parser and command invocation resolver.
 
 use openfnv_core::FormId;
-use openfnv_obscript::{CommandInfo, CommandParameterKind, command_table};
+use openfnv_obscript::{CommandInfo, CommandParameterKind, CommandTable};
 
 use super::types::{ActorValueName, ArgumentValue, Axis, GlobalName, set_syntax};
 use crate::SessionHost;
@@ -39,41 +39,43 @@ pub(super) struct Invocation {
     pub(super) arguments: Vec<ArgumentValue>,
 }
 
-/// Parses one console line using declarative command metadata.
-pub(super) fn parse_input(line: &str, host: &SessionHost) -> Result<ParsedInput, String> {
-    let tokens = tokenize(line);
+impl ParsedInput {
+    /// Parses one console line using declarative command metadata.
+    pub(super) fn parse(line: &str, host: &SessionHost) -> Result<Self, String> {
+        let tokens = tokenize(line);
 
-    if tokens.is_empty() {
-        return Err(String::new());
+        if tokens.is_empty() {
+            return Err(String::new());
+        }
+
+        if tokens[0].eq_ignore_ascii_case("set") {
+            return parse_set(&tokens);
+        }
+
+        let ReferencePrefix { prefix, name } = ReferencePrefix::split(&tokens[0]);
+        let table = CommandTable::global();
+        let Some(command) = table.find(name) else {
+            return Err(format!("Script command \"{}\" not found.", tokens[0]));
+        };
+        let explicit_owner = match prefix {
+            Some(prefix) => Some(resolve_owner(prefix, host)?),
+            None => None,
+        };
+        let requires_reference = openfnv_obscript::CommandDefinition::find(&command.name)
+            .map_or(command.requires_reference, |definition| definition.owner);
+        let owner = explicit_owner
+            .or_else(|| default_owner(host))
+            .or_else(|| requires_reference.then_some(PLAYER_REFERENCE));
+        let arguments = parse_arguments(command, &tokens[1..])?;
+
+        Ok(Self::Command {
+            invocation: Invocation {
+                command,
+                owner,
+                arguments,
+            },
+        })
     }
-
-    if tokens[0].eq_ignore_ascii_case("set") {
-        return parse_set(&tokens);
-    }
-
-    let ReferencePrefix { prefix, name } = split_reference_prefix(&tokens[0]);
-    let table = command_table();
-    let Some(command) = table.find(name) else {
-        return Err(format!("Script command \"{}\" not found.", tokens[0]));
-    };
-    let explicit_owner = match prefix {
-        Some(prefix) => Some(resolve_owner(prefix, host)?),
-        None => None,
-    };
-    let requires_reference = openfnv_obscript::command_definition(&command.name)
-        .map_or(command.requires_reference, |definition| definition.owner);
-    let owner = explicit_owner
-        .or_else(|| default_owner(host))
-        .or_else(|| requires_reference.then_some(PLAYER_REFERENCE));
-    let arguments = parse_arguments(command, &tokens[1..])?;
-
-    Ok(ParsedInput::Command {
-        invocation: Invocation {
-            command,
-            owner,
-            arguments,
-        },
-    })
 }
 
 /// Splits a leading whitespace-delimited line into tokens, honoring quotes and comma separators.
@@ -129,25 +131,27 @@ pub(super) struct ReferencePrefix<'a> {
     pub(super) name: &'a str,
 }
 
-/// Splits a leading `reference.` or `reference->` prefix from a command token.
-pub(super) fn split_reference_prefix(token: &str) -> ReferencePrefix<'_> {
-    if let Some((prefix, name)) = token.split_once("->") {
-        return ReferencePrefix {
-            prefix: Some(prefix),
-            name,
-        };
-    }
+impl<'a> ReferencePrefix<'a> {
+    /// Splits a leading `reference.` or `reference->` prefix from a command token.
+    pub(super) fn split(token: &'a str) -> Self {
+        if let Some((prefix, name)) = token.split_once("->") {
+            return Self {
+                prefix: Some(prefix),
+                name,
+            };
+        }
 
-    if let Some((prefix, name)) = token.split_once('.') {
-        return ReferencePrefix {
-            prefix: Some(prefix),
-            name,
-        };
-    }
+        if let Some((prefix, name)) = token.split_once('.') {
+            return Self {
+                prefix: Some(prefix),
+                name,
+            };
+        }
 
-    ReferencePrefix {
-        prefix: None,
-        name: token,
+        Self {
+            prefix: None,
+            name: token,
+        }
     }
 }
 

@@ -4,9 +4,9 @@ use std::fs::File;
 use std::io::{BufReader, Seek, SeekFrom};
 use std::path::Path;
 
-use crate::archive::header::{Header, read_header};
+use crate::archive::header::Header;
 use crate::archive::read::{read_bytes, read_u8, read_u32, read_u64};
-use crate::error::{BsaError, invalid};
+use crate::error::BsaError;
 
 /// Per-file compression toggle in the size word.
 const SIZE_COMPRESSION_TOGGLE: u32 = 0x4000_0000;
@@ -105,56 +105,58 @@ pub(crate) struct ParsedArchive {
     pub(crate) file_names: Vec<String>,
 }
 
-/// Reads the header and index tables from `path`.
-pub(crate) fn parse(path: &Path) -> Result<ParsedArchive, BsaError> {
-    let file = File::open(path).map_err(|source| BsaError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let mut reader = BufReader::new(file);
-    let file_len = reader
-        .get_ref()
-        .metadata()
-        .map_err(|source| BsaError::Io {
+impl ParsedArchive {
+    /// Reads the header and index tables from `path`.
+    pub(crate) fn parse(path: &Path) -> Result<Self, BsaError> {
+        let file = File::open(path).map_err(|source| BsaError::Io {
             path: path.to_path_buf(),
             source,
-        })?
-        .len();
-    let header = read_header(&mut reader, path)?;
-    validate_counts(path, &header, file_len)?;
+        })?;
+        let mut reader = BufReader::new(file);
+        let file_len = reader
+            .get_ref()
+            .metadata()
+            .map_err(|source| BsaError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?
+            .len();
+        let header = Header::read(&mut reader, path)?;
+        validate_counts(path, &header, file_len)?;
 
-    let folders = read_folders(&mut reader, path, &header)?;
-    let blocks = read_file_blocks(&mut reader, path, &header, &folders)?;
-    let file_names = read_file_name_table(&mut reader, path, &header)?;
-    validate_folder_name_bytes(path, &header, &blocks.folder_names)?;
+        let folders = read_folders(&mut reader, path, &header)?;
+        let blocks = read_file_blocks(&mut reader, path, &header, &folders)?;
+        let file_names = read_file_name_table(&mut reader, path, &header)?;
+        validate_folder_name_bytes(path, &header, &blocks.folder_names)?;
 
-    let folders = folders
-        .into_iter()
-        .zip(blocks.folder_names)
-        .map(|(folder, name)| ParsedFolder {
-            hash: folder.hash,
-            name,
+        let folders = folders
+            .into_iter()
+            .zip(blocks.folder_names)
+            .map(|(folder, name)| ParsedFolder {
+                hash: folder.hash,
+                name,
+            })
+            .collect();
+
+        let files = apply_embedded_names(&mut reader, path, &header, blocks.files)?;
+
+        Ok(Self {
+            header,
+            folders,
+            files,
+            file_names,
         })
-        .collect();
-
-    let files = apply_embedded_names(&mut reader, path, &header, blocks.files)?;
-
-    Ok(ParsedArchive {
-        header,
-        folders,
-        files,
-        file_names,
-    })
+    }
 }
 
 /// Rejects impossible folder and file counts and tables that cannot fit.
 fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), BsaError> {
     if header.folder_count > MAX_FOLDERS {
-        return Err(invalid(path, "too many folder records"));
+        return Err(BsaError::invalid(path, "too many folder records"));
     }
 
     if header.file_count > MAX_FILES {
-        return Err(invalid(path, "too many file records"));
+        return Err(BsaError::invalid(path, "too many file records"));
     }
 
     let folder_names = if header.folder_names() {
@@ -177,7 +179,10 @@ fn validate_counts(path: &Path, header: &Header, file_len: u64) -> Result<(), Bs
         .saturating_add(u64::from(crate::archive::header::HEADER_SIZE));
 
     if minimum > file_len {
-        return Err(invalid(path, "record tables run past end of archive"));
+        return Err(BsaError::invalid(
+            path,
+            "record tables run past end of archive",
+        ));
     }
 
     Ok(())
@@ -243,7 +248,10 @@ fn read_file_blocks(
     }
 
     if seen_files != header.file_count {
-        return Err(invalid(path, "file count does not match folder records"));
+        return Err(BsaError::invalid(
+            path,
+            "file count does not match folder records",
+        ));
     }
 
     Ok(FileBlocks {
@@ -271,11 +279,11 @@ fn read_folder_name(
     let bytes = read_bytes(reader, path, size)?;
 
     let Some((terminator, name)) = bytes.split_last() else {
-        return Err(invalid(path, "truncated folder name"));
+        return Err(BsaError::invalid(path, "truncated folder name"));
     };
 
     if *terminator != 0 {
-        return Err(invalid(path, "folder name is not NUL terminated"));
+        return Err(BsaError::invalid(path, "folder name is not NUL terminated"));
     }
 
     Ok(Some(normalize_name(path, name)?))
@@ -310,7 +318,7 @@ fn split_file_names<'a>(
     let count = count as usize;
 
     if count > bytes.len() {
-        return Err(invalid(path, "file name table is truncated"));
+        return Err(BsaError::invalid(path, "file name table is truncated"));
     }
 
     let mut names = Vec::with_capacity(count);
@@ -320,7 +328,7 @@ fn split_file_names<'a>(
         let remaining = bytes.get(start..).unwrap_or_default();
 
         let Some(length) = remaining.iter().position(|byte| *byte == 0) else {
-            return Err(invalid(path, "file name table is truncated"));
+            return Err(BsaError::invalid(path, "file name table is truncated"));
         };
 
         let end = start.saturating_add(length);
@@ -334,7 +342,7 @@ fn split_file_names<'a>(
         .iter()
         .any(|byte| *byte != 0)
     {
-        return Err(invalid(
+        return Err(BsaError::invalid(
             path,
             "file name table has data after the last name",
         ));
@@ -366,7 +374,7 @@ fn apply_embedded_names(
         let prefix_len = name_len.saturating_add(EMBEDDED_NAME_LENGTH_BYTES);
 
         if file.payload_size < prefix_len {
-            return Err(invalid(
+            return Err(BsaError::invalid(
                 path,
                 "embedded name is larger than the file record",
             ));
@@ -397,7 +405,7 @@ fn validate_folder_name_bytes(
         .sum();
 
     if total != header.folder_name_bytes {
-        return Err(invalid(
+        return Err(BsaError::invalid(
             path,
             "folder name table length does not match header",
         ));
@@ -415,7 +423,8 @@ fn is_compressed(header: &Header, size_word: u32) -> bool {
 
 /// Converts a stored name to the canonical lowercase namespace.
 fn normalize_name(path: &Path, bytes: &[u8]) -> Result<String, BsaError> {
-    let text = std::str::from_utf8(bytes).map_err(|_| invalid(path, "name is not UTF-8"))?;
+    let text =
+        std::str::from_utf8(bytes).map_err(|_| BsaError::invalid(path, "name is not UTF-8"))?;
 
     Ok(text.replace('/', "\\").to_ascii_lowercase())
 }

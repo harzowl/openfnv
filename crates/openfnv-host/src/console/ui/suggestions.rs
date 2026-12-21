@@ -54,63 +54,65 @@ impl PopupLayout {
     }
 }
 
-/// Builds the visible suggestion window around the selected candidate.
-pub(super) fn layout(popup: Option<&CompletionPopup>) -> PopupLayout {
-    let Some(popup) = popup else {
-        return PopupLayout::empty();
-    };
-    let total = popup.candidates.len();
-    let start = popup
-        .window_start
-        .min(total.saturating_sub(CompletionPopup::max_rows()));
-    let end = (start + CompletionPopup::max_rows()).min(total);
-    let rows = popup.candidates.get(start..end).unwrap_or(&[]);
-    let selected_row = popup.selected.checked_sub(start).filter(|row| {
-        *row < rows.len() && popup.selectable.get(start + *row).copied().unwrap_or(false)
-    });
-    let disabled =
-        !rows.is_empty() && (start..end).all(|index| popup.selectable.get(index) == Some(&false));
-    let descriptions: Vec<String> = rows
-        .iter()
-        .enumerate()
-        .map(|(index, _)| {
-            popup
-                .descriptions
-                .get(start + index)
-                .map_or_else(String::new, |text| truncate_description(text, 40))
-        })
-        .collect();
-    let name_columns = rows
-        .iter()
-        .map(|row| row.chars().count())
-        .max()
-        .unwrap_or(0);
-    let description_columns = descriptions
-        .iter()
-        .map(|description| description.chars().count())
-        .max()
-        .unwrap_or(0);
-    let has_description = description_columns > 0;
-    let description_column = if has_description { name_columns + 2 } else { 0 };
-    let content_columns = if has_description {
-        description_column + description_columns
-    } else {
-        name_columns
-    };
-
-    PopupLayout {
-        text: rows.join("\n"),
-        description_text: if has_description {
-            descriptions.join("\n")
+impl PopupLayout {
+    /// Builds the visible suggestion window around the selected candidate.
+    pub(super) fn layout(popup: Option<&CompletionPopup>) -> Self {
+        let Some(popup) = popup else {
+            return Self::empty();
+        };
+        let total = popup.candidates.len();
+        let start = popup
+            .window_start
+            .min(total.saturating_sub(CompletionPopup::max_rows()));
+        let end = (start + CompletionPopup::max_rows()).min(total);
+        let rows = popup.candidates.get(start..end).unwrap_or(&[]);
+        let selected_row = popup.selected.checked_sub(start).filter(|row| {
+            *row < rows.len() && popup.selectable.get(start + *row).copied().unwrap_or(false)
+        });
+        let disabled = !rows.is_empty()
+            && (start..end).all(|index| popup.selectable.get(index) == Some(&false));
+        let descriptions: Vec<String> = rows
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                popup
+                    .descriptions
+                    .get(start + index)
+                    .map_or_else(String::new, |text| truncate_description(text, 40))
+            })
+            .collect();
+        let name_columns = rows
+            .iter()
+            .map(|row| row.chars().count())
+            .max()
+            .unwrap_or(0);
+        let description_columns = descriptions
+            .iter()
+            .map(|description| description.chars().count())
+            .max()
+            .unwrap_or(0);
+        let has_description = description_columns > 0;
+        let description_column = if has_description { name_columns + 2 } else { 0 };
+        let content_columns = if has_description {
+            description_column + description_columns
         } else {
-            String::new()
-        },
-        anchor: popup.anchor,
-        content_columns,
-        description_column,
-        row_count: rows.len(),
-        selected_row,
-        disabled,
+            name_columns
+        };
+
+        Self {
+            text: rows.join("\n"),
+            description_text: if has_description {
+                descriptions.join("\n")
+            } else {
+                String::new()
+            },
+            anchor: popup.anchor,
+            content_columns,
+            description_column,
+            row_count: rows.len(),
+            selected_row,
+            disabled,
+        }
     }
 }
 
@@ -163,8 +165,8 @@ pub(super) fn render(
     cell_width: f32,
     gutter_width: f32,
 ) {
-    let popup = layout(console.completion_popup().as_ref());
-    let geometry = geometry(&popup, console.input_view_start(), cell_width, gutter_width);
+    let popup = PopupLayout::layout(console.completion_popup().as_ref());
+    let geometry = popup.geometry(console.input_view_start(), cell_width, gutter_width);
     let hint_color = if popup.disabled {
         SUGGESTION_DISABLED_COLOR
     } else {
@@ -274,21 +276,23 @@ fn update_description(node: &mut Node, layout: &PopupLayout, geometry: PopupGeom
     }
 }
 
-/// Computes the popup left offset from the hinted argument and fitted width.
-pub(super) fn geometry(
-    layout: &PopupLayout,
-    view_start: usize,
-    cell_width: f32,
-    gutter_width: f32,
-) -> PopupGeometry {
-    let column = layout.anchor.saturating_sub(view_start) as f32;
-    let suggestion_cell = cell_width * SUGGESTION_FONT_SIZE / CONSOLE_FONT_SIZE;
-    let width = layout.content_columns as f32 * suggestion_cell + POPUP_PADDING_X * 2.0;
+impl PopupLayout {
+    /// Computes the popup left offset from the hinted argument and fitted width.
+    pub(super) fn geometry(
+        &self,
+        view_start: usize,
+        cell_width: f32,
+        gutter_width: f32,
+    ) -> PopupGeometry {
+        let column = self.anchor.saturating_sub(view_start) as f32;
+        let suggestion_cell = cell_width * SUGGESTION_FONT_SIZE / CONSOLE_FONT_SIZE;
+        let width = self.content_columns as f32 * suggestion_cell + POPUP_PADDING_X * 2.0;
 
-    PopupGeometry {
-        left: gutter_width + column * cell_width,
-        width,
-        description_left: POPUP_PADDING_X + layout.description_column as f32 * suggestion_cell,
+        PopupGeometry {
+            left: gutter_width + column * cell_width,
+            width,
+            description_left: POPUP_PADDING_X + self.description_column as f32 * suggestion_cell,
+        }
     }
 }
 
@@ -307,7 +311,7 @@ mod tests {
             anchor: 0,
             window_start: 0,
         };
-        let layout = layout(Some(&popup));
+        let layout = PopupLayout::layout(Some(&popup));
 
         assert!(layout.disabled);
         assert_eq!(layout.selected_row, None);

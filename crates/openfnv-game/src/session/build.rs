@@ -70,14 +70,14 @@ impl Session {
             half_extents.unwrap_or(CharacterConfig::fallback_half_extents()),
             1.0,
         );
-        let terrain = terrain::snapshot_window_terrain(world, cell, cell_radius);
+        let terrain = terrain::TerrainWindowSnapshot::from_world(world, cell, cell_radius);
         let script = ScriptRuntime::new(world);
         let character_sheet = CharacterSheet::for_world(world);
         drop(guard);
 
         let gravity = Acceleration::new(0.0, 0.0, config.gravity);
         let mut physics = PhysicsWorld::new(gravity);
-        let terrain_stats = terrain::add_window_terrain_snapshot(&mut physics, &terrain);
+        let terrain_stats = terrain::TerrainAddStats::add_to(&mut physics, &terrain);
 
         if terrain_stats.rejected > 0 {
             tracing::warn!(

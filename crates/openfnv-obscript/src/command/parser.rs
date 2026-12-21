@@ -30,10 +30,12 @@ impl ParserCommandRegistration {
 
 inventory::collect!(ParserCommandRegistration);
 
-/// Returns every declared parser-keyword definition.
-pub(crate) fn declared_definitions() -> Vec<CommandDefinition> {
-    inventory::iter::<ParserCommandRegistration>
-        .into_iter()
-        .map(|registration| registration.definition)
-        .collect()
+impl CommandDefinition {
+    /// Returns every declared parser-keyword definition.
+    pub(crate) fn parser_declarations() -> Vec<Self> {
+        inventory::iter::<ParserCommandRegistration>
+            .into_iter()
+            .map(|registration| registration.definition)
+            .collect()
+    }
 }

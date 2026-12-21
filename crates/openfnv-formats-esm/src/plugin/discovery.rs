@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::{EsmError, Result};
-use crate::plugin::Plugin;
+use crate::record::header::PluginHeader;
 
 /// Base plugin filename, opened even without a `.NAM` marker.
 const BASE_PLUGIN_NAME: &str = "FalloutNV.esm";
@@ -126,7 +126,7 @@ fn scan_directory(directory: &Path) -> Result<DirectoryScan> {
 
 /// Opens the header and timestamp metadata for one discovered plugin.
 fn open_candidate(name: String, path: PathBuf) -> Result<Candidate> {
-    let header = Plugin::open_header(&path)?;
+    let header = PluginHeader::open(&path)?;
     let modified = path
         .metadata()
         .and_then(|metadata| metadata.modified())

@@ -1,14 +1,13 @@
 //! Placed reference placement data and links.
 
-use openfnv_core::FormId;
+use openfnv_core::{FormId, Position, Radians, TransformMatrix};
 use openfnv_formats_esm::RecordFlags;
 
-use crate::bytes::{f32_value, i32_value, text, transform, u32_value};
+use crate::bytes::{f32_value, i32_value, text, u32_value};
 use crate::error::{DataError, Result};
 use crate::rotation::Rotation;
 use crate::signature::{DATA, EDID, NAME, ONAM, XESP, XLKR, XLOC, XOWN, XRNK, XSCL, XSRF, XTEL};
 use crate::transform::Transform;
-use openfnv_core::{Position, Radians};
 
 /// A placed reference (`REFR`, `ACHR` or `ACRE`): base form, world pose, enable state and optional teleport link.
 #[derive(Debug, Clone, PartialEq)]
@@ -124,6 +123,14 @@ const ENABLE_PARENT_BYTES: usize = 5;
 const ENABLE_PARENT_OPPOSITE: u8 = 0x01;
 
 impl Reference {
+    /// Builds the column-vector world transform of this placed reference.
+    ///
+    /// Angles are radians. Scale is uniform and is applied before translation.
+    #[must_use]
+    pub fn world_transform(&self) -> TransformMatrix {
+        self.transform.pose_matrix(self.scale)
+    }
+
     /// Decodes a placed-reference subrecord stream and its record-header flags.
     pub fn decode<'a>(
         flags: RecordFlags,
@@ -146,7 +153,7 @@ impl Reference {
             match signature {
                 EDID => editor_id = Some(text(signature, data)?),
                 NAME => base = Some(FormId::from_raw(u32_value(signature, data)?)),
-                DATA => pose = Some(transform(signature, data)?),
+                DATA => pose = Some(Transform::decode(signature, data)?),
                 XSCL => scale = f32_value(signature, data)?,
                 XSRF => special_render_flags = u32_value(signature, data)?,
                 XESP => {

@@ -29,7 +29,7 @@ use proc_macro::TokenStream;
 #[proc_macro_derive(ObscriptCommand, attributes(command, arg))]
 pub fn derive_obscript_command(input: TokenStream) -> TokenStream {
     let parsed = syn::parse_macro_input!(input as syn::DeriveInput);
-    let expanded = model::parse(parsed).and_then(expand::expand);
+    let expanded = model::Command::parse(parsed).and_then(model::Command::expand);
 
     match expanded {
         Ok(tokens) => tokens.into(),

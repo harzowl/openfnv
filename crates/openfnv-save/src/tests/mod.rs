@@ -6,10 +6,10 @@ use openfnv_core::{FormId, Position, Radians};
 use openfnv_data::{CellGrid, Rotation, Transform};
 
 use crate::{
-    ChangedGlobal, Header, Place, SaveDocument, SaveError, SaveInventoryState, SaveState,
-    SavedInventory, SavedInventoryStack, SavedItemValue, SavedReferenceInventory, backup_path,
-    file_name, format_play_time, list_saves, parse_play_time, read_metadata, read_save,
-    saves_directory, scrubbed_name, write_document,
+    ChangedGlobal, Header, LoadedSave, Place, SaveDocument, SaveEntry, SaveError,
+    SaveInventoryState, SaveState, SavedInventory, SavedInventoryStack, SavedItemValue,
+    SavedReferenceInventory, backup_path, format_play_time, parse_play_time, saves_directory,
+    scrubbed_name, write_document,
 };
 
 /// Test transform shared by the document fixtures.
@@ -95,12 +95,12 @@ fn round_trips_the_header_state_and_plugins() {
 
     write_temp(&path, &document);
 
-    let loaded = read_save(&path).expect("read");
+    let loaded = LoadedSave::read(&path).expect("read");
 
     assert_eq!(loaded.header, document.header);
     assert_eq!(loaded.plugins, document.plugins);
     assert_eq!(loaded.state, document.state);
-    assert_eq!(read_metadata(&path).expect("metadata"), document.header);
+    assert_eq!(Header::read_from(&path).expect("metadata"), document.header);
 
     let bytes = std::fs::read(&path).expect("file bytes");
 
@@ -121,7 +121,7 @@ fn round_trips_an_interior_place() {
     document.state.globals.clear();
     write_temp(&path, &document);
 
-    let loaded = read_save(&path).expect("read");
+    let loaded = LoadedSave::read(&path).expect("read");
 
     assert_eq!(loaded.state.place, document.state.place);
     assert_eq!(loaded.state.transform, document.state.transform);
@@ -143,7 +143,7 @@ fn generated_names_are_scrubbed_and_keep_the_extension() {
     let header = Header::new(4, "Courier", "Goodsprings", 65);
 
     assert_eq!(
-        file_name(&header),
+        header.file_name(),
         "Save 4   Courier  Goodsprings  00 01 05.ofsave"
     );
     assert_eq!(SaveDocument::file_extension(), "ofsave");
@@ -170,7 +170,7 @@ fn lists_saves_newest_first_and_marks_corrupt_files() {
     std::thread::sleep(std::time::Duration::from_millis(10));
     write_temp(&second, &document);
 
-    let entries = list_saves(&saves).expect("list");
+    let entries = SaveEntry::list(&saves).expect("list");
 
     assert_eq!(entries.len(), 3);
     assert_eq!(entries[0].path, second);
@@ -185,14 +185,14 @@ fn lists_saves_newest_first_and_marks_corrupt_files() {
 #[test]
 fn reports_a_missing_file_and_empty_save_directory() {
     assert!(matches!(
-        read_save("/nonexistent/openfnv.ofsave"),
+        LoadedSave::read("/nonexistent/openfnv.ofsave"),
         Err(SaveError::Io { .. })
     ));
 
     let directory = tempfile::tempdir().expect("temp dir");
 
     assert!(
-        list_saves(&directory.path().join("missing"))
+        SaveEntry::list(&directory.path().join("missing"))
             .expect("list")
             .is_empty()
     );
@@ -286,8 +286,8 @@ fn metadata_stops_after_the_header_prefix() {
     bytes.extend_from_slice(&vec![0xA5; 4096]);
     std::fs::write(&path, &bytes).expect("write corrupt tail");
 
-    assert_eq!(read_metadata(&path).expect("metadata"), document.header);
-    assert!(read_save(&path).is_err());
+    assert_eq!(Header::read_from(&path).expect("metadata"), document.header);
+    assert!(LoadedSave::read(&path).is_err());
 }
 
 #[test]
@@ -320,8 +320,11 @@ fn rotates_the_previous_save_to_a_backup_sibling() {
         backup.file_name().and_then(|name| name.to_str()),
         Some("slot.ofsave.bak")
     );
-    assert_eq!(read_save(&backup).expect("backup"), loaded(&first_value));
-    assert_eq!(read_save(&path).expect("current"), loaded(&first));
+    assert_eq!(
+        LoadedSave::read(&backup).expect("backup"),
+        loaded(&first_value)
+    );
+    assert_eq!(LoadedSave::read(&path).expect("current"), loaded(&first));
 }
 
 #[test]
@@ -396,7 +399,7 @@ fn serializes_reads_and_writes_of_one_save_without_torn_files() {
         }
     });
 
-    let loaded = read_save(&path).expect("final read");
+    let loaded = LoadedSave::read(&path).expect("final read");
     let mut expected = exterior_document();
     expected.header.save_number = loaded.header.save_number;
 
@@ -417,7 +420,7 @@ fn exercise_concurrent_writer(path: &std::path::Path, index: u32, barrier: &std:
         document.header.save_number = index + 1 + round;
         write_document(path, &document).expect("write");
 
-        let loaded = read_save(path).expect("read");
+        let loaded = LoadedSave::read(path).expect("read");
         let mut expected = exterior_document();
         expected.header.save_number = loaded.header.save_number;
 
@@ -443,7 +446,7 @@ fn read_metadata_from_bytes(bytes: &[u8]) -> Result<Header, SaveError> {
 
     std::fs::write(&path, bytes).expect("fixture write");
 
-    read_metadata(&path)
+    Header::read_from(&path)
 }
 
 #[test]

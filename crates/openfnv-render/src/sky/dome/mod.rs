@@ -20,10 +20,10 @@ use crate::render::{GameAssets, SkyLookFrame};
 use crate::scene::assets::{image_from_dds, mesh_from_vertices};
 use crate::scene::world::load_scene;
 use crate::sky::atmosphere::SkyAtmosphereMaterial;
-use crate::sky::celestial::{SunBillboards, apply_sun_materials, spawn_sun_billboards};
+use crate::sky::celestial::{SunBillboards, apply_sun_materials};
 use crate::sky::clouds::cloud::SkyCloudMaterial;
 use crate::sky::clouds::cloud_dome::{
-    CloudDome, CloudLayerMarker, apply_cloud_materials, scroll_clouds, spawn_clouds,
+    CloudDome, CloudLayerMarker, apply_cloud_materials, scroll_clouds,
 };
 use crate::sky::dome::billboard::SkyBillboardMaterial;
 use crate::sky::{Sky, SkyLook};
@@ -135,7 +135,7 @@ pub(crate) fn spawn_sky_dome(
         return;
     };
     dome.source = Some(assets.source.clone());
-    dome.sun = Some(spawn_sun_billboards(
+    dome.sun = Some(SunBillboards::spawn(
         &mut commands,
         &mut meshes,
         &mut sky_billboards,
@@ -191,7 +191,7 @@ fn spawn_sky_models(
 
         return;
     };
-    dome.clouds = spawn_clouds(&clouds, commands, meshes, cloud_materials, scale, root);
+    dome.clouds = CloudDome::spawn_layers(&clouds, commands, meshes, cloud_materials, scale, root);
 
     tracing::info!(
         clouds = dome.clouds.len(),

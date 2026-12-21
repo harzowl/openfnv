@@ -15,8 +15,8 @@ use super::settings::{
     DEFAULT_SPLIT_DISTANCE_MULT, DlodSettings, LOD_NOISE_TEXTURE, MORPH_END_DISTANCE_MULT,
     MORPH_START_DISTANCE_MULT, dlod_settings_path, lod_model_path, lod_worldspace,
 };
-use super::stream::{TerrainLodStream, high_detail_uniform};
-use super::tree::{LodNodeKey, LodView, morph_factor, select_nodes};
+use super::stream::TerrainLodStream;
+use super::tree::{LodNodeKey, LodView};
 
 /// Builds one synthetic `.DLODSettings` payload.
 fn settings_bytes(settings: DlodSettings) -> Vec<u8> {
@@ -105,13 +105,8 @@ fn extreme_selection_inputs_stay_bounded() {
         max_y: i16::MAX,
         block_level: u32::MAX,
     };
-    let nodes = select_nodes(&settings, goodsprings_view());
-    let blocks = super::objects::select_object_blocks(
-        &settings,
-        &openfnv_settings::Lod::default(),
-        0.0,
-        0.0,
-    );
+    let nodes = settings.select_nodes(goodsprings_view());
+    let blocks = settings.select_object_blocks(&openfnv_settings::Lod::default(), 0.0, 0.0);
 
     assert!(nodes.len() <= 16_384);
     assert!(blocks.len() <= 16_384);
@@ -152,7 +147,7 @@ pub(super) fn goodsprings_view() -> LodView {
 #[test]
 fn selects_retail_quadtree_leaves_around_goodsprings() {
     let settings = wasteland_settings();
-    let nodes = select_nodes(&settings, goodsprings_view());
+    let nodes = settings.select_nodes(goodsprings_view());
 
     assert!(nodes.contains(&LodNodeKey {
         level: 4,
@@ -203,7 +198,7 @@ fn selection_matches_the_recorded_goodsprings_quadtree() {
         morph_start_distance_mult: MORPH_START_DISTANCE_MULT,
         morph_end_distance_mult: MORPH_END_DISTANCE_MULT,
     };
-    let nodes = select_nodes(&settings, view);
+    let nodes = settings.select_nodes(view);
     let mut counts = BTreeMap::new();
 
     for node in &nodes {
@@ -221,10 +216,9 @@ fn selection_matches_the_recorded_goodsprings_quadtree() {
         x: -20,
         y: 4,
     };
-    assert!((morph_factor(&settings, node, view) - 0.41288).abs() < 2e-4);
+    assert!((settings.morph_factor(node, view) - 0.41288).abs() < 2e-4);
     assert_eq!(
-        morph_factor(
-            &settings,
+        settings.morph_factor(
             LodNodeKey {
                 level: 4,
                 x: -16,
@@ -235,8 +229,7 @@ fn selection_matches_the_recorded_goodsprings_quadtree() {
         1.0
     );
     assert_eq!(
-        morph_factor(
-            &settings,
+        settings.morph_factor(
             LodNodeKey {
                 level: 32,
                 x: 0,
@@ -271,17 +264,15 @@ fn square_distance_is_compared_as_a_distance_not_a_square() {
 
 #[test]
 fn high_detail_range_matches_the_recorded_loaded_window() {
-    let high_detail = high_detail_uniform(
-        goodsprings_view(),
-        openfnv_settings::Lod::default().land_drop_amount,
-    );
+    let high_detail =
+        goodsprings_view().high_detail_uniform(openfnv_settings::Lod::default().land_drop_amount);
 
     assert_eq!(high_detail.x, -71680.0);
     assert_eq!(high_detail.y, 2048.0);
     assert_eq!(high_detail.z, 10225.0);
     assert_eq!(high_detail.w, 230.0);
 
-    let lowered = high_detail_uniform(goodsprings_view(), 180.0);
+    let lowered = goodsprings_view().high_detail_uniform(180.0);
     assert_eq!(lowered.w, 180.0);
 }
 
@@ -291,30 +282,34 @@ fn object_lod_toggles_control_block_selection() {
     let lod = openfnv_settings::Lod::default();
     let spawn = (-73162.9, 1312.4);
 
-    assert!(!super::objects::select_object_blocks(&settings, &lod, spawn.0, spawn.1).is_empty());
     assert!(
-        super::objects::select_object_blocks(
-            &settings,
-            &openfnv_settings::Lod {
-                use_distant_object_blocks: false,
-                ..lod
-            },
-            spawn.0,
-            spawn.1,
-        )
-        .is_empty()
+        !settings
+            .select_object_blocks(&lod, spawn.0, spawn.1)
+            .is_empty()
     );
     assert!(
-        super::objects::select_object_blocks(
-            &settings,
-            &openfnv_settings::Lod {
-                display_lod_buildings: false,
-                ..lod
-            },
-            spawn.0,
-            spawn.1,
-        )
-        .is_empty()
+        settings
+            .select_object_blocks(
+                &openfnv_settings::Lod {
+                    use_distant_object_blocks: false,
+                    ..lod
+                },
+                spawn.0,
+                spawn.1,
+            )
+            .is_empty()
+    );
+    assert!(
+        settings
+            .select_object_blocks(
+                &openfnv_settings::Lod {
+                    display_lod_buildings: false,
+                    ..lod
+                },
+                spawn.0,
+                spawn.1,
+            )
+            .is_empty()
     );
 }
 
@@ -340,7 +335,7 @@ fn minimum_level_root_does_not_split() {
         morph_start_distance_mult: MORPH_START_DISTANCE_MULT,
         morph_end_distance_mult: MORPH_END_DISTANCE_MULT,
     };
-    let nodes = select_nodes(&settings, view);
+    let nodes = settings.select_nodes(view);
 
     assert_eq!(
         nodes,

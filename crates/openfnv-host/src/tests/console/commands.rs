@@ -63,7 +63,7 @@ fn console_command_names_are_case_insensitive() {
 
 #[test]
 fn console_metadata_comes_from_declarations() {
-    let table = openfnv_obscript::command_table();
+    let table = openfnv_obscript::CommandTable::global();
 
     let setav = table.find("SetAV").expect("SetActorValue entry");
     assert_eq!(setav.name, "SetActorValue");
@@ -157,9 +157,9 @@ fn console_help_uses_declaration_entries_and_filters() {
 
 #[test]
 fn console_handlers_match_command_table_entries() {
-    use openfnv_obscript::{CommandStatus, command_table};
+    use openfnv_obscript::{CommandStatus, CommandTable};
 
-    let table = command_table();
+    let table = CommandTable::global();
     let handlers = openfnv_obscript::registered_console_commands();
     let script_commands = openfnv_obscript::registered_script_commands();
     let mut unique = handlers.clone();
@@ -316,11 +316,11 @@ fn definition_matches_entry(
 
 #[test]
 fn declarative_command_registry_matches_declarations() {
-    use openfnv_obscript::{CommandScope, CommandStatus, command_definitions, command_table};
+    use openfnv_obscript::{CommandScope, CommandStatus, CommandTable};
     use std::collections::HashMap;
 
-    let table = command_table();
-    let definitions = command_definitions();
+    let table = CommandTable::global();
+    let definitions = table.definitions().to_vec();
     let mut scopes: HashMap<CommandScope, usize> = HashMap::new();
     let mut statuses: HashMap<CommandStatus, usize> = HashMap::new();
 
@@ -376,11 +376,11 @@ fn command_order(entry: &openfnv_obscript::CommandInfo) -> (u8, u16) {
 #[test]
 fn unimplemented_declarations_are_known_but_non_runnable() {
     use openfnv_obscript::{
-        command_definition, registered_console_commands, registered_script_commands,
+        CommandDefinition, registered_console_commands, registered_script_commands,
     };
 
     for name in ["ToggleCollisionGeometry", "SkipAnim"] {
-        let definition = command_definition(name).expect("unimplemented declaration");
+        let definition = CommandDefinition::find(name).expect("unimplemented declaration");
         assert!(definition.unimplemented, "{name} should be unimplemented");
         assert!(!registered_console_commands().contains(&name), "{name}");
         assert!(!registered_script_commands().contains(&name), "{name}");

@@ -5,9 +5,9 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::error::{EsmError, Result};
-use crate::plugin::{RecordInfo, parse_subrecords_shared, record_range};
+use crate::plugin::{RecordInfo, RecordRange};
 use crate::record::compression::record_data;
-use crate::record::subrecord::Subrecord;
+use crate::record::subrecord::{Subrecord, Subrecords};
 use std::sync::Arc;
 
 /// Seek-based reader for deferred record payloads in one plugin file.
@@ -45,7 +45,7 @@ impl PluginRecordSource {
 
     /// Reads one indexed record from disk and decompresses it when needed.
     fn record_bytes(&mut self, info: &RecordInfo) -> Result<Vec<u8>> {
-        let range = record_range(info)?;
+        let range = RecordRange::for_record(info)?;
         let mut stored = vec![0u8; range.end - range.start];
 
         self.file
@@ -66,8 +66,8 @@ impl PluginRecordSource {
     /// Returns every subrecord of one deferred record without per-subrecord copies.
     pub fn subrecords(&mut self, info: &RecordInfo) -> Result<Vec<Subrecord>> {
         let bytes: Arc<[u8]> = Arc::from(self.record_bytes(info)?);
-        let end = bytes.len();
+        let mut cursor = Subrecords::new(&bytes, info.data_offset);
 
-        parse_subrecords_shared(bytes, 0, end, info.data_offset)
+        cursor.collect_shared(&bytes, 0)
     }
 }

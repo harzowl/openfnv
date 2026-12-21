@@ -224,33 +224,33 @@ impl FadeRange {
     pub(crate) const fn new(near: f32, far: f32) -> Self {
         Self { near, far }
     }
-}
 
-/// Computes the retail fade distances for a model bound radius.
-pub(crate) fn fade_range(radius: f32, grid_size: i32, lod: &Lod) -> FadeRange {
-    let loaded_half = grid_size as f32 * CellGrid::world_size().value() * 0.5;
-    let limit = loaded_half - (radius + LOADED_AREA_MARGIN);
-    let scaled = radius * lod.bound_radius_multiplier;
-    let range = if radius != 0.0 && scaled < limit {
-        scaled
-    } else {
-        limit
-    };
-    let mut near = range * lod.fade_out_percent;
-    let mut far = range;
+    /// Computes the retail fade distances for a model bound radius.
+    pub(crate) fn from_radius(radius: f32, grid_size: i32, lod: &Lod) -> Self {
+        let loaded_half = grid_size as f32 * CellGrid::world_size().value() * 0.5;
+        let limit = loaded_half - (radius + LOADED_AREA_MARGIN);
+        let scaled = radius * lod.bound_radius_multiplier;
+        let range = if radius != 0.0 && scaled < limit {
+            scaled
+        } else {
+            limit
+        };
+        let mut near = range * lod.fade_out_percent;
+        let mut far = range;
 
-    if near < lod.minimum_near_distance {
-        near = lod.minimum_near_distance;
+        if near < lod.minimum_near_distance {
+            near = lod.minimum_near_distance;
 
-        if far < lod.minimum_near_distance * 2.0 {
-            far = lod.minimum_near_distance * 2.0;
+            if far < lod.minimum_near_distance * 2.0 {
+                far = lod.minimum_near_distance * 2.0;
+            }
         }
-    }
 
-    FadeRange::new(
-        near * lod.fade_distance_multiplier,
-        far * lod.fade_distance_multiplier,
-    )
+        Self::new(
+            near * lod.fade_distance_multiplier,
+            far * lod.fade_distance_multiplier,
+        )
+    }
 }
 
 /// Returns the target fade alpha from 1 at the near distance to 0 at the far.
@@ -262,7 +262,7 @@ pub(crate) fn target_fade(
     grid_size: i32,
     lod: &Lod,
 ) -> f32 {
-    let range = fade_range(radius, grid_size, lod);
+    let range = FadeRange::from_radius(radius, grid_size, lod);
     let dx = center.x - camera.x;
     let dy = center.y - camera.y;
     let dz = center.z - camera.z;
@@ -295,51 +295,53 @@ fn snap_fade(fade: &mut SceneFade, visible: bool) {
     fade.faded_in = visible;
 }
 
-/// Advances one node's fade state for a frame delta.
-pub(crate) fn advance_fade(
-    fade: &mut SceneFade,
-    camera: Position,
-    grid_size: i32,
-    lod: &Lod,
-    delta_seconds: f32,
-) {
-    let target = target_fade(
-        fade.center,
-        fade.radius,
-        fade.multiplier,
-        camera,
-        grid_size,
-        lod,
-    );
+impl SceneFade {
+    /// Advances this node's fade state for a frame delta.
+    pub(crate) fn advance(
+        &mut self,
+        camera: Position,
+        grid_size: i32,
+        lod: &Lod,
+        delta_seconds: f32,
+    ) {
+        let target = target_fade(
+            self.center,
+            self.radius,
+            self.multiplier,
+            camera,
+            grid_size,
+            lod,
+        );
 
-    if !fade.initialized {
-        fade.initialized = true;
-        snap_fade(fade, snaps_visible(target, fade.faded_in, lod));
+        if !self.initialized {
+            self.initialized = true;
+            snap_fade(self, snaps_visible(target, self.faded_in, lod));
 
-        return;
-    }
-
-    if fade.radius < SNAP_RADIUS {
-        snap_fade(fade, snaps_visible(target, fade.faded_in, lod));
-
-        return;
-    }
-
-    let fade_in = delta_seconds.max(0.0) / lod.fade_in_seconds.max(f32::EPSILON);
-    let fade_out = delta_seconds.max(0.0) / lod.fade_out_seconds.max(f32::EPSILON);
-    let partial = fade.current > 0.0 && fade.current < 1.0;
-
-    if target > lod.fade_in_threshold && (!fade.faded_in || partial) {
-        fade.current = (fade.current + fade_in.min(MAX_FADE_STEP)).min(1.0);
-
-        if fade.current >= 1.0 {
-            fade.faded_in = true;
+            return;
         }
-    } else if target < lod.fade_out_threshold && (fade.faded_in || partial) {
-        fade.current = (fade.current - fade_out.min(MAX_FADE_STEP)).max(0.0);
 
-        if fade.current <= 0.0 {
-            fade.faded_in = false;
+        if self.radius < SNAP_RADIUS {
+            snap_fade(self, snaps_visible(target, self.faded_in, lod));
+
+            return;
+        }
+
+        let fade_in = delta_seconds.max(0.0) / lod.fade_in_seconds.max(f32::EPSILON);
+        let fade_out = delta_seconds.max(0.0) / lod.fade_out_seconds.max(f32::EPSILON);
+        let partial = self.current > 0.0 && self.current < 1.0;
+
+        if target > lod.fade_in_threshold && (!self.faded_in || partial) {
+            self.current = (self.current + fade_in.min(MAX_FADE_STEP)).min(1.0);
+
+            if self.current >= 1.0 {
+                self.faded_in = true;
+            }
+        } else if target < lod.fade_out_threshold && (self.faded_in || partial) {
+            self.current = (self.current - fade_out.min(MAX_FADE_STEP)).max(0.0);
+
+            if self.current <= 0.0 {
+                self.faded_in = false;
+            }
         }
     }
 }
@@ -378,7 +380,7 @@ pub(crate) fn update_scene_fades(
     let delta = time.delta_secs();
 
     for mut item in &mut fades {
-        advance_fade(&mut item.fade, camera, grid_size, lod, delta);
+        item.fade.advance(camera, grid_size, lod, delta);
 
         if (item.fade.current - item.fade.applied_alpha).abs() > f32::EPSILON {
             if let Some(mut asset) = materials.get_mut(item.material.0.id()) {

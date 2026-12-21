@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 use openfnv_core::{Direction, Position, TransformMatrix};
 use openfnv_formats_nif::Mesh as NifMesh;
-use openfnv_models::{ActorPartKind, BoneRotation, pose_part_nodes, skin_mesh_vertices};
+use openfnv_models::{ActorPartKind, BoneRotation, SkinnedVertices, pose_part_nodes};
 
 use super::{ActorInstance, ActorPart, SpeechFace};
 use crate::math::normalize;
@@ -19,31 +19,28 @@ const IDLE_ARM_ANGLE: f32 = 1.18;
 // TODO(#529): replace this stand-in jaw drop with `.tri` phoneme morphs.
 const JAW_OPEN_UNITS: f32 = 1.4;
 
-/// Updates every mesh of one actor to its current idle or talking pose.
-pub(super) fn update_actor(
-    actor: &ActorInstance,
-    speech: &SpeechFace,
-    time: f32,
-    meshes: &mut Assets<Mesh>,
-) {
-    let talking = speech.speaker == Some(actor.reference);
-    let mouth_open = if talking {
-        speech.mouth_open.clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let rotations = actor_rotations(talking, time, actor.phase);
-    let head_bone = head_bone_world(actor, &rotations);
+impl ActorInstance {
+    /// Updates every mesh of this actor to its current idle or talking pose.
+    pub(super) fn update_pose(&self, speech: &SpeechFace, time: f32, meshes: &mut Assets<Mesh>) {
+        let talking = speech.speaker == Some(self.reference);
+        let mouth_open = if talking {
+            speech.mouth_open.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let rotations = actor_rotations(talking, time, self.phase);
+        let head_bone = head_bone_world(self, &rotations);
 
-    for part in &actor.parts {
-        update_part(
-            actor,
-            part,
-            &rotations,
-            head_bone.as_ref(),
-            mouth_open,
-            meshes,
-        );
+        for part in &self.parts {
+            update_part(
+                self,
+                part,
+                &rotations,
+                head_bone.as_ref(),
+                mouth_open,
+                meshes,
+            );
+        }
     }
 }
 
@@ -146,7 +143,7 @@ fn skinned_part_vertices(
     rotations: &[BoneRotation],
 ) -> PosedVertices {
     let posed = pose_part_nodes(part.model.bind_nodes(), &actor.hierarchy, rotations);
-    let skinned = skin_mesh_vertices(source, &posed);
+    let skinned = SkinnedVertices::from_mesh(source, &posed);
     let positions = skinned
         .positions
         .iter()

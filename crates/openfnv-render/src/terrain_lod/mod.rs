@@ -305,7 +305,7 @@ fn build_lod_window(
     ) else {
         return JobOutcome::Cancelled;
     };
-    openfnv_models::trace_window_cache_metrics(assets, models, cache.metrics());
+    models.trace_window_cache_metrics(assets, cache.metrics());
     span.record("textures", counts.textures);
     span.record("chunks", chunks.len());
     span.record("meshes", counts.meshes);

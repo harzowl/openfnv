@@ -4,6 +4,7 @@ use super::super::retail::{goodsprings_scene, goodsprings_world};
 use openfnv_core::FormId;
 use openfnv_models::ModelCache;
 
+use crate::scene::chunk_snapshot::ChunkSnapshot;
 use crate::terrain::DEFAULT_LAND_TEXTURE_PATH;
 use crate::{TerrainSurface, WorldScene};
 
@@ -123,7 +124,7 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
     };
     let library = openfnv_formats_esm::PluginLibrary::open([path]).expect("library");
     let mut world = openfnv_world::World::new();
-    let mut cells = openfnv_loader::Loader::load_library_deferred(library, &mut world)
+    let mut cells = openfnv_loader::DeferredLoad::load_library(library, &mut world)
         .expect("deferred")
         .cells;
     let start = FormId::from_raw(0x000d_aebb);
@@ -139,9 +140,7 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
 
     cells.ensure_window(&mut world, handle, 2).expect("window");
 
-    let before = chunk_cell_keys(
-        crate::scene::chunk_snapshot::snapshot_window(&world, start, 2).expect("before"),
-    );
+    let before = chunk_cell_keys(ChunkSnapshot::window(&world, start, 2).expect("before"));
 
     for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
         let next = world
@@ -153,9 +152,7 @@ fn adjacent_lazy_windows_keep_overlapping_chunk_digests_when_available() {
             .id();
         cells.ensure_window(&mut world, next, 2).expect("window");
 
-        let after = chunk_cell_keys(
-            crate::scene::chunk_snapshot::snapshot_window(&world, next_id, 2).expect("after"),
-        );
+        let after = chunk_cell_keys(ChunkSnapshot::window(&world, next_id, 2).expect("after"));
         let changed: Vec<_> = before
             .iter()
             .filter(|(cell, terrain)| after.get(cell).is_some_and(|other| other != *terrain))

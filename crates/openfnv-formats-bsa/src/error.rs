@@ -89,10 +89,12 @@ pub enum BsaError {
     },
 }
 
-/// Wraps a format reason with the archive path.
-pub(crate) fn invalid(path: &Path, reason: &'static str) -> BsaError {
-    BsaError::Invalid {
-        path: path.to_path_buf(),
-        reason,
+impl BsaError {
+    /// Builds an invalid-archive error carrying the archive path and one reason.
+    pub(crate) fn invalid(path: &Path, reason: &'static str) -> Self {
+        Self::Invalid {
+            path: path.to_path_buf(),
+            reason,
+        }
     }
 }

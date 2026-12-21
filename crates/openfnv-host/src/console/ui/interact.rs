@@ -5,7 +5,7 @@ use openfnv_render::RenderSettings;
 
 use crate::console::ui::keys::{self, Modifiers};
 use crate::console::ui::params::ConsoleInput;
-use crate::console::ui::pointer::{self, ConsoleInteraction};
+use crate::console::ui::pointer::ConsoleInteraction;
 use crate::console::{ConsoleState, commands};
 use crate::menu::StartMenu;
 use crate::ui::toast::Toasts;
@@ -13,13 +13,13 @@ use crate::{DataDirectory, SessionHost};
 
 /// Handles console toggles, keyboard editing, mouse selection, resizing and scrolling.
 pub(crate) fn interact(
-    mut input: ConsoleInput<'_, '_>,
     mut console: ResMut<ConsoleState>,
     mut host: ResMut<SessionHost>,
     data: Option<Res<DataDirectory>>,
     mut settings: Option<ResMut<RenderSettings>>,
     mut toasts: Option<ResMut<Toasts>>,
     mut interaction: Local<ConsoleInteraction>,
+    mut input: ConsoleInput<'_, '_>,
 ) {
     let menu_open = input.menu.as_deref().is_some_and(StartMenu::is_open);
 
@@ -68,10 +68,10 @@ fn handle_open_input(
 ) {
     let mut clipboard = input.clipboard.as_deref_mut();
     keys::handle_keys(&input.keys, console, &mut clipboard, modifiers);
-    pointer::handle_pointer(input, console, interaction);
+    input.handle_pointer(console, interaction);
 
     for event in input.keyboard.read() {
-        keys::handle_keyboard_event(console, event, modifiers);
+        console.handle_keyboard_event(event, modifiers);
     }
 }
 

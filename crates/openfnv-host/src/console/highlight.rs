@@ -1,5 +1,7 @@
 //! Input syntax highlighting for console command tokens and literals.
 
+use std::ops::Deref;
+
 use bevy::prelude::*;
 
 use super::commands;
@@ -32,44 +34,60 @@ pub(crate) struct InputSpan {
     pub(crate) color: Color,
 }
 
-/// Breaks one input line into colored runs without losing any characters.
-pub(crate) fn spans(input: &str) -> Vec<InputSpan> {
-    let mut spans = Vec::new();
-    let mut chars = input.char_indices().peekable();
-    let mut first_token = true;
+/// Colored runs covering one console input line in source order.
+pub(crate) struct InputSpans {
+    /// Non-empty contiguous runs that reconstruct the input text.
+    spans: Vec<InputSpan>,
+}
 
-    while let Some((start, character)) = chars.next() {
-        if character.is_whitespace() {
-            let end = consume_run(&mut chars, start, character, |next| !next.is_whitespace());
-            push_span(&mut spans, &input[start..end], DEFAULT_COLOR);
+impl InputSpans {
+    /// Breaks one input line into colored runs without losing any characters.
+    pub(crate) fn parse(input: &str) -> Self {
+        let mut spans = Vec::new();
+        let mut chars = input.char_indices().peekable();
+        let mut first_token = true;
 
-            continue;
+        while let Some((start, character)) = chars.next() {
+            if character.is_whitespace() {
+                let end = consume_run(&mut chars, start, character, |next| !next.is_whitespace());
+                push_span(&mut spans, &input[start..end], DEFAULT_COLOR);
+
+                continue;
+            }
+
+            if character == '"' {
+                let end = consume_quoted(&mut chars, start, character);
+                push_span(&mut spans, &input[start..end], STRING_COLOR);
+                first_token = false;
+
+                continue;
+            }
+
+            if character == ',' {
+                let end = start + character.len_utf8();
+                push_span(&mut spans, &input[start..end], DEFAULT_COLOR);
+
+                continue;
+            }
+
+            let end = consume_run(&mut chars, start, character, |next| {
+                next.is_whitespace() || next == ',' || next == '"'
+            });
+            let token = &input[start..end];
+            let color = classify_token(token, &mut first_token);
+            push_span(&mut spans, token, color);
         }
 
-        if character == '"' {
-            let end = consume_quoted(&mut chars, start, character);
-            push_span(&mut spans, &input[start..end], STRING_COLOR);
-            first_token = false;
-
-            continue;
-        }
-
-        if character == ',' {
-            let end = start + character.len_utf8();
-            push_span(&mut spans, &input[start..end], DEFAULT_COLOR);
-
-            continue;
-        }
-
-        let end = consume_run(&mut chars, start, character, |next| {
-            next.is_whitespace() || next == ',' || next == '"'
-        });
-        let token = &input[start..end];
-        let color = classify_token(token, &mut first_token);
-        push_span(&mut spans, token, color);
+        Self { spans }
     }
+}
 
-    spans
+impl Deref for InputSpans {
+    type Target = [InputSpan];
+
+    fn deref(&self) -> &[InputSpan] {
+        &self.spans
+    }
 }
 
 /// Consumes characters while `stop` returns false for the next character.

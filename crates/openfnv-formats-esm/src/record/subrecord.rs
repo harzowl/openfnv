@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use crate::error::{EsmError, Result};
-use crate::record::bytes::{self, signature, slice};
+use crate::record::bytes::{self, slice};
 use crate::record::signature::Signature;
 
 /// The six bytes of a subrecord header.
@@ -122,6 +122,25 @@ impl<'a> Subrecords<'a> {
         }
     }
 
+    /// Collects every remaining subrecord as an owned range into `bytes`.
+    ///
+    /// `bytes` is the shared backing payload and `slice_start` is the offset
+    /// of this cursor's data inside it, so each returned subrecord points into
+    /// the shared buffer instead of copying its payload.
+    pub(crate) fn collect_shared(
+        &mut self,
+        bytes: &Arc<[u8]>,
+        slice_start: usize,
+    ) -> Result<Vec<Subrecord>> {
+        let mut out = Vec::new();
+
+        while let Some(subrecord) = self.next()? {
+            out.push(Subrecord::from_ref(bytes, slice_start, &subrecord));
+        }
+
+        Ok(out)
+    }
+
     /// Reads the next subrecord, resolving an `XXXX` extended size when present.
     pub(crate) fn next(&mut self) -> Result<Option<SubrecordRef<'a>>> {
         if self.position == self.data.len() {
@@ -134,7 +153,7 @@ impl<'a> Subrecords<'a> {
                 offset: header_offset,
             }
         })?;
-        let signature = signature(header, 0)?;
+        let signature = Signature::read(header, 0)?;
         let declared = bytes::u16_le(header, 4)?;
         let data_start = self.position + HEADER_LENGTH;
 
@@ -169,7 +188,7 @@ impl<'a> Subrecords<'a> {
         let extended_size = bytes::u32_le(self.data, data_start)?;
         let target_header = data_start + EXTENDED_SIZE_LENGTH;
         let target_offset = self.absolute_offset(target_header);
-        let target_signature = signature(self.data, target_header)?;
+        let target_signature = Signature::read(self.data, target_header)?;
         let target_data = target_header + HEADER_LENGTH;
         let length = usize::try_from(extended_size).map_err(|_| EsmError::UnexpectedEof {
             offset: target_offset,

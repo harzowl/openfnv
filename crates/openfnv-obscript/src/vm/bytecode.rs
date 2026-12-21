@@ -228,52 +228,56 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// Decodes one compiled line starting at `offset`.
-pub(crate) fn line_at(bytes: &[u8], offset: usize) -> Result<Line<'_>, ScriptError> {
-    let start_slice = bytes.get(offset..).ok_or(ScriptError::BadBytecode)?;
-    let mut cursor = Cursor::new(start_slice);
-    let mut code = cursor.u16()?;
-    let mut owner = None;
+impl<'a> Line<'a> {
+    /// Decodes one compiled line starting at `offset`.
+    pub(crate) fn at(bytes: &'a [u8], offset: usize) -> Result<Self, ScriptError> {
+        let start_slice = bytes.get(offset..).ok_or(ScriptError::BadBytecode)?;
+        let mut cursor = Cursor::new(start_slice);
+        let mut code = cursor.u16()?;
+        let mut owner = None;
 
-    if code == FlowOpcode::ReferencePrefix.index() {
-        owner = Some(cursor.u16()?);
-        code = cursor.u16()?;
-    }
-
-    let length = usize::from(cursor.u16()?);
-    let data = cursor.bytes(length)?;
-    let next = offset
-        .checked_add(cursor.position())
-        .ok_or(ScriptError::BadBytecode)?;
-
-    Ok(Line {
-        owner,
-        code,
-        data,
-        next,
-    })
-}
-
-/// Splits a compiled expression into postfix tokens.
-pub(crate) fn tokenize_expression(bytes: &[u8]) -> Result<Vec<Token<'_>>, ScriptError> {
-    let mut tokens = Vec::new();
-    let mut at = 0usize;
-    let mut joined = false;
-
-    while at < bytes.len() {
-        if bytes[at] == b' ' {
-            at += 1;
-        } else if !joined {
-            return Err(ScriptError::BadExpression);
+        if code == FlowOpcode::ReferencePrefix.index() {
+            owner = Some(cursor.u16()?);
+            code = cursor.u16()?;
         }
 
-        joined = false;
+        let length = usize::from(cursor.u16()?);
+        let data = cursor.bytes(length)?;
+        let next = offset
+            .checked_add(cursor.position())
+            .ok_or(ScriptError::BadBytecode)?;
 
-        let token = token_at(bytes, &mut at, &mut joined)?;
-        tokens.push(token);
+        Ok(Self {
+            owner,
+            code,
+            data,
+            next,
+        })
     }
+}
 
-    Ok(tokens)
+impl<'a> Token<'a> {
+    /// Splits a compiled expression into postfix tokens.
+    pub(crate) fn tokenize(bytes: &'a [u8]) -> Result<Vec<Self>, ScriptError> {
+        let mut tokens = Vec::new();
+        let mut at = 0usize;
+        let mut joined = false;
+
+        while at < bytes.len() {
+            if bytes[at] == b' ' {
+                at += 1;
+            } else if !joined {
+                return Err(ScriptError::BadExpression);
+            }
+
+            joined = false;
+
+            let token = token_at(bytes, &mut at, &mut joined)?;
+            tokens.push(token);
+        }
+
+        Ok(tokens)
+    }
 }
 
 /// Decodes one token from the expression bytes.
@@ -396,7 +400,7 @@ pub(crate) fn script_supported(script: &openfnv_data::Script) -> bool {
     let mut at = 0usize;
 
     while at < script.bytecode.len() {
-        let Ok(line) = line_at(&script.bytecode, at) else {
+        let Ok(line) = Line::at(&script.bytecode, at) else {
             return false;
         };
 

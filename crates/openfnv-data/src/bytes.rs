@@ -1,12 +1,9 @@
 //! Fixed-size and text decoding helpers for subrecord payloads.
 
-use openfnv_core::{FormId, Position, Radians};
+use openfnv_core::FormId;
 use openfnv_formats_esm::Signature;
 
 use crate::error::{DataError, Result};
-use crate::records::CellGrid;
-use crate::rotation::Rotation;
-use crate::transform::Transform;
 
 /// Reads a NUL-terminated string, accepting UTF-8 and Windows-1252 bytes.
 ///
@@ -78,38 +75,6 @@ pub(crate) fn f32_value(signature: Signature, data: &[u8]) -> Result<f32> {
     let bytes = four_bytes(signature, data)?;
 
     Ok(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
-}
-
-/// Reads the two signed grid words from an `XCLC` payload.
-///
-/// Retail files use eight-byte and twelve-byte forms; the last four bytes of
-/// the longer form are not part of the grid.
-pub(crate) fn grid(signature: Signature, data: &[u8]) -> Result<CellGrid> {
-    if data.len() < 8 {
-        return Err(DataError::wrong_size(signature, data.len(), 8));
-    }
-
-    let x = i32_value(signature, data.get(..4).unwrap_or_default())?;
-    let y = i32_value(signature, data.get(4..8).unwrap_or_default())?;
-
-    Ok(CellGrid { x, y })
-}
-
-/// Reads six little-endian floats as a world position and rotation.
-pub(crate) fn transform(signature: Signature, data: &[u8]) -> Result<Transform> {
-    let values = f32_values(signature, data, 6)?;
-    let position = Position::new(
-        values.first().copied().unwrap_or_default(),
-        values.get(1).copied().unwrap_or_default(),
-        values.get(2).copied().unwrap_or_default(),
-    );
-    let rotation = Rotation::new(
-        Radians::new(values.get(3).copied().unwrap_or_default()),
-        Radians::new(values.get(4).copied().unwrap_or_default()),
-        Radians::new(values.get(5).copied().unwrap_or_default()),
-    );
-
-    Ok(Transform::new(position, rotation))
 }
 
 /// Reads exactly `count` little-endian floats from a payload.

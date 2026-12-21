@@ -115,45 +115,45 @@ pub(crate) struct ShaderBlock<'a> {
     pub(crate) header: ShaderHeader,
 }
 
-/// Opens a shader block of the expected kind and reads its shared header.
-pub(crate) fn read_shader_block<'a>(
-    nif: &'a Nif,
-    block: Block,
-    expected: BlockKind,
-) -> Result<Option<ShaderBlock<'a>>> {
-    if nif.block_kind(block) != Some(expected) {
-        return Ok(None);
+impl ShaderHeader {
+    /// Reads the object prefix and the shader fields common to NIF shader blocks.
+    pub(crate) fn read(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Self> {
+        read_object_net(cursor, nif)?;
+
+        let property_flags = cursor.u16()?;
+        let shader_type = cursor.u32()?;
+        let shader_flags = cursor.u32()?;
+        let second_shader_flags = cursor.u32()?;
+        let environment_scale = cursor.f32()?;
+
+        Ok(Self {
+            property_flags,
+            shader_type,
+            shader_flags,
+            second_shader_flags,
+            environment_scale,
+        })
     }
-
-    let mut cursor = Cursor::start(nif.block_body(block));
-    let header = read_shader_header(&mut cursor, nif)?;
-
-    Ok(Some(ShaderBlock { cursor, header }))
 }
 
-/// Reads the object prefix and the shader fields common to NIF shader blocks.
-pub(crate) fn read_shader_header(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<ShaderHeader> {
-    read_object_net(cursor, nif)?;
+impl<'a> ShaderBlock<'a> {
+    /// Opens a shader block of the expected kind and reads its shared header.
+    pub(crate) fn read(nif: &'a Nif, block: Block, expected: BlockKind) -> Result<Option<Self>> {
+        if nif.block_kind(block) != Some(expected) {
+            return Ok(None);
+        }
 
-    let property_flags = cursor.u16()?;
-    let shader_type = cursor.u32()?;
-    let shader_flags = cursor.u32()?;
-    let second_shader_flags = cursor.u32()?;
-    let environment_scale = cursor.f32()?;
+        let mut cursor = Cursor::start(nif.block_body(block));
+        let header = ShaderHeader::read(&mut cursor, nif)?;
 
-    Ok(ShaderHeader {
-        property_flags,
-        shader_type,
-        shader_flags,
-        second_shader_flags,
-        environment_scale,
-    })
+        Ok(Some(Self { cursor, header }))
+    }
 }
 
 impl Nif {
     /// Parses a `BSShaderPPLightingProperty`; returns `None` for another block type.
     pub fn parse_shader(&self, block: Block) -> Result<Option<Shader>> {
-        let Some(shader_block) = read_shader_block(self, block, BlockKind::ShaderLightingProperty)?
+        let Some(shader_block) = ShaderBlock::read(self, block, BlockKind::ShaderLightingProperty)?
         else {
             return Ok(None);
         };
@@ -191,13 +191,13 @@ impl Nif {
         let mut cursor = Cursor::start(self.block_body(block));
         read_object_net(&mut cursor, self)?;
 
-        let specular_components = read_components(&mut cursor)?;
+        let specular_components = Components::read(&mut cursor)?;
         let specular = Rgb::new(
             specular_components.x,
             specular_components.y,
             specular_components.z,
         );
-        let emissive_components = read_components(&mut cursor)?;
+        let emissive_components = Components::read(&mut cursor)?;
         let emissive = Rgb::new(
             emissive_components.x,
             emissive_components.y,

@@ -140,7 +140,7 @@ fn sync_actors(
         return;
     };
 
-    state.actors = build::spawn_cell_actors(&mut commands, assets, session, key.cell, &mut stores);
+    state.load_cell_actors(&mut commands, assets, session, key.cell, &mut stores);
 }
 
 /// Returns the current cell/world identity used to invalidate actors.
@@ -196,6 +196,6 @@ fn update_actors(
     let elapsed = time.as_deref().map_or(0.0, |time| time.elapsed_secs());
 
     for actor in &state.actors {
-        pose::update_actor(actor, speech, elapsed, &mut meshes);
+        actor.update_pose(speech, elapsed, &mut meshes);
     }
 }

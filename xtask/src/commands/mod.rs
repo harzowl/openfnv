@@ -87,11 +87,6 @@ pub(crate) fn scan_file(path: &str, source: &str, scan: &mut Scan) {
     scan::scan_file(path, source, scan);
 }
 
-/// Walks the repository roots and collects every production command definition.
-pub(crate) fn scan_tree(root: &Path, roots: &[PathBuf]) -> Scan {
-    scan::scan_tree(root, roots)
-}
-
 /// Validates declarations internally for duplicates and consistency.
 pub(crate) fn validate_definitions(definitions: &[Definition]) -> Vec<String> {
     validate::validate_definitions(definitions)
@@ -99,7 +94,7 @@ pub(crate) fn validate_definitions(definitions: &[Definition]) -> Vec<String> {
 
 /// Runs all repository-level command definition checks.
 pub(crate) fn check(root: &Path, roots: &[PathBuf]) -> Vec<String> {
-    let mut scan = scan_tree(root, roots);
+    let mut scan = Scan::scan_tree(root, roots);
 
     scan.failures
         .extend(validate_definitions(&scan.definitions));

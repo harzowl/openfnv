@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
-use openfnv_formats_audio::{AudioFormat, PcmBuffer, decode};
+use openfnv_formats_audio::{AudioFormat, PcmBuffer};
 
 use crate::error::{AudioOpenError, AudioPlaybackError};
 use crate::mixer::{Mixer, SoundCategory, VoiceId};
@@ -80,7 +80,7 @@ impl AudioHost {
 
     /// Decodes and starts one monophonic voice clip, replacing any active clip.
     pub fn play_voice_bytes(&mut self, bytes: &[u8]) -> Result<VoiceId, AudioPlaybackError> {
-        let buffer = decode(bytes)?;
+        let buffer = PcmBuffer::decode(bytes)?;
 
         Ok(self.play_voice(buffer))
     }

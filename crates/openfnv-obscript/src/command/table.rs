@@ -192,8 +192,17 @@ impl CommandTable {
     }
 
     /// Returns every declaration in deterministic order.
-    pub(crate) fn definitions(&self) -> &[CommandDefinition] {
+    #[must_use]
+    pub fn definitions(&self) -> &[CommandDefinition] {
         &self.definitions
+    }
+
+    /// Returns the process-wide declarative command registry.
+    #[must_use]
+    pub fn global() -> &'static Self {
+        static TABLE: OnceLock<CommandTable> = OnceLock::new();
+
+        TABLE.get_or_init(build_table)
     }
 
     /// Finds a script function by case-insensitive canonical name or alias.
@@ -257,14 +266,6 @@ impl CommandTable {
     }
 }
 
-/// Returns the process-wide declarative command registry.
-#[must_use]
-pub fn command_table() -> &'static CommandTable {
-    static TABLE: OnceLock<CommandTable> = OnceLock::new();
-
-    TABLE.get_or_init(build_table)
-}
-
 /// Looks up a lowercase name or alias in one precomputed index.
 fn find_named<'a>(
     commands: &'a [CommandInfo],
@@ -290,10 +291,10 @@ fn find_position(index: &HashMap<String, usize>, name: &str) -> Option<usize> {
 
 /// Builds the deterministic registry from all code declarations.
 fn build_table() -> CommandTable {
-    let mut definitions = crate::vm::command::script_command_definitions();
+    let mut definitions = CommandDefinition::script_declarations();
 
-    definitions.extend(super::console::declared_definitions());
-    definitions.extend(super::parser::declared_definitions());
+    definitions.extend(CommandDefinition::console_declarations());
+    definitions.extend(CommandDefinition::parser_declarations());
     definitions.sort_by_key(|definition| (scope_rank(definition.scope), definition.opcode));
 
     let mut commands = Vec::with_capacity(definitions.len());

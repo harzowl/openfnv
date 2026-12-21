@@ -4,94 +4,73 @@ use bevy::prelude::*;
 
 use super::blend::{current_factor, previous_factor};
 use super::root::{
-    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn, despawn_root,
-    spawn_root, update_root_simulations,
+    PrecipitationAssets, PrecipitationRoot, PrecipitationRootMarker, RootSpawn,
+    update_root_simulations,
 };
 use super::{FrameInputs, PrecipitationState, apply_materials, set_root_visibility};
 
-/// Caches the fading previous root once the transition finishes.
-pub(super) fn retire_previous(
-    assets: &mut PrecipitationAssets,
-    state: &mut PrecipitationState,
-    share: f32,
-) {
-    if share >= 1.0
-        && let Some(old) = state.previous.take()
-    {
-        cache_root(assets, state, old);
-    }
-}
-
-/// Keeps a weather root hidden for a later model switch.
-fn cache_root(
-    assets: &mut PrecipitationAssets,
-    state: &mut PrecipitationState,
-    root: PrecipitationRoot,
-) {
-    if root.models.is_empty() {
-        despawn_root(assets, root);
-
-        return;
+impl<'w, 's> PrecipitationAssets<'w, 's> {
+    /// Caches the fading previous root once the transition finishes.
+    pub(super) fn retire_previous(&mut self, state: &mut PrecipitationState, share: f32) {
+        if share >= 1.0
+            && let Some(old) = state.previous.take()
+        {
+            self.cache_root(state, old);
+        }
     }
 
-    if let Some(previous) = state.cached.insert(root.models.clone(), root) {
-        despawn_root(assets, previous);
-    }
-}
+    /// Keeps a weather root hidden for a later model switch.
+    fn cache_root(&mut self, state: &mut PrecipitationState, root: PrecipitationRoot) {
+        if root.models.is_empty() {
+            self.despawn_root(root);
 
-/// Applies blend factors, time and camera basis to active and cached roots.
-pub(super) fn apply_root_materials(
-    assets: &mut PrecipitationAssets,
-    state: &mut PrecipitationState,
-    inputs: &FrameInputs,
-    share: f32,
-) {
-    let low = inputs.current_low.unwrap_or(0.0);
-    let current = current_factor(share, low);
-    let previous = previous_factor(share, inputs.previous_high);
-    let seconds = state.time;
+            return;
+        }
 
-    if let Some(root) = state.current.as_mut() {
-        update_root_simulations(
-            &mut assets.meshes,
-            root,
-            inputs.delta,
-            inputs.camera.forward,
-        );
-        apply_materials(
-            &mut assets.materials,
-            root,
-            current,
-            seconds,
-            inputs.delta,
-            inputs.camera,
-        );
+        if let Some(previous) = state.cached.insert(root.models.clone(), root) {
+            self.despawn_root(previous);
+        }
     }
 
-    if let Some(root) = state.previous.as_mut() {
-        update_root_simulations(
-            &mut assets.meshes,
-            root,
-            inputs.delta,
-            inputs.camera.forward,
-        );
-        apply_materials(
-            &mut assets.materials,
-            root,
-            previous,
-            seconds,
-            inputs.delta,
-            inputs.camera,
-        );
-    }
+    /// Applies blend factors, time and camera basis to active and cached roots.
+    pub(super) fn apply_root_materials(
+        &mut self,
+        state: &mut PrecipitationState,
+        inputs: &FrameInputs,
+        share: f32,
+    ) {
+        let low = inputs.current_low.unwrap_or(0.0);
+        let current = current_factor(share, low);
+        let previous = previous_factor(share, inputs.previous_high);
+        let seconds = state.time;
 
-    for root in state.cached.values_mut() {
-        update_root_simulations(
-            &mut assets.meshes,
-            root,
-            inputs.delta,
-            inputs.camera.forward,
-        );
+        if let Some(root) = state.current.as_mut() {
+            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+            apply_materials(
+                &mut self.materials,
+                root,
+                current,
+                seconds,
+                inputs.delta,
+                inputs.camera,
+            );
+        }
+
+        if let Some(root) = state.previous.as_mut() {
+            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+            apply_materials(
+                &mut self.materials,
+                root,
+                previous,
+                seconds,
+                inputs.delta,
+                inputs.camera,
+            );
+        }
+
+        for root in state.cached.values_mut() {
+            update_root_simulations(&mut self.meshes, root, inputs.delta, inputs.camera.forward);
+        }
     }
 }
 
@@ -126,56 +105,58 @@ pub(super) fn paths_changed(active: &[String], current: &[String]) -> bool {
             .any(|(active, current)| active != current)
 }
 
-/// Replaces or reuses the current model root when weather model paths change.
-pub(super) fn sync_model(
-    assets: &mut PrecipitationAssets,
-    source: Option<&openfnv_assets::AssetSource>,
-    weather_root: Entity,
-    spawn: RootSpawn<'_>,
-    state: &mut PrecipitationState,
-) {
-    if let Some(old_current) = state.current.take() {
-        if let Some(old_previous) = state.previous.take() {
-            cache_root(assets, state, old_previous);
+impl<'w, 's> PrecipitationAssets<'w, 's> {
+    /// Replaces or reuses the current model root when weather model paths change.
+    pub(super) fn sync_model(
+        &mut self,
+        source: Option<&openfnv_assets::AssetSource>,
+        weather_root: Entity,
+        spawn: RootSpawn<'_>,
+        state: &mut PrecipitationState,
+    ) {
+        if let Some(old_current) = state.current.take() {
+            if let Some(old_previous) = state.previous.take() {
+                self.cache_root(state, old_previous);
+            }
+
+            state.previous = Some(old_current);
         }
 
-        state.previous = Some(old_current);
+        state.active_paths = spawn.paths.iter().map(|path| (*path).to_string()).collect();
+
+        let Some(source) = source else {
+            return;
+        };
+
+        if spawn.paths.is_empty() {
+            state.current = None;
+
+            return;
+        }
+
+        let key: Vec<String> = spawn.paths.iter().map(|path| (*path).to_string()).collect();
+
+        state.current = state
+            .cached
+            .remove(&key)
+            .or_else(|| self.spawn_root(source, weather_root, &mut state.textures, spawn));
     }
 
-    state.active_paths = spawn.paths.iter().map(|path| (*path).to_string()).collect();
+    /// Despawns all precipitation roots and clears the active model paths.
+    pub(super) fn clear_roots(&mut self, state: &mut PrecipitationState) {
+        if let Some(root) = state.current.take() {
+            self.despawn_root(root);
+        }
 
-    let Some(source) = source else {
-        return;
-    };
+        if let Some(root) = state.previous.take() {
+            self.despawn_root(root);
+        }
 
-    if spawn.paths.is_empty() {
-        state.current = None;
+        for (_, root) in std::mem::take(&mut state.cached) {
+            self.despawn_root(root);
+        }
 
-        return;
+        state.scripted.clear(self);
+        state.active_paths.clear();
     }
-
-    let key: Vec<String> = spawn.paths.iter().map(|path| (*path).to_string()).collect();
-
-    state.current = state
-        .cached
-        .remove(&key)
-        .or_else(|| spawn_root(assets, source, weather_root, &mut state.textures, spawn));
-}
-
-/// Despawns all precipitation roots and clears the active model paths.
-pub(super) fn clear_roots(assets: &mut PrecipitationAssets, state: &mut PrecipitationState) {
-    if let Some(root) = state.current.take() {
-        despawn_root(assets, root);
-    }
-
-    if let Some(root) = state.previous.take() {
-        despawn_root(assets, root);
-    }
-
-    for (_, root) in std::mem::take(&mut state.cached) {
-        despawn_root(assets, root);
-    }
-
-    state.scripted.clear(assets);
-    state.active_paths.clear();
 }

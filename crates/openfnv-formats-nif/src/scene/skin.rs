@@ -2,7 +2,6 @@
 
 use crate::prelude::*;
 use crate::refs::REFERENCE_BYTES;
-use crate::scene::data::matrix_from_rotation;
 use crate::scene::shape::Shape;
 
 /// One bone influence on a skinned vertex.
@@ -162,5 +161,9 @@ fn read_transform(cursor: &mut Cursor<'_>) -> Result<TransformMatrix> {
     let translation = Offset::new(cursor.f32()?, cursor.f32()?, cursor.f32()?);
     let scale = cursor.f32()?;
 
-    Ok(matrix_from_rotation(rotation, translation, scale))
+    Ok(TransformMatrix::from_rotation_scale(
+        rotation,
+        translation,
+        scale,
+    ))
 }

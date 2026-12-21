@@ -22,9 +22,6 @@ pub(crate) use update::{
     TerrainLodNoise, load_terrain_lod_noise, poll_terrain_lod, stream_terrain_lod,
 };
 
-#[cfg(test)]
-pub(crate) use update::high_detail_uniform;
-
 /// Meshes spawned per frame for later distant-land windows.
 const LOD_SPAWN_PER_FRAME: usize = 4;
 

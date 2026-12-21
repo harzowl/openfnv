@@ -77,6 +77,50 @@ pub(crate) struct SegmentTriangleClosest {
     pub(crate) on_triangle: Vector,
 }
 
+impl SegmentTriangleClosest {
+    /// Returns the closest points on a segment and a triangle.
+    ///
+    /// The first point is on the segment; the second is on the triangle.
+    pub(crate) fn closest(start: Vector, end: Vector, triangle: &Triangle) -> Self {
+        let a = triangle.a;
+        let b = triangle.b;
+        let c = triangle.c;
+        let mut best = Self {
+            on_segment: start,
+            on_triangle: closest_point_on_triangle(start, a, b, c),
+        };
+        let mut best_distance = (best.on_segment - best.on_triangle).length_squared();
+
+        for point in [start, end] {
+            let candidate = closest_point_on_triangle(point, a, b, c);
+            let distance = (point - candidate).length_squared();
+
+            if distance < best_distance {
+                best = Self {
+                    on_segment: point,
+                    on_triangle: candidate,
+                };
+                best_distance = distance;
+            }
+        }
+
+        for (edge_start, edge_end) in [(a, b), (b, c), (c, a)] {
+            let candidate = closest_points_on_segments(start, end, edge_start, edge_end);
+            let distance = (candidate.first - candidate.second).length_squared();
+
+            if distance < best_distance {
+                best = Self {
+                    on_segment: candidate.first,
+                    on_triangle: candidate.second,
+                };
+                best_distance = distance;
+            }
+        }
+
+        best
+    }
+}
+
 /// Returns the closest points on two line segments.
 ///
 /// The inputs are the endpoints `p1..q1` and `p2..q2`; parallel and degenerate
@@ -129,50 +173,4 @@ fn closest_points_on_segments(p1: Vector, q1: Vector, p2: Vector, q2: Vector) ->
         first: p1 + d1 * s,
         second: p2 + d2 * t,
     }
-}
-
-/// Returns the closest points on a segment and a triangle.
-///
-/// The first point is on the segment; the second is on the triangle.
-pub(crate) fn closest_segment_triangle(
-    start: Vector,
-    end: Vector,
-    triangle: &Triangle,
-) -> SegmentTriangleClosest {
-    let a = triangle.a;
-    let b = triangle.b;
-    let c = triangle.c;
-    let mut best = SegmentTriangleClosest {
-        on_segment: start,
-        on_triangle: closest_point_on_triangle(start, a, b, c),
-    };
-    let mut best_distance = (best.on_segment - best.on_triangle).length_squared();
-
-    for point in [start, end] {
-        let candidate = closest_point_on_triangle(point, a, b, c);
-        let distance = (point - candidate).length_squared();
-
-        if distance < best_distance {
-            best = SegmentTriangleClosest {
-                on_segment: point,
-                on_triangle: candidate,
-            };
-            best_distance = distance;
-        }
-    }
-
-    for (edge_start, edge_end) in [(a, b), (b, c), (c, a)] {
-        let candidate = closest_points_on_segments(start, end, edge_start, edge_end);
-        let distance = (candidate.first - candidate.second).length_squared();
-
-        if distance < best_distance {
-            best = SegmentTriangleClosest {
-                on_segment: candidate.first,
-                on_triangle: candidate.second,
-            };
-            best_distance = distance;
-        }
-    }
-
-    best
 }

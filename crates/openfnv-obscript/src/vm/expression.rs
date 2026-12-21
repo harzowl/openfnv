@@ -4,7 +4,7 @@ use openfnv_data::Script;
 use std::cmp::Ordering;
 
 use super::{
-    bytecode::{FIRST_FUNCTION, Token, function_supported, tokenize_expression},
+    bytecode::{FIRST_FUNCTION, Token, function_supported},
     command::call_function,
     double_to_int,
     locals::Locals,
@@ -46,6 +46,32 @@ impl Value {
             Self::Int { value } => value != 0,
             Self::Float { value } => value != 0.0,
         }
+    }
+
+    /// Evaluates one compiled postfix expression.
+    pub(crate) fn evaluate(
+        script: &Script,
+        locals: &Locals,
+        host: &mut dyn ScriptHost,
+        bytes: &[u8],
+    ) -> Result<Self, ScriptError> {
+        if bytes.is_empty() {
+            return Ok(Self::Float { value: 0.0 });
+        }
+
+        let tokens = Token::tokenize(bytes)?;
+        let mut stack: Vec<Self> = Vec::new();
+        let mut owner: Option<u16> = None;
+
+        for token in tokens {
+            evaluate_token(token, script, locals, host, &mut stack, &mut owner)?;
+        }
+
+        if owner.is_some() || stack.len() != 1 {
+            return Err(ScriptError::BadExpression);
+        }
+
+        stack.pop().ok_or(ScriptError::BadExpression)
     }
 }
 
@@ -163,7 +189,7 @@ impl BinaryOp {
 
 /// Returns whether an expression uses only supported operators and calls.
 pub(crate) fn supported(bytes: &[u8]) -> bool {
-    let Ok(tokens) = tokenize_expression(bytes) else {
+    let Ok(tokens) = Token::tokenize(bytes) else {
         return false;
     };
     let mut depth = 0usize;
@@ -270,32 +296,6 @@ fn push_operand(depth: &mut usize) -> bool {
 /// Returns whether a command opcode is implemented by this runtime.
 fn call_supported(code: u16) -> bool {
     code >= FIRST_FUNCTION && function_supported(code - FIRST_FUNCTION)
-}
-
-/// Evaluates one compiled postfix expression.
-pub(crate) fn evaluate(
-    script: &Script,
-    locals: &Locals,
-    host: &mut dyn ScriptHost,
-    bytes: &[u8],
-) -> Result<Value, ScriptError> {
-    if bytes.is_empty() {
-        return Ok(Value::Float { value: 0.0 });
-    }
-
-    let tokens = tokenize_expression(bytes)?;
-    let mut stack: Vec<Value> = Vec::new();
-    let mut owner: Option<u16> = None;
-
-    for token in tokens {
-        evaluate_token(token, script, locals, host, &mut stack, &mut owner)?;
-    }
-
-    if owner.is_some() || stack.len() != 1 {
-        return Err(ScriptError::BadExpression);
-    }
-
-    stack.pop().ok_or(ScriptError::BadExpression)
 }
 
 /// Evaluates one postfix token into the operand stack.

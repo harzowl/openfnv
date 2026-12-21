@@ -9,7 +9,8 @@ use openfnv_assets::AssetSource;
 use openfnv_core::TransformMatrix;
 use openfnv_formats_nif::{Nif, Scene, SceneNode};
 
-use crate::collision::shapes::{LocalColliders, colliders_from_nif};
+use crate::ChunkCacheMetrics;
+use crate::collision::shapes::LocalColliders;
 
 /// Maximum parsed models retained by one shared model cache.
 const MAX_CACHED_MODELS: usize = 256;
@@ -234,6 +235,38 @@ impl ModelCache {
         }
     }
 
+    /// Emits one trace event with chunk, asset and model cache residency counters.
+    pub fn trace_window_cache_metrics(&self, assets: &AssetSource, chunks: ChunkCacheMetrics) {
+        let assets = assets.cache_metrics();
+        let models = self.metrics();
+
+        tracing::trace!(
+            target: "openfnv_models",
+            chunk_entries = chunks.entries,
+            chunk_max_entries = chunks.max_entries,
+            chunk_hits = chunks.hits,
+            chunk_misses = chunks.misses,
+            chunk_evictions = chunks.evictions,
+            asset_entries = assets.entries,
+            asset_bytes = assets.bytes,
+            asset_max_entries = assets.max_entries,
+            asset_max_bytes = assets.max_bytes,
+            asset_hits = assets.hits,
+            asset_misses = assets.misses,
+            asset_evictions = assets.evictions,
+            asset_coalesced = assets.coalesced,
+            asset_missing = assets.missing,
+            asset_read_errors = assets.read_errors,
+            model_entries = models.entries,
+            model_max_entries = models.max_entries,
+            model_hits = models.hits,
+            model_misses = models.misses,
+            model_evictions = models.evictions,
+            model_coalesced = models.coalesced,
+            "cache residency"
+        );
+    }
+
     /// Locks the cache, recovering the state after a worker panic.
     fn lock(&self) -> MutexGuard<'_, ModelCacheState> {
         self.state
@@ -247,7 +280,7 @@ fn load_model(assets: &AssetSource, path: &str) -> Option<Arc<Model>> {
     let source = assets.read_model(path)?;
     let nif = Nif::from_shared_bytes(Arc::clone(&source)).ok()?;
     let scene = nif.build_scene().ok();
-    let colliders = colliders_from_nif(&nif);
+    let colliders = LocalColliders::from_nif(&nif);
     let hierarchy = nif.scene_nodes().unwrap_or_default();
     let nodes = if hierarchy.is_empty() {
         nif.named_node_world_matrices().unwrap_or_default()

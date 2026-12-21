@@ -15,7 +15,7 @@ use crate::settings::RenderSettings;
 use crate::sky::SkyLook;
 use crate::terrain_lod::material::{TerrainLodMaterial, TerrainLodUniform};
 use crate::terrain_lod::settings::{HIGH_DETAIL_INSET, LOD_NOISE_TEXTURE};
-use crate::terrain_lod::tree::{LodView, TextureCorner, morph_factor};
+use crate::terrain_lod::tree::{LodView, TextureCorner};
 use crate::terrain_lod::{TerrainLodService, TerrainLodViewState};
 
 /// Shared distant-land noise map handle once loaded.
@@ -96,13 +96,14 @@ impl TerrainLodStream {
         let light_direction = look.sun_look.light;
         let sun_direction =
             crate::math::vec4_xyz(light_direction.x, light_direction.y, light_direction.z);
-        let high_detail = high_detail_uniform(view.view, lod.land_drop_amount);
+        let high_detail = view.view.high_detail_uniform(lod.land_drop_amount);
         let fade_seconds = (lod.terrain_texture_fade_millis as f32 / 1000.0).max(f32::EPSILON);
 
         for chunk in self.spawned.values_mut() {
-            let morph = view.settings.as_ref().map_or(1.0, |settings| {
-                morph_factor(settings, chunk.node, view.view)
-            });
+            let morph = view
+                .settings
+                .as_ref()
+                .map_or(1.0, |settings| settings.morph_factor(chunk.node, view.view));
             let (parent_offset, fade, clear_parent) = if let Some(fade_state) = chunk.fade.as_mut()
             {
                 let elapsed = (now - fade_state.since).max(0.0);
@@ -162,16 +163,18 @@ impl TerrainLodStream {
     }
 }
 
-/// Computes the retail `HighDetailRange` uniform for the loaded cell window.
-pub(crate) fn high_detail_uniform(view: LodView, land_drop_amount: f32) -> Vec4 {
-    let cell_x = f64::from(view.cell_x) + 0.5;
-    let cell_y = f64::from(view.cell_y) + 0.5;
-    let cell_size = f64::from(openfnv_data::CellGrid::world_size().value());
-    let center_x = (cell_x * cell_size) as f32;
-    let center_y = (cell_y * cell_size) as f32;
-    let half = (f64::from(view.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;
+impl LodView {
+    /// Computes the retail `HighDetailRange` uniform for the loaded cell window.
+    pub(crate) fn high_detail_uniform(self, land_drop_amount: f32) -> Vec4 {
+        let cell_x = f64::from(self.cell_x) + 0.5;
+        let cell_y = f64::from(self.cell_y) + 0.5;
+        let cell_size = f64::from(openfnv_data::CellGrid::world_size().value());
+        let center_x = (cell_x * cell_size) as f32;
+        let center_y = (cell_y * cell_size) as f32;
+        let half = (f64::from(self.grid_size) * cell_size * 0.5) as f32 - HIGH_DETAIL_INSET;
 
-    shader_vec4(center_x, center_y, half.max(0.0), land_drop_amount)
+        shader_vec4(center_x, center_y, half.max(0.0), land_drop_amount)
+    }
 }
 
 /// Polls completed terrain LOD windows and installs the latest target.

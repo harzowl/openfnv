@@ -1,6 +1,6 @@
 //! Legacy texturing and no-lighting material properties.
 
-use crate::materials::{TextureSet, read_shader_block};
+use crate::materials::{ShaderBlock, TextureSet};
 use crate::prelude::*;
 
 /// Padding after a source reference when a texture transform follows.
@@ -119,7 +119,7 @@ impl Nif {
     /// Parses a `BSShaderNoLightingProperty`; returns `None` for another block type.
     pub fn parse_no_lighting_property(&self, block: Block) -> Result<Option<NoLightingProperty>> {
         let Some(shader_block) =
-            read_shader_block(self, block, BlockKind::ShaderNoLightingProperty)?
+            ShaderBlock::read(self, block, BlockKind::ShaderNoLightingProperty)?
         else {
             return Ok(None);
         };

@@ -32,19 +32,21 @@ impl ItemExtra {
     }
 }
 
-/// Decodes one `COED` owner, secondary word and condition fraction.
-pub(crate) fn decode(signature: Signature, data: &[u8]) -> Result<ItemExtra> {
-    if data.len() < 12 {
-        return Err(DataError::wrong_size(signature, data.len(), 12));
+impl ItemExtra {
+    /// Decodes one `COED` owner, secondary word and condition fraction.
+    pub(crate) fn decode(signature: Signature, data: &[u8]) -> Result<Self> {
+        if data.len() < 12 {
+            return Err(DataError::wrong_size(signature, data.len(), 12));
+        }
+
+        let owner = u32_value(signature, data.get(..4).unwrap_or_default())?;
+        let extra = u32_value(signature, data.get(4..8).unwrap_or_default())?;
+        let condition = f32_value(signature, data.get(8..12).unwrap_or_default())?;
+
+        Ok(Self {
+            owner: (owner != 0).then(|| FormId::from_raw(owner)),
+            extra,
+            condition,
+        })
     }
-
-    let owner = u32_value(signature, data.get(..4).unwrap_or_default())?;
-    let extra = u32_value(signature, data.get(4..8).unwrap_or_default())?;
-    let condition = f32_value(signature, data.get(8..12).unwrap_or_default())?;
-
-    Ok(ItemExtra {
-        owner: (owner != 0).then(|| FormId::from_raw(owner)),
-        extra,
-        condition,
-    })
 }

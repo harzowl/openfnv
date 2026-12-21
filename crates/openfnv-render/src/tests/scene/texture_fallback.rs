@@ -52,7 +52,7 @@ fn missing_texture_fallback_uses_the_engine_default_maps() {
         texture: None,
         terrain: None,
     };
-    let converted = crate::scene::assets::material_from_scene(&scene, &[]);
+    let converted = scene.world_material(&[]);
 
     assert_eq!(
         converted.base().base_color,

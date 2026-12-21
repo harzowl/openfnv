@@ -252,10 +252,10 @@ impl Session {
                 .read()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-            terrain::snapshot_window_terrain(&world, self.player.cell, self.cell_radius)
+            terrain::TerrainWindowSnapshot::from_world(&world, self.player.cell, self.cell_radius)
         };
 
-        let stats = terrain::add_window_terrain_snapshot(&mut self.physics, &terrain);
+        let stats = terrain::TerrainAddStats::add_to(&mut self.physics, &terrain);
 
         if stats.rejected > 0 {
             tracing::warn!(rejected = stats.rejected, "terrain colliders rejected");

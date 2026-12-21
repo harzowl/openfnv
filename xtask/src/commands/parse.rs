@@ -100,16 +100,18 @@ pub(super) fn item_attrs(item: &Item) -> &[Attribute] {
     }
 }
 
-/// Parses all `#[command(...)]` attributes on one declaration.
-pub(super) fn parse_command_attributes(attrs: &[Attribute]) -> Result<CommandAttribute, String> {
-    let mut fields = RawCommandAttribute::default();
+impl CommandAttribute {
+    /// Parses all `#[command(...)]` attributes on one declaration.
+    pub(super) fn parse(attrs: &[Attribute]) -> Result<Self, String> {
+        let mut fields = RawCommandAttribute::default();
 
-    for attr in attrs.iter().filter(|attr| attr.path().is_ident("command")) {
-        attr.parse_nested_meta(|meta| apply_meta(&meta, &mut fields))
-            .map_err(|error| error.to_string())?;
+        for attr in attrs.iter().filter(|attr| attr.path().is_ident("command")) {
+            attr.parse_nested_meta(|meta| apply_meta(&meta, &mut fields))
+                .map_err(|error| error.to_string())?;
+        }
+
+        fields.finish()
     }
-
-    fields.finish()
 }
 
 /// Mutable command attribute fields before validation.
@@ -431,23 +433,25 @@ fn parse_u16(meta: &ParseNestedMeta<'_>) -> syn::Result<u16> {
     parse_u16_literal(expr, "command code")
 }
 
-/// Converts one parsed declaration into the scan record record type.
-pub(super) fn definition_from(parsed: CommandAttribute, path: String, line: usize) -> Definition {
-    Definition {
-        name: parsed.name,
-        scope: parsed.scope,
-        opcode: parsed.opcode,
-        alias: parsed.alias,
-        description: parsed.description,
-        documentation: parsed.documentation,
-        status: parsed.status,
-        blocker: parsed.blocker,
-        audit: parsed.audit,
-        owner: parsed.owner,
-        unimplemented: parsed.unimplemented,
-        parameters: parsed.parameters,
-        has_parameters: parsed.has_parameters,
-        path,
-        line,
+impl CommandAttribute {
+    /// Converts this parsed declaration into one scan record.
+    pub(super) fn into_definition(self, path: String, line: usize) -> Definition {
+        Definition {
+            name: self.name,
+            scope: self.scope,
+            opcode: self.opcode,
+            alias: self.alias,
+            description: self.description,
+            documentation: self.documentation,
+            status: self.status,
+            blocker: self.blocker,
+            audit: self.audit,
+            owner: self.owner,
+            unimplemented: self.unimplemented,
+            parameters: self.parameters,
+            has_parameters: self.has_parameters,
+            path,
+            line,
+        }
     }
 }

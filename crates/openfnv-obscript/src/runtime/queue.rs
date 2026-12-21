@@ -192,16 +192,18 @@ pub(super) fn script_of(world: &World, script: FormId) -> Option<&Script> {
     world.script_data(form)
 }
 
-/// Advances one quest instance delay and reports whether it may run.
-pub(super) fn delay_elapsed(quest: &mut QuestScript, elapsed: f32) -> bool {
-    if quest.delay <= 0.0 {
-        return true;
+impl QuestScript {
+    /// Advances one quest instance delay and reports whether it may run.
+    pub(super) fn delay_elapsed(&mut self, elapsed: f32) -> bool {
+        if self.delay <= 0.0 {
+            return true;
+        }
+
+        self.delay -= elapsed;
+        self.buffer += elapsed;
+
+        self.delay <= 0.0
     }
-
-    quest.delay -= elapsed;
-    quest.buffer += elapsed;
-
-    quest.delay <= 0.0
 }
 
 /// Returns the retail startup stagger fraction for one initialization slot.
@@ -218,25 +220,27 @@ pub(super) fn stagger_factor(counter: u32) -> f32 {
         .sum()
 }
 
-/// Reloads the delay and clears the seconds buffer after a clean run.
-pub(super) fn reload_delay(quest: &mut QuestScript, shared: &SharedState) {
-    if let Some(delay) = shared.quest_delays.get(&quest.quest) {
-        quest.own_delay = *delay;
-    }
+impl QuestScript {
+    /// Reloads the delay and clears the seconds buffer after a clean run.
+    pub(super) fn reload_delay(&mut self, shared: &SharedState) {
+        if let Some(delay) = shared.quest_delays.get(&self.quest) {
+            self.own_delay = *delay;
+        }
 
-    if quest.default_delay > 0.0 {
-        let reload = if quest.own_delay > 0.0 {
-            quest.own_delay
+        if self.default_delay > 0.0 {
+            let reload = if self.own_delay > 0.0 {
+                self.own_delay
+            } else {
+                self.default_delay
+            };
+
+            self.delay += reload;
         } else {
-            quest.default_delay
-        };
+            self.delay = 0.0;
+        }
 
-        quest.delay += reload;
-    } else {
-        quest.delay = 0.0;
+        self.buffer = 0.0;
     }
-
-    quest.buffer = 0.0;
 }
 
 /// Runs deferred reference actions, then queued tasks, once per frame.

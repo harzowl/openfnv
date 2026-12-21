@@ -59,33 +59,35 @@ impl SunOcclusionState {
     }
 }
 
-/// Builds the camera-facing query quad transform at the sun billboard.
-///
-/// The visible sun base billboard uses a unit quad scaled by the retail base
-/// size converted to the sky radius; the query divides that local scale by 25.
-#[must_use]
-pub(crate) fn sun_query_matrix(look: &SkyLook, camera: &Transform) -> Option<Mat4> {
-    if look.interior {
-        return None;
+impl SkyLook {
+    /// Builds the camera-facing query quad transform at the sun billboard.
+    ///
+    /// The visible sun base billboard uses a unit quad scaled by the retail base
+    /// size converted to the sky radius; the query divides that local scale by 25.
+    #[must_use]
+    pub(crate) fn sun_query_matrix(&self, camera: &Transform) -> Option<Mat4> {
+        if self.interior {
+            return None;
+        }
+
+        let raw = to_bevy(self.sun_look.billboard);
+        let distance = raw.length();
+
+        if distance <= f32::EPSILON {
+            return None;
+        }
+
+        let scale = SKY_RADIUS / distance;
+        let half = self.sun_look.base_size * scale / SUN_QUERY_SCALE_DIVISOR;
+
+        if !half.is_finite() || half <= 0.0 {
+            return None;
+        }
+
+        Some(Mat4::from_scale_rotation_translation(
+            Vec3::splat(half),
+            camera.rotation,
+            camera.translation + raw * scale,
+        ))
     }
-
-    let raw = to_bevy(look.sun_look.billboard);
-    let distance = raw.length();
-
-    if distance <= f32::EPSILON {
-        return None;
-    }
-
-    let scale = SKY_RADIUS / distance;
-    let half = look.sun_look.base_size * scale / SUN_QUERY_SCALE_DIVISOR;
-
-    if !half.is_finite() || half <= 0.0 {
-        return None;
-    }
-
-    Some(Mat4::from_scale_rotation_translation(
-        Vec3::splat(half),
-        camera.rotation,
-        camera.translation + raw * scale,
-    ))
 }

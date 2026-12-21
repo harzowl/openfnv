@@ -419,12 +419,14 @@ fn registry() -> Result<&'static ConsoleRegistry, &'static str> {
         .map_err(|name| *name)
 }
 
-/// Returns every declared console-scope command definition.
-pub(crate) fn declared_definitions() -> Vec<CommandDefinition> {
-    inventory::iter::<ConsoleCommandRegistration>
-        .into_iter()
-        .map(|registration| registration.definition)
-        .collect()
+impl CommandDefinition {
+    /// Returns every declared console-scope command definition.
+    pub(crate) fn console_declarations() -> Vec<Self> {
+        inventory::iter::<ConsoleCommandRegistration>
+            .into_iter()
+            .map(|registration| registration.definition)
+            .collect()
+    }
 }
 
 /// Returns every declared console-scope command name.
@@ -444,16 +446,18 @@ pub(crate) fn registered_console_commands() -> Vec<&'static str> {
         .collect()
 }
 
-/// Executes one implemented console-scope definition by name.
-pub(crate) fn execute(
-    name: &str,
-    args: &[ConsoleArgument],
-    owner: Option<FormId>,
-    host: &mut dyn ConsoleHost,
-) -> Option<Result<ConsoleOutcome, ScriptError>> {
-    let registry = registry().ok()?;
-    let registration = registry.implemented.get(&name.to_ascii_lowercase())?;
-    let run = registration.run?;
+impl ConsoleOutcome {
+    /// Executes one implemented console-scope definition by name.
+    pub(crate) fn execute_definition(
+        name: &str,
+        args: &[ConsoleArgument],
+        owner: Option<FormId>,
+        host: &mut dyn ConsoleHost,
+    ) -> Option<Result<Self, ScriptError>> {
+        let registry = registry().ok()?;
+        let registration = registry.implemented.get(&name.to_ascii_lowercase())?;
+        let run = registration.run?;
 
-    Some(run(args, owner, host))
+        Some(run(args, owner, host))
+    }
 }

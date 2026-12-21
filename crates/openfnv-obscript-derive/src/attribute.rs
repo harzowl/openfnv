@@ -35,64 +35,60 @@ pub(crate) struct AttributeState {
     pub(crate) unused: bool,
 }
 
-/// Resolves and validates the audit status for one parsed command.
-pub(crate) fn resolve_status(
-    command: &Command,
-    state: &AttributeState,
-) -> syn::Result<CommandStatus> {
-    if command.scope == CommandScope::Parser {
-        return resolve_parser_status(command, state);
+impl Command {
+    /// Resolves and validates the audit status for this parsed command.
+    pub(crate) fn resolve_status(&self, state: &AttributeState) -> syn::Result<CommandStatus> {
+        if self.scope == CommandScope::Parser {
+            return self.resolve_parser_status(state);
+        }
+
+        if self.unimplemented {
+            return self.resolve_non_runnable_status(state);
+        }
+
+        if state.blocked || state.unused {
+            return Err(syn::Error::new(
+                self.name.span(),
+                "blocked and unused commands must be unimplemented",
+            ));
+        }
+
+        Ok(CommandStatus::Implemented)
     }
 
-    if command.unimplemented {
-        return resolve_non_runnable_status(command, state);
+    /// Validates one parser keyword declaration.
+    fn resolve_parser_status(&self, state: &AttributeState) -> syn::Result<CommandStatus> {
+        if !self.unimplemented {
+            return Err(syn::Error::new(
+                self.name.span(),
+                "parser keyword must be unimplemented",
+            ));
+        }
+
+        if state.blocked || state.unused {
+            return Err(syn::Error::new(
+                self.name.span(),
+                "parser keyword cannot be blocked or unused",
+            ));
+        }
+
+        Ok(CommandStatus::Parser)
     }
 
-    if state.blocked || state.unused {
-        return Err(syn::Error::new(
-            command.name.span(),
-            "blocked and unused commands must be unimplemented",
-        ));
-    }
-
-    Ok(CommandStatus::Implemented)
-}
-
-/// Validates one parser keyword declaration.
-fn resolve_parser_status(command: &Command, state: &AttributeState) -> syn::Result<CommandStatus> {
-    if !command.unimplemented {
-        return Err(syn::Error::new(
-            command.name.span(),
-            "parser keyword must be unimplemented",
-        ));
-    }
-
-    if state.blocked || state.unused {
-        return Err(syn::Error::new(
-            command.name.span(),
-            "parser keyword cannot be blocked or unused",
-        ));
-    }
-
-    Ok(CommandStatus::Parser)
-}
-
-/// Validates one blocked or unused declaration.
-fn resolve_non_runnable_status(
-    command: &Command,
-    state: &AttributeState,
-) -> syn::Result<CommandStatus> {
-    match (state.blocked, state.unused) {
-        (true, false) => Ok(CommandStatus::Blocked),
-        (false, true) => Ok(CommandStatus::Unused),
-        (true, true) => Err(syn::Error::new(
-            command.name.span(),
-            "command cannot be both blocked and unused",
-        )),
-        (false, false) => Err(syn::Error::new(
-            command.name.span(),
-            "unimplemented command needs blocked = ... or unused",
-        )),
+    /// Validates one blocked or unused declaration.
+    fn resolve_non_runnable_status(&self, state: &AttributeState) -> syn::Result<CommandStatus> {
+        match (state.blocked, state.unused) {
+            (true, false) => Ok(CommandStatus::Blocked),
+            (false, true) => Ok(CommandStatus::Unused),
+            (true, true) => Err(syn::Error::new(
+                self.name.span(),
+                "command cannot be both blocked and unused",
+            )),
+            (false, false) => Err(syn::Error::new(
+                self.name.span(),
+                "unimplemented command needs blocked = ... or unused",
+            )),
+        }
     }
 }
 

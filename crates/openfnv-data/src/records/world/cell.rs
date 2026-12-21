@@ -103,7 +103,7 @@ impl Cell {
             }
 
             if signature == XCLC {
-                grid = Some(crate::bytes::grid(signature, data)?);
+                grid = Some(CellGrid::decode(signature, data)?);
             }
 
             if signature == XCLR {

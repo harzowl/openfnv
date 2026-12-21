@@ -205,40 +205,42 @@ const MAX_SELECTED_NODES: usize = 16_384;
 /// Maximum quadtree descent depth, independent of file-supplied levels.
 const MAX_SELECTION_DEPTH: usize = 32;
 
-/// Returns every quadtree node at `level`, coarsest-first traversal order.
-///
-/// Levels that are not powers of two divide the root exactly and produce no
-/// nodes. Nodes below the requested level are descended into.
-#[must_use]
-pub(crate) fn nodes_at(settings: &DlodSettings, level: u32) -> Vec<LodNodeKey> {
-    let mut out = Vec::new();
-    let mut stack = vec![(
-        LodNodeKey {
-            level: settings.root_level,
-            x: settings.min_x,
-            y: settings.min_y,
-        },
-        0usize,
-    )];
+impl DlodSettings {
+    /// Returns every quadtree node at `level`, coarsest-first traversal order.
+    ///
+    /// Levels that are not powers of two divide the root exactly and produce no
+    /// nodes. Nodes below the requested level are descended into.
+    #[must_use]
+    pub(crate) fn nodes_at(&self, level: u32) -> Vec<LodNodeKey> {
+        let mut out = Vec::new();
+        let mut stack = vec![(
+            LodNodeKey {
+                level: self.root_level,
+                x: self.min_x,
+                y: self.min_y,
+            },
+            0usize,
+        )];
 
-    while let Some((node, depth)) = stack.pop() {
-        if out.len() >= MAX_SELECTED_NODES || depth >= MAX_SELECTION_DEPTH {
-            break;
+        while let Some((node, depth)) = stack.pop() {
+            if out.len() >= MAX_SELECTED_NODES || depth >= MAX_SELECTION_DEPTH {
+                break;
+            }
+
+            if node.level == level {
+                out.push(node);
+            } else if node.level > level && node.level > 1 {
+                stack.extend(
+                    node.children()
+                        .into_iter()
+                        .rev()
+                        .map(|child| (child, depth + 1)),
+                );
+            }
         }
 
-        if node.level == level {
-            out.push(node);
-        } else if node.level > level && node.level > 1 {
-            stack.extend(
-                node.children()
-                    .into_iter()
-                    .rev()
-                    .map(|child| (child, depth + 1)),
-            );
-        }
+        out
     }
-
-    out
 }
 
 /// View inputs used by the retail terrain LOD quadtree.
@@ -284,25 +286,27 @@ impl Default for LodView {
     }
 }
 
-/// Selects the leaf terrain LOD nodes visible around one view position.
-///
-/// The root starts at the `.DLODSettings` minimum cell and root level. A node
-/// splits while it is above the maximum LOD level, while it intersects the
-/// loaded full-detail cell range, or while the flat distance from the view to
-/// its cell square is below its split distance. Nodes at the minimum level
-/// never split. Children are emitted in the retail order: south-west,
-/// north-west, south-east, north-east.
-#[must_use]
-pub(crate) fn select_nodes(settings: &DlodSettings, view: LodView) -> Vec<LodNodeKey> {
-    let mut nodes = Vec::new();
-    let root = LodNodeKey {
-        level: settings.root_level,
-        x: settings.min_x,
-        y: settings.min_y,
-    };
-    select_node(&mut nodes, settings, root, view, 0);
+impl DlodSettings {
+    /// Selects the leaf terrain LOD nodes visible around one view position.
+    ///
+    /// The root starts at the `.DLODSettings` minimum cell and root level. A node
+    /// splits while it is above the maximum LOD level, while it intersects the
+    /// loaded full-detail cell range, or while the flat distance from the view to
+    /// its cell square is below its split distance. Nodes at the minimum level
+    /// never split. Children are emitted in the retail order: south-west,
+    /// north-west, south-east, north-east.
+    #[must_use]
+    pub(crate) fn select_nodes(&self, view: LodView) -> Vec<LodNodeKey> {
+        let mut nodes = Vec::new();
+        let root = LodNodeKey {
+            level: self.root_level,
+            x: self.min_x,
+            y: self.min_y,
+        };
+        select_node(&mut nodes, self, root, view, 0);
 
-    nodes
+        nodes
+    }
 }
 
 /// Recursively selects leaf nodes below one node within the derived-work
@@ -362,34 +366,36 @@ fn intersects_loaded_range(node: LodNodeKey, view: LodView) -> bool {
         && range_y <= node_y + node_span
 }
 
-/// Computes a drawn node's geomorph factor for the view.
-///
-/// The root always draws its own heights. Child nodes morph from their
-/// `NiAdditionalGeometryData` heights to their own heights between the
-/// parent's radius times the end and start morph multipliers.
-pub(crate) fn morph_factor(settings: &DlodSettings, node: LodNodeKey, view: LodView) -> f32 {
-    let Some(parent) = node.parent(settings) else {
-        return 1.0;
-    };
+impl DlodSettings {
+    /// Computes a drawn node's geomorph factor for the view.
+    ///
+    /// The root always draws its own heights. Child nodes morph from their
+    /// `NiAdditionalGeometryData` heights to their own heights between the
+    /// parent's radius times the end and start morph multipliers.
+    pub(crate) fn morph_factor(&self, node: LodNodeKey, view: LodView) -> f32 {
+        let Some(parent) = node.parent(self) else {
+            return 1.0;
+        };
 
-    let parent_radius = parent.radius();
-    let start = parent_radius * view.morph_start_distance_mult;
-    let end = parent_radius * view.morph_end_distance_mult;
-    let distance = node.distance(view.x, view.y);
+        let parent_radius = parent.radius();
+        let start = parent_radius * view.morph_start_distance_mult;
+        let end = parent_radius * view.morph_end_distance_mult;
+        let distance = node.distance(view.x, view.y);
 
-    if distance < end {
-        return 1.0;
+        if distance < end {
+            return 1.0;
+        }
+
+        if distance > start {
+            return 0.0;
+        }
+
+        let span = start - end;
+
+        if span <= f32::EPSILON {
+            return 0.0;
+        }
+
+        1.0 - (distance - end) / span
     }
-
-    if distance > start {
-        return 0.0;
-    }
-
-    let span = start - end;
-
-    if span <= f32::EPSILON {
-        return 0.0;
-    }
-
-    1.0 - (distance - end) / span
 }

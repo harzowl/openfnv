@@ -46,7 +46,7 @@ fn open_header_rejects_an_oversized_declared_size_before_allocating() {
     let path = temp.path.clone();
 
     assert!(matches!(
-        Plugin::open_header(&path),
+        PluginHeader::open(&path),
         Err(EsmError::RecordOverrun {
             offset: 0,
             size: u32::MAX
@@ -57,7 +57,7 @@ fn open_header_rejects_an_oversized_declared_size_before_allocating() {
     follows.author = Some("author".to_string());
 
     let valid = write_temp("valid-header.esp", &header(follows));
-    let parsed = Plugin::open_header(&valid.path).expect("header");
+    let parsed = PluginHeader::open(&valid.path).expect("header");
 
     assert_eq!(parsed.author.as_deref(), Some("author"));
 }

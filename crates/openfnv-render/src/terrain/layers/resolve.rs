@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use openfnv_core::FormId;
 use openfnv_data::Quadrant;
 
-use super::merge::{LayerKey, MergedQuadrant, merge_quadrant};
+use super::merge::{LayerKey, MergedQuadrant};
 use super::{TerrainBoundarySnapshot, TerrainLayerStack};
 
 /// Maximum texture layers one terrain mesh material can sample.
@@ -39,7 +39,7 @@ impl OwnerQuadrants {
         texture_paths: &BTreeMap<FormId, String>,
     ) -> Self {
         let merge = |source: Option<&super::QuadrantSource>| {
-            source.map(|source| merge_quadrant(source, texture_paths))
+            source.map(|source| source.merge(texture_paths))
         };
         let Some(boundary) = boundary else {
             return Self {
@@ -213,30 +213,32 @@ impl Palette {
     }
 }
 
-/// Resolves one quadrant's palette and per-vertex weights with boundary ownership.
-pub(super) fn resolve_quadrant(
-    quadrant: Quadrant,
-    grid_x: i32,
-    grid_y: i32,
-    own_merged: &MergedQuadrant,
-    own_quadrants: &[MergedQuadrant],
-    owners: &OwnerQuadrants,
-) -> TerrainLayerStack {
-    let vertex_entries =
-        sample_vertices(quadrant, grid_x, grid_y, own_merged, own_quadrants, owners);
-    let mut palette = Palette::new(own_merged);
+impl TerrainLayerStack {
+    /// Resolves one quadrant's palette and per-vertex weights with boundary ownership.
+    pub(super) fn from_quadrant(
+        quadrant: Quadrant,
+        grid_x: i32,
+        grid_y: i32,
+        own_merged: &MergedQuadrant,
+        own_quadrants: &[MergedQuadrant],
+        owners: &OwnerQuadrants,
+    ) -> Self {
+        let vertex_entries =
+            sample_vertices(quadrant, grid_x, grid_y, own_merged, own_quadrants, owners);
+        let mut palette = Palette::new(own_merged);
 
-    palette.add_vertex_entries(&vertex_entries);
-    palette.truncate(&vertex_entries);
+        palette.add_vertex_entries(&vertex_entries);
+        palette.truncate(&vertex_entries);
 
-    let weights = flatten_weights(&vertex_entries, &palette);
-    let layers = palette
-        .entries
-        .into_iter()
-        .map(|entry| entry.texture)
-        .collect();
+        let weights = flatten_weights(&vertex_entries, &palette);
+        let layers = palette
+            .entries
+            .into_iter()
+            .map(|entry| entry.texture)
+            .collect();
 
-    TerrainLayerStack { layers, weights }
+        Self { layers, weights }
+    }
 }
 
 /// Samples each quadrant vertex from its canonical south-west owner tile.

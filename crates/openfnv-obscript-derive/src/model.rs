@@ -152,27 +152,27 @@ impl Command {
             fields: Vec::new(),
         }
     }
-}
 
-/// Parses and validates one command struct.
-pub(crate) fn parse(input: DeriveInput) -> syn::Result<Command> {
-    let name = input.ident;
-    let raw_fields = named_fields(input.data, &name)?;
-    let mut command = Command::empty(name);
-    let mut state = AttributeState::default();
+    /// Parses and validates one command struct.
+    pub(crate) fn parse(input: DeriveInput) -> syn::Result<Self> {
+        let name = input.ident;
+        let raw_fields = named_fields(input.data, &name)?;
+        let mut command = Self::empty(name);
+        let mut state = AttributeState::default();
 
-    for attr in &input.attrs {
-        if attr.path().is_ident("command") {
-            attr.parse_nested_meta(|meta| parse_command_attr(&meta, &mut command, &mut state))?;
+        for attr in &input.attrs {
+            if attr.path().is_ident("command") {
+                attr.parse_nested_meta(|meta| parse_command_attr(&meta, &mut command, &mut state))?;
+            }
         }
+
+        command.parse_fields(raw_fields)?;
+        command.status = command.resolve_status(&state)?;
+        validate_command(&command, &state)?;
+        validate_console_result(&command)?;
+
+        Ok(command)
     }
-
-    command.fields = crate::field::parse_fields(raw_fields)?;
-    command.status = crate::attribute::resolve_status(&command, &state)?;
-    validate_command(&command, &state)?;
-    validate_console_result(&command)?;
-
-    Ok(command)
 }
 
 /// Extracts named fields from the derive input.

@@ -208,8 +208,7 @@ impl ScriptRuntime {
             return false;
         };
 
-        let mut locals =
-            super::opening::take_reference_locals(&mut self.shared, reference, &script);
+        let mut locals = self.shared.take_reference_locals(reference, &script);
         let mut host =
             super::opening::runtime_host(world, view, &mut self.shared, 0.0, self.processor_count);
 

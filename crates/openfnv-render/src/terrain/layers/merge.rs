@@ -203,22 +203,21 @@ impl LayerSlots {
     }
 }
 
-/// Merges duplicate paths, removes base duplicates and normalizes layer weights.
-pub(super) fn merge_quadrant(
-    source: &QuadrantSource,
-    texture_paths: &BTreeMap<FormId, String>,
-) -> MergedQuadrant {
-    let mut slots = LayerSlots::collect(source, texture_paths);
-    let base_key = source.base.map(|texture| layer_key(texture, texture_paths));
+impl QuadrantSource {
+    /// Merges duplicate paths, removes base duplicates and normalizes layer weights.
+    pub(super) fn merge(&self, texture_paths: &BTreeMap<FormId, String>) -> MergedQuadrant {
+        let mut slots = LayerSlots::collect(self, texture_paths);
+        let base_key = self.base.map(|texture| layer_key(texture, texture_paths));
 
-    slots.merge_duplicates();
-    slots.remove_base(base_key.as_ref());
+        slots.merge_duplicates();
+        slots.remove_base(base_key.as_ref());
 
-    let base_texture = source.base.unwrap_or_else(|| FormId::from_raw(0));
-    let base_key = base_key.unwrap_or_else(|| layer_key(base_texture, texture_paths));
-    let layers = slots.into_layers(base_texture, base_key);
+        let base_texture = self.base.unwrap_or_else(|| FormId::from_raw(0));
+        let base_key = base_key.unwrap_or_else(|| layer_key(base_texture, texture_paths));
+        let layers = slots.into_layers(base_texture, base_key);
 
-    MergedQuadrant { layers }
+        MergedQuadrant { layers }
+    }
 }
 
 /// Normalizes one sample's alpha weights and writes its base residual weight.

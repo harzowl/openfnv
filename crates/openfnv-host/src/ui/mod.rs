@@ -82,12 +82,19 @@ pub(crate) fn font(size: f32) -> TextFont {
     }
 }
 
-/// Builds white text with the given logical pixel size.
-pub(crate) fn text(content: impl Into<String>, size: f32) -> UiText {
-    UiText {
-        text: Text::new(content),
-        font: font(size),
-        color: TextColor(Color::WHITE),
+impl UiText {
+    /// Builds white text with the given logical pixel size.
+    pub(crate) fn new(content: impl Into<String>, size: f32) -> Self {
+        Self {
+            text: Text::new(content),
+            font: font(size),
+            color: TextColor(Color::WHITE),
+        }
+    }
+
+    /// Builds standard white body text at 16 logical pixels.
+    pub(crate) fn body(content: impl Into<String>) -> Self {
+        Self::new(content, 16.0)
     }
 }
 

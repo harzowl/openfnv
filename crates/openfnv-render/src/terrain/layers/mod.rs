@@ -16,8 +16,7 @@ use std::hash::{Hash, Hasher};
 use openfnv_core::FormId;
 use openfnv_data::{AlphaLayer, BaseLayer, Landscape, Quadrant};
 
-use merge::merge_quadrant;
-use resolve::{OwnerQuadrants, resolve_quadrant};
+use resolve::OwnerQuadrants;
 
 /// One raw quadrant selected from a landscape record.
 #[derive(Debug, Clone, Default)]
@@ -118,36 +117,34 @@ pub(crate) struct TerrainLayerStack {
     pub(crate) weights: Vec<f32>,
 }
 
-/// Resolves the blended layer palette and weights for all four quadrants of a cell.
-#[must_use]
-pub(crate) fn resolve_cell_layers(
-    landscape: &Landscape,
-    grid_x: i32,
-    grid_y: i32,
-    texture_paths: &BTreeMap<FormId, String>,
-    boundary: Option<&TerrainBoundarySnapshot>,
-) -> Vec<TerrainLayerStack> {
-    let own = Quadrant::ALL.map(|quadrant| {
-        merge_quadrant(
-            &QuadrantSource::from_landscape(landscape, quadrant),
-            texture_paths,
-        )
-    });
-    let owners = OwnerQuadrants::new(boundary, texture_paths);
+impl TerrainLayerStack {
+    /// Resolves the blended layer palette and weights for all four quadrants of a cell.
+    #[must_use]
+    pub(crate) fn resolve_cell(
+        landscape: &Landscape,
+        grid_x: i32,
+        grid_y: i32,
+        layer_paths: &BTreeMap<FormId, String>,
+        boundary: Option<&TerrainBoundarySnapshot>,
+    ) -> Vec<Self> {
+        let own = Quadrant::ALL
+            .map(|quadrant| QuadrantSource::from_landscape(landscape, quadrant).merge(layer_paths));
+        let owners = OwnerQuadrants::new(boundary, layer_paths);
 
-    Quadrant::ALL
-        .into_iter()
-        .map(|quadrant| {
-            resolve_quadrant(
-                quadrant,
-                grid_x,
-                grid_y,
-                &own[quadrant.index() as usize],
-                &own,
-                &owners,
-            )
-        })
-        .collect()
+        Quadrant::ALL
+            .into_iter()
+            .map(|quadrant| {
+                Self::from_quadrant(
+                    quadrant,
+                    grid_x,
+                    grid_y,
+                    &own[quadrant.index() as usize],
+                    &own,
+                    &owners,
+                )
+            })
+            .collect()
+    }
 }
 
 /// Hashes landscape base and alpha layers for a cache key.

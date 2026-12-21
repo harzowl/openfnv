@@ -25,7 +25,7 @@ const GOODSPRINGS: u32 = 0x000d_aebb;
 
 /// Menu row hit target and enabled state queried together.
 #[derive(QueryData)]
-struct MenuButtonQuery {
+pub(crate) struct MenuButtonQuery {
     /// Cursor coordinates normalized within the row.
     cursor: &'static RelativeCursorPosition,
 
@@ -34,19 +34,6 @@ struct MenuButtonQuery {
 
     /// Declared visibility checked before accepting a click.
     visibility: &'static InheritedVisibility,
-}
-
-/// Pointer and keyboard state read by the menu interaction system.
-#[derive(SystemParam)]
-pub(crate) struct MenuInput<'w, 's> {
-    /// Keyboard button state.
-    keys: Res<'w, ButtonInput<KeyCode>>,
-
-    /// Mouse button state.
-    mouse: Res<'w, ButtonInput<MouseButton>>,
-
-    /// Menu rows under the pointer.
-    buttons: Query<'w, 's, MenuButtonQuery>,
 }
 
 /// Mutable menu resources used by one interaction pass.
@@ -102,7 +89,12 @@ struct SaveContext<'a> {
 }
 
 /// Handles Escape, navigation, clicks and the chosen menu action.
-pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
+pub(crate) fn interact(
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    buttons: Query<MenuButtonQuery>,
+    mut state: MenuState<'_>,
+) {
     let MenuState {
         in_game,
         data,
@@ -126,16 +118,8 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
     let menu = &mut **menu;
     let host = &mut **host;
 
-    if input.keys.just_pressed(KeyCode::Escape) && !console_open {
-        if menu.is_open() {
-            if menu.is_title() && menu.page() == Page::Title {
-                return;
-            }
-
-            menu.go_back(data, catalog);
-        } else {
-            menu.open(data, catalog);
-        }
+    if keys.just_pressed(KeyCode::Escape) && !console_open {
+        handle_escape(menu, data, catalog);
 
         return;
     }
@@ -149,7 +133,7 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
         .map_or(0, |settings| settings.pages().len());
     let actions = menu.actions(pages);
 
-    if let Some(action) = handle_menu_input(&input, menu, &actions) {
+    if let Some(action) = handle_menu_input(&keys, &mouse, &buttons, menu, &actions) {
         let save = SaveContext {
             data,
             catalog,
@@ -161,26 +145,47 @@ pub(crate) fn interact(input: MenuInput<'_, '_>, mut state: MenuState<'_>) {
     }
 }
 
+/// Opens, backs out of or closes the menu for one Escape press.
+fn handle_escape(
+    menu: &mut StartMenu,
+    data: Option<&DataDirectory>,
+    catalog: Option<&mut SaveCatalog>,
+) {
+    if !menu.is_open() {
+        menu.open(data, catalog);
+
+        return;
+    }
+
+    if menu.is_title() && menu.page() == Page::Title {
+        return;
+    }
+
+    menu.go_back(data, catalog);
+}
+
 /// Applies arrow keys, Enter and mouse clicks, returning the chosen action.
 fn handle_menu_input(
-    input: &MenuInput<'_, '_>,
+    keys: &ButtonInput<KeyCode>,
+    mouse: &ButtonInput<MouseButton>,
+    buttons: &Query<MenuButtonQuery>,
     menu: &mut StartMenu,
     actions: &[Action],
 ) -> Option<Action> {
-    if input.keys.just_pressed(KeyCode::ArrowDown) {
+    if keys.just_pressed(KeyCode::ArrowDown) {
         menu.move_selection(1, actions.len());
     }
 
-    if input.keys.just_pressed(KeyCode::ArrowUp) {
+    if keys.just_pressed(KeyCode::ArrowUp) {
         menu.move_selection(-1, actions.len());
     }
 
-    if input.keys.just_pressed(KeyCode::Enter) {
+    if keys.just_pressed(KeyCode::Enter) {
         return actions.get(menu.selected).copied();
     }
 
-    if input.mouse.just_pressed(MouseButton::Left)
-        && let Some(action) = clicked_action(&input.buttons)
+    if mouse.just_pressed(MouseButton::Left)
+        && let Some(action) = clicked_action(buttons)
         && actions.contains(&action)
     {
         menu.select_action(actions, action);
@@ -309,10 +314,7 @@ fn save_target(
 ) -> Option<std::path::PathBuf> {
     match path {
         Some(path) => Some(path.to_path_buf()),
-        None => data.map(|data| {
-            data.saves_directory()
-                .join(openfnv_save::file_name(&document.header))
-        }),
+        None => data.map(|data| data.saves_directory().join(document.header.file_name())),
     }
 }
 

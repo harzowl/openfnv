@@ -56,66 +56,68 @@ impl Nif {
     /// Reads the shared object prefix and returns the cursor after it.
     pub(crate) fn read_object_prefix<'a>(&'a self, block: Block) -> Result<ObjectPrefix<'a>> {
         let mut cursor = Cursor::start(self.block_body(block));
-        let object = read_object(&mut cursor, self)?;
+        let object = Object::read(&mut cursor, self)?;
 
         Ok(ObjectPrefix { object, cursor })
     }
 }
 
-/// Reads `NiObjectNET` then `NiAVObject`; `u32::MAX` is the null string index.
-pub(crate) fn read_object(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Object> {
-    let name_index = cursor.u32()?;
-    let name = if name_index == u32::MAX {
-        None
-    } else {
-        Some(
-            nif.strings()
-                .get(name_index as usize)
-                .ok_or(NifError::InvalidString { index: name_index })?
-                .clone(),
-        )
-    };
-    let extra_count = cursor.u32()? as usize;
-    cursor.ensure_count(extra_count, REFERENCE_BYTES)?;
+impl Object {
+    /// Reads `NiObjectNET` then `NiAVObject`; `u32::MAX` is the null string index.
+    pub(crate) fn read(cursor: &mut Cursor<'_>, nif: &Nif) -> Result<Self> {
+        let name_index = cursor.u32()?;
+        let name = if name_index == u32::MAX {
+            None
+        } else {
+            Some(
+                nif.strings()
+                    .get(name_index as usize)
+                    .ok_or(NifError::InvalidString { index: name_index })?
+                    .clone(),
+            )
+        };
+        let extra_count = cursor.u32()? as usize;
+        cursor.ensure_count(extra_count, REFERENCE_BYTES)?;
 
-    let mut extra_data = Vec::with_capacity(extra_count);
+        let mut extra_data = Vec::with_capacity(extra_count);
 
-    for _ in 0..extra_count {
-        extra_data.push(required_ref(cursor, nif)?);
+        for _ in 0..extra_count {
+            extra_data.push(required_ref(cursor, nif)?);
+        }
+
+        let controller = optional_ref(cursor, nif)?;
+        let flags = cursor.u32()?;
+        let translation = Components::read(cursor)?;
+        let translation = Offset::new(translation.x, translation.y, translation.z);
+        let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
+            let components = Components::read(cursor)?;
+
+            Ok(RotationRow::new(components.x, components.y, components.z))
+        };
+        let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
+
+        let scale = cursor.f32()?;
+        let property_count = cursor.u32()? as usize;
+        cursor.ensure_count(property_count, REFERENCE_BYTES)?;
+
+        let mut properties = Vec::with_capacity(property_count);
+
+        for _ in 0..property_count {
+            properties.push(required_ref(cursor, nif)?);
+        }
+
+        let collision = optional_ref(cursor, nif)?;
+
+        Ok(Self {
+            name,
+            extra_data,
+            controller,
+            flags,
+            translation,
+            rotation,
+            scale,
+            properties,
+            collision,
+        })
     }
-
-    let controller = optional_ref(cursor, nif)?;
-    let flags = cursor.u32()?;
-    let translation = read_components(cursor)?;
-    let translation = Offset::new(translation.x, translation.y, translation.z);
-    let row = |cursor: &mut Cursor<'_>| -> Result<RotationRow> {
-        let components = read_components(cursor)?;
-
-        Ok(RotationRow::new(components.x, components.y, components.z))
-    };
-    let rotation = RotationMatrix::new(row(cursor)?, row(cursor)?, row(cursor)?);
-
-    let scale = cursor.f32()?;
-    let property_count = cursor.u32()? as usize;
-    cursor.ensure_count(property_count, REFERENCE_BYTES)?;
-
-    let mut properties = Vec::with_capacity(property_count);
-
-    for _ in 0..property_count {
-        properties.push(required_ref(cursor, nif)?);
-    }
-
-    let collision = optional_ref(cursor, nif)?;
-
-    Ok(Object {
-        name,
-        extra_data,
-        controller,
-        flags,
-        translation,
-        rotation,
-        scale,
-        properties,
-        collision,
-    })
 }

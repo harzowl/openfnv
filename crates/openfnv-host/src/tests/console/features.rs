@@ -12,7 +12,7 @@ use crate::console::output::OutputMarker;
 
 #[test]
 fn console_highlight_spans_classify_command_strings_and_numbers() {
-    let spans = highlight::spans("setav speedmult 200");
+    let spans = highlight::InputSpans::parse("setav speedmult 200");
     let joined: String = spans.iter().map(|span| span.text.as_str()).collect();
 
     assert_eq!(joined, "setav speedmult 200");
@@ -28,10 +28,10 @@ fn console_highlight_spans_classify_command_strings_and_numbers() {
             .any(|span| span.text == "200" && span.color == NUMBER_COLOR)
     );
 
-    let invalid = highlight::spans("notacommand");
+    let invalid = highlight::InputSpans::parse("notacommand");
     assert_eq!(invalid[0].color, INVALID_COMMAND_COLOR);
 
-    let quoted = highlight::spans("save \"my file\" 3.5");
+    let quoted = highlight::InputSpans::parse("save \"my file\" 3.5");
     assert!(
         quoted
             .iter()

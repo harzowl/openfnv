@@ -108,13 +108,15 @@ pub(crate) struct SinCos {
     pub(crate) cos: f32,
 }
 
-/// Returns the quantized sine and cosine table entry for an angle.
-pub(crate) fn table_sin_cos(angle: f32) -> SinCos {
-    let scale = f64::from(TRIG_TABLE_SIZE as f32) / f64::from(std::f32::consts::TAU);
-    let scaled = f64::from(angle) * scale;
-    let index = (scaled as i32 as u32 & TRIG_TABLE_MASK) as usize;
+impl SinCos {
+    /// Returns the quantized sine and cosine table entry for an angle.
+    pub(crate) fn from_angle(angle: f32) -> Self {
+        let scale = f64::from(TRIG_TABLE_SIZE as f32) / f64::from(std::f32::consts::TAU);
+        let scaled = f64::from(angle) * scale;
+        let index = (scaled as i32 as u32 & TRIG_TABLE_MASK) as usize;
 
-    trig_entries()[index]
+        trig_entries()[index]
+    }
 }
 
 /// Lazily builds the 512 quantized sine and cosine table entries.
@@ -144,13 +146,15 @@ pub(super) struct EmitterMotion {
     pub(super) transform: PrecipitationTransform,
 }
 
-/// Returns the velocity rotated into system space for an emitter volume.
-pub(super) fn volume_velocity(volume: &PrecipitationVolume, velocity: Velocity) -> EmitterMotion {
-    let transform = volume_transform(volume);
+impl EmitterMotion {
+    /// Returns the velocity rotated into system space for an emitter volume.
+    pub(super) fn from_volume(volume: &PrecipitationVolume, velocity: Velocity) -> Self {
+        let transform = volume_transform(volume);
 
-    EmitterMotion {
-        velocity: transform.apply_velocity(velocity),
-        transform,
+        Self {
+            velocity: transform.apply_velocity(velocity),
+            transform,
+        }
     }
 }
 
@@ -164,65 +168,69 @@ fn volume_transform(volume: &PrecipitationVolume) -> PrecipitationTransform {
     }
 }
 
-/// Builds the per-system wrap bounds before the z velocity sweep.
-pub(super) fn volume_bounds(
-    volume: &PrecipitationVolume,
-    transform: &PrecipitationTransform,
-) -> Bounds {
-    let z = transform.translation.z;
+impl Bounds {
+    /// Builds the per-system wrap bounds before the z velocity sweep.
+    pub(super) fn from_volume(
+        volume: &PrecipitationVolume,
+        transform: &PrecipitationTransform,
+    ) -> Self {
+        let z = transform.translation.z;
 
-    match volume {
-        PrecipitationVolume::Box { width, height, .. } => Bounds {
-            min: Position::new(-width * HALF_OFFSET, -height * HALF_OFFSET, z),
-            max: Position::new(width * HALF_OFFSET, height * HALF_OFFSET, z),
-        },
-        PrecipitationVolume::Sphere { radius, .. }
-        | PrecipitationVolume::Cylinder { radius, .. } => Bounds {
-            min: Position::new(-radius, -radius, z),
-            max: Position::new(*radius, *radius, z),
-        },
-        PrecipitationVolume::Mesh { mesh, .. } => {
-            let center = mesh.bound_center;
-            let radius = mesh.bound_radius;
+        match volume {
+            PrecipitationVolume::Box { width, height, .. } => Self {
+                min: Position::new(-width * HALF_OFFSET, -height * HALF_OFFSET, z),
+                max: Position::new(width * HALF_OFFSET, height * HALF_OFFSET, z),
+            },
+            PrecipitationVolume::Sphere { radius, .. }
+            | PrecipitationVolume::Cylinder { radius, .. } => Self {
+                min: Position::new(-radius, -radius, z),
+                max: Position::new(*radius, *radius, z),
+            },
+            PrecipitationVolume::Mesh { mesh, .. } => {
+                let center = mesh.bound_center;
+                let radius = mesh.bound_radius;
 
-            Bounds {
-                min: Position::new(center.x - radius, center.y - radius, z),
-                max: Position::new(center.x + radius, center.y + radius, z),
+                Self {
+                    min: Position::new(center.x - radius, center.y - radius, z),
+                    max: Position::new(center.x + radius, center.y + radius, z),
+                }
             }
         }
     }
 }
 
-/// Builds all particle vertices for one template and count.
-pub(super) fn sampled_particles(
-    random: &mut Random,
-    template: &Template,
-    emitter: &PrecipitationEmitter,
-    transform: &PrecipitationTransform,
-    velocity: Velocity,
-    count: u16,
-) -> Option<Vec<PrecipitationVertex>> {
-    let mut vertices = Vec::with_capacity(template.positions.len() * usize::from(count));
-    let sweep = velocity.displacement_over(Seconds::new(emitter.life_span));
+impl PrecipitationVertex {
+    /// Builds all particle vertices for one template and count.
+    pub(super) fn sample_all(
+        random: &mut Random,
+        template: &Template,
+        emitter: &PrecipitationEmitter,
+        transform: &PrecipitationTransform,
+        velocity: Velocity,
+        count: u16,
+    ) -> Option<Vec<Self>> {
+        let mut vertices = Vec::with_capacity(template.positions.len() * usize::from(count));
+        let sweep = velocity.displacement_over(Seconds::new(emitter.life_span));
 
-    for particle in 0..count {
-        let local = sample_volume(random, &emitter.volume, transform)?;
-        let phase = random.unit();
-        let offset = sweep.scaled(phase);
-        let seed = local.offset_by(offset);
+        for particle in 0..count {
+            let local = sample_volume(random, &emitter.volume, transform)?;
+            let phase = random.unit();
+            let offset = sweep.scaled(phase);
+            let seed = local.offset_by(offset);
 
-        for (index, position) in template.positions.iter().enumerate() {
-            vertices.push(PrecipitationVertex {
-                position: *position,
-                seed,
-                uv: template.uvs[index],
-                particle,
-                phase,
-            });
+            for (index, position) in template.positions.iter().enumerate() {
+                vertices.push(Self {
+                    position: *position,
+                    seed,
+                    uv: template.uvs[index],
+                    particle,
+                    phase,
+                });
+            }
         }
-    }
 
-    Some(vertices)
+        Some(vertices)
+    }
 }
 
 /// Samples one transformed starting point inside an emitter volume.

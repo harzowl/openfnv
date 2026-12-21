@@ -1,6 +1,6 @@
 //! Declarative registry-backed `help` output.
 
-use openfnv_obscript::{CommandScope, command_table};
+use openfnv_obscript::{CommandScope, CommandTable};
 
 use crate::SessionHost;
 
@@ -31,7 +31,7 @@ pub(super) fn lines(host: &SessionHost, query: &str) -> Vec<String> {
 
 /// Appends formatted lines for one command scope matching the query.
 fn append_scope(lines: &mut Vec<String>, scope: CommandScope, query: &str) {
-    for command in command_table().commands() {
+    for command in CommandTable::global().commands() {
         if command.scope == scope && command.matches_search(query) {
             lines.push(command.help_line());
         }

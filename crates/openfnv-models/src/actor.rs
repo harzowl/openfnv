@@ -30,6 +30,28 @@ pub struct SkinnedVertices {
     pub normals: Vec<Direction>,
 }
 
+impl SkinnedVertices {
+    /// Skins one mesh's vertices with posed model-space bone matrices.
+    #[must_use]
+    pub fn from_mesh(mesh: &Mesh, posed_nodes: &HashMap<String, TransformMatrix>) -> Self {
+        let Some(skin) = mesh.skin.as_ref() else {
+            return plain_world_vertices(mesh);
+        };
+
+        let mut positions = Vec::with_capacity(mesh.geometry.positions.len());
+        let mut normals = Vec::with_capacity(mesh.geometry.positions.len());
+
+        for (index, position) in mesh.geometry.positions.iter().enumerate() {
+            let skinned = skin_vertex(mesh, skin, index, *position, posed_nodes);
+
+            positions.push(skinned.position);
+            normals.push(skinned.normal);
+        }
+
+        SkinnedVertices { positions, normals }
+    }
+}
+
 /// Poses a part model's bind nodes with model-space bone rotations.
 ///
 /// Each rotation pivots around the current translation of that bone in the
@@ -76,28 +98,6 @@ pub fn pose_part_nodes(
     }
 
     posed
-}
-
-/// Skins one mesh's vertices with posed model-space bone matrices.
-#[must_use]
-pub fn skin_mesh_vertices(
-    mesh: &Mesh,
-    posed_nodes: &HashMap<String, TransformMatrix>,
-) -> SkinnedVertices {
-    let Some(skin) = mesh.skin.as_ref() else {
-        return plain_world_vertices(mesh);
-    };
-    let mut positions = Vec::with_capacity(mesh.geometry.positions.len());
-    let mut normals = Vec::with_capacity(mesh.geometry.positions.len());
-
-    for (index, position) in mesh.geometry.positions.iter().enumerate() {
-        let skinned = skin_vertex(mesh, skin, index, *position, posed_nodes);
-
-        positions.push(skinned.position);
-        normals.push(skinned.normal);
-    }
-
-    SkinnedVertices { positions, normals }
 }
 
 /// Skinned position and normal computed for one vertex.
@@ -380,7 +380,7 @@ mod tests {
             skin: Some(skin),
         };
         let posed = HashMap::from([("UpperArm".to_string(), translation(0.0, 0.0, 5.0))]);
-        let skinned = skin_mesh_vertices(&mesh, &posed);
+        let skinned = SkinnedVertices::from_mesh(&mesh, &posed);
 
         assert_eq!(skinned.positions[0], Position::from_xz(1.0, 5.0));
         assert_eq!(skinned.normals[0], Direction::from_xy(1.0, 0.0));
@@ -390,7 +390,7 @@ mod tests {
             world: translation(0.0, 2.0, 0.0),
             ..mesh
         };
-        let plain = skin_mesh_vertices(&unskinned, &posed);
+        let plain = SkinnedVertices::from_mesh(&unskinned, &posed);
 
         assert_eq!(plain.positions[0], Position::from_xy(1.0, 2.0));
     }

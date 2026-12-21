@@ -54,7 +54,7 @@ impl PluginLibrary {
                 .and_then(|name| name.to_str())
                 .unwrap_or("plugin")
                 .to_string();
-            let header = Plugin::open_header(&path)?;
+            let header = PluginHeader::open(&path)?;
             names.push(name.clone());
             entries.push(PluginEntry { name, path, header });
         }

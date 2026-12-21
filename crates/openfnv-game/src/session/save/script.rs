@@ -21,88 +21,88 @@ pub(crate) struct SavedScript {
     pub(crate) opening: SaveOpeningState,
 }
 
-/// Captures script and opening state for the save document.
-pub(crate) fn save_script(session: &Session) -> SavedScript {
-    let snapshot = session.script.snapshot();
+impl SavedScript {
+    /// Captures script and opening state for the save document.
+    pub(crate) fn from_session(session: &Session) -> Self {
+        let snapshot = session.script.snapshot();
 
-    let script = SaveScriptState {
-        globals: snapshot
-            .globals
-            .iter()
-            .map(|entry| ChangedGlobal {
-                form: entry.form,
-                value: entry.value,
-            })
-            .collect(),
-        quests: snapshot.quests.iter().map(save_quest).collect(),
-        quest_locals: snapshot.quest_locals.iter().map(save_locals).collect(),
-        reference_locals: snapshot.reference_locals.iter().map(save_locals).collect(),
-        references: snapshot.references.iter().map(save_reference).collect(),
-        furniture: snapshot
-            .furniture
-            .iter()
-            .map(|entry| SavedFurniture {
-                actor: entry.actor,
-                furniture: entry.furniture,
-            })
-            .collect(),
-        controls: SavedControls {
-            movement: snapshot.controls.movement,
-            pipboy: snapshot.controls.pipboy,
-            fighting: snapshot.controls.fighting,
-            pov: snapshot.controls.pov,
-            looking: snapshot.controls.looking,
-            rollover: snapshot.controls.rollover,
-            sneaking: snapshot.controls.sneaking,
-        },
-        auto_display_objectives: snapshot.auto_display_objectives,
-        image_spaces: snapshot.image_spaces.clone(),
-        player_scale: snapshot.player_scale,
-        talking: snapshot.talking,
-        time_multiplier: Some(session.global_time_multiplier()),
-        audio_ignore_time_multiplier: session.audio_ignores_time_multiplier(),
-    };
+        let script = SaveScriptState {
+            globals: snapshot
+                .globals
+                .iter()
+                .map(|entry| ChangedGlobal {
+                    form: entry.form,
+                    value: entry.value,
+                })
+                .collect(),
+            quests: snapshot.quests.iter().map(save_quest).collect(),
+            quest_locals: snapshot.quest_locals.iter().map(save_locals).collect(),
+            reference_locals: snapshot.reference_locals.iter().map(save_locals).collect(),
+            references: snapshot.references.iter().map(save_reference).collect(),
+            furniture: snapshot
+                .furniture
+                .iter()
+                .map(|entry| SavedFurniture {
+                    actor: entry.actor,
+                    furniture: entry.furniture,
+                })
+                .collect(),
+            controls: SavedControls {
+                movement: snapshot.controls.movement,
+                pipboy: snapshot.controls.pipboy,
+                fighting: snapshot.controls.fighting,
+                pov: snapshot.controls.pov,
+                looking: snapshot.controls.looking,
+                rollover: snapshot.controls.rollover,
+                sneaking: snapshot.controls.sneaking,
+            },
+            auto_display_objectives: snapshot.auto_display_objectives,
+            image_spaces: snapshot.image_spaces.clone(),
+            player_scale: snapshot.player_scale,
+            talking: snapshot.talking,
+            time_multiplier: Some(session.global_time_multiplier()),
+            audio_ignore_time_multiplier: session.audio_ignores_time_multiplier(),
+        };
 
-    let opening = SaveOpeningState {
-        said_once: session.dialogue.said_once.iter().copied().collect(),
-        exit_conversation_started: session.exit_conversation_started,
-        triggers: session.opening_triggers.iter().copied().collect(),
-    };
+        let opening = SaveOpeningState {
+            said_once: session.dialogue.said_once.iter().copied().collect(),
+            exit_conversation_started: session.exit_conversation_started,
+            triggers: session.opening_triggers.iter().copied().collect(),
+        };
 
-    SavedScript { script, opening }
+        Self { script, opening }
+    }
 }
 
-/// Restores script and opening runtime state from saved fields.
-pub(crate) fn restore_script(
-    session: &mut Session,
-    saved: &SaveScriptState,
-    opening: &SaveOpeningState,
-) {
-    let view = session.script_view();
-    let snapshot = restore_snapshot(saved);
+impl Session {
+    /// Restores script and opening runtime state from saved fields.
+    pub(crate) fn restore_script(&mut self, saved: &SaveScriptState, opening: &SaveOpeningState) {
+        let view = self.script_view();
+        let snapshot = restore_snapshot(saved);
 
-    if let Some(view) = view {
-        let world = session
-            .world
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(view) = view {
+            let world = self
+                .world
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        session.script.restore_snapshot(&world, &view, &snapshot);
+            self.script.restore_snapshot(&world, &view, &snapshot);
+        }
+
+        if let Some(multiplier) = saved.time_multiplier {
+            self.set_global_time_multiplier(multiplier, saved.audio_ignore_time_multiplier);
+        }
+
+        self.dialogue.said_once = opening.said_once.iter().copied().collect();
+        self.exit_conversation_started = opening.exit_conversation_started;
+        self.opening_triggers = opening.triggers.iter().copied().collect();
+        self.dialogue.active = None;
+        self.dialogue.topics.clear();
+        self.dialogue.pending.clear();
+        self.dialogue.follow_up.clear();
+        self.dialogue.next_topics.clear();
+        self.opening_ui = Default::default();
     }
-
-    if let Some(multiplier) = saved.time_multiplier {
-        session.set_global_time_multiplier(multiplier, saved.audio_ignore_time_multiplier);
-    }
-
-    session.dialogue.said_once = opening.said_once.iter().copied().collect();
-    session.exit_conversation_started = opening.exit_conversation_started;
-    session.opening_triggers = opening.triggers.iter().copied().collect();
-    session.dialogue.active = None;
-    session.dialogue.topics.clear();
-    session.dialogue.pending.clear();
-    session.dialogue.follow_up.clear();
-    session.dialogue.next_topics.clear();
-    session.opening_ui = Default::default();
 }
 
 /// Rebuilds the runtime script snapshot from saved script fields.

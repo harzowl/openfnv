@@ -12,7 +12,7 @@ use openfnv_data::{
 use openfnv_world::{CellHandle, World};
 
 use crate::sky::celestial::sun::Timing;
-use slots::slot_blend;
+use slots::SlotBlend;
 
 /// Luminance ramp bounds for the resolved image-space look.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -241,7 +241,7 @@ impl ImageSpaceLook {
             return Self::default();
         };
 
-        let blend = slot_blend(time.hour, time.timing, time.extension);
+        let blend = SlotBlend::select(time.hour, time.timing, time.extension);
         let current = if previous.is_some() {
             percent.clamp(0.0, 1.0)
         } else {

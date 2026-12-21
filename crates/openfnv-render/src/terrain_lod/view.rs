@@ -9,9 +9,9 @@ use openfnv_world::World;
 use crate::settings::RenderSettings;
 use crate::{GameAssets, SessionHost};
 
-use super::objects::{ObjectBlockRequest, select_object_blocks};
+use super::objects::ObjectBlockRequest;
 use super::settings::{DlodSettings, lod_worldspace};
-use super::tree::{LodNodeKey, LodView, select_nodes};
+use super::tree::{LodNodeKey, LodView};
 use super::{TerrainLodRequest, TerrainLodService};
 
 /// Cheap inputs that determine the selected terrain LOD nodes and blocks.
@@ -261,7 +261,7 @@ fn selection_key(
 /// Selects terrain leaf nodes unless terrain LOD display is disabled.
 fn selected_nodes(settings: &DlodSettings, view: LodView, lod: &Lod) -> Vec<LodNodeKey> {
     if lod.display_lod_land {
-        select_nodes(settings, view)
+        settings.select_nodes(view)
     } else {
         Vec::new()
     }
@@ -314,7 +314,7 @@ fn select_lod_request(
 ) -> Option<TerrainLodRequest> {
     let settings = state.settings.as_ref()?;
     let nodes = selected_nodes(settings, view, lod);
-    let blocks = select_object_blocks(settings, lod, view.x, view.y);
+    let blocks = settings.select_object_blocks(lod, view.x, view.y);
     let same_selection = state
         .selection_key
         .is_some_and(|previous| previous.root_id == root_id)
@@ -381,7 +381,7 @@ mod tests {
 
         assert_eq!(
             selected_nodes(&settings, view, &lod),
-            select_nodes(&settings, view)
+            settings.select_nodes(view)
         );
 
         let hidden = Lod {

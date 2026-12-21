@@ -155,6 +155,15 @@ impl ImageSize {
     pub(crate) const fn new(width: u32, height: u32) -> Self {
         Self { width, height }
     }
+
+    /// Returns the size after one 4x downsample step, clamped to at least one texel.
+    #[must_use]
+    pub(crate) fn downsample(width: u32, height: u32) -> Self {
+        Self::new(
+            (width / BLOOM_DOWNSAMPLE).max(1),
+            (height / BLOOM_DOWNSAMPLE).max(1),
+        )
+    }
 }
 
 /// Sizes of the four bloom downsample levels in chain order.
@@ -173,28 +182,21 @@ pub(crate) struct BloomLevelSizes {
     pub(crate) fourth: ImageSize,
 }
 
-/// Returns the size after one 4x downsample step, clamped to at least one texel.
-#[must_use]
-pub(crate) fn downsample_size(width: u32, height: u32) -> ImageSize {
-    ImageSize::new(
-        (width / BLOOM_DOWNSAMPLE).max(1),
-        (height / BLOOM_DOWNSAMPLE).max(1),
-    )
-}
+impl BloomLevelSizes {
+    /// Returns the four bloom downsample sizes starting from a scene size.
+    #[must_use]
+    pub(crate) fn for_scene(width: u32, height: u32) -> Self {
+        let first = ImageSize::downsample(width, height);
+        let second = ImageSize::downsample(first.width, first.height);
+        let third = ImageSize::downsample(second.width, second.height);
+        let fourth = ImageSize::downsample(third.width, third.height);
 
-/// Returns the four bloom downsample sizes starting from a scene size.
-#[must_use]
-pub(crate) fn bloom_level_sizes(width: u32, height: u32) -> BloomLevelSizes {
-    let first = downsample_size(width, height);
-    let second = downsample_size(first.width, first.height);
-    let third = downsample_size(second.width, second.height);
-    let fourth = downsample_size(third.width, third.height);
-
-    BloomLevelSizes {
-        first,
-        second,
-        third,
-        fourth,
+        Self {
+            first,
+            second,
+            third,
+            fourth,
+        }
     }
 }
 
@@ -338,7 +340,7 @@ fn create_targets(
     width: u32,
     height: u32,
 ) -> ImageSpaceTargets {
-    let sizes = bloom_level_sizes(width, height);
+    let sizes = BloomLevelSizes::for_scene(width, height);
     let mut create_level = |size: ImageSize| {
         cache.get(
             device,

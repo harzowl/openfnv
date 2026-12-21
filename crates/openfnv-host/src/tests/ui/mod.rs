@@ -9,7 +9,7 @@ use openfnv_world::World;
 
 use super::{advance, app, flat_cell};
 use crate::SessionHost;
-use crate::ui::reticle::{ReticleImage, ReticleLayout, layout, texture_path};
+use crate::ui::reticle::{ReticleImage, ReticleLayout, texture_path};
 
 #[test]
 fn reticle_uses_the_retail_textures_and_template_layout() {
@@ -19,7 +19,7 @@ fn reticle_uses_the_retail_textures_and_template_layout() {
         r"Interface\HUD\glow_crosshair_filled.dds"
     );
 
-    let shape = layout(1920.0, 1080.0);
+    let shape = ReticleLayout::layout(1920.0, 1080.0);
     assert!((shape.left - 923.4375).abs() < 0.01, "{shape:?}");
     assert!((shape.top - 504.5625).abs() < 0.01, "{shape:?}");
     assert_eq!(

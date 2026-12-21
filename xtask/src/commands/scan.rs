@@ -9,9 +9,7 @@ use syn::spanned::Spanned;
 use syn::visit::Visit;
 
 use super::Scan;
-use super::parse::{
-    definition_from, has_obscript_derive, has_test_attribute, item_attrs, parse_command_attributes,
-};
+use super::parse::{CommandAttribute, has_obscript_derive, has_test_attribute, item_attrs};
 
 /// One local definition record used for unimplemented-impl validation.
 struct LocalDefinition {
@@ -147,7 +145,7 @@ impl FileVisitor<'_> {
             return;
         };
 
-        let parsed = match parse_command_attributes(&structure.attrs) {
+        let parsed = match CommandAttribute::parse(&structure.attrs) {
             Ok(parsed) => parsed,
             Err(message) => {
                 self.scan.failures.push(format!(
@@ -160,7 +158,7 @@ impl FileVisitor<'_> {
             }
         };
         let line = command_attr.span().start().line;
-        let definition = definition_from(parsed, self.path.clone(), line);
+        let definition = parsed.into_definition(self.path.clone(), line);
 
         self.local_definitions.push(LocalDefinition {
             type_name: structure.ident.to_string(),
@@ -226,15 +224,17 @@ impl<'ast> Visit<'ast> for FileVisitor<'_> {
     }
 }
 
-/// Walks the repository roots and collects every production command definition.
-pub(super) fn scan_tree(root: &Path, roots: &[PathBuf]) -> Scan {
-    let mut scan = Scan::default();
+impl Scan {
+    /// Walks the repository roots and collects every production command definition.
+    pub(super) fn scan_tree(root: &Path, roots: &[PathBuf]) -> Self {
+        let mut scan = Self::default();
 
-    for relative_root in roots {
-        walk(root, relative_root, &mut scan);
+        for relative_root in roots {
+            walk(root, relative_root, &mut scan);
+        }
+
+        scan
     }
-
-    scan
 }
 
 /// Walks one root directory collecting source scans.

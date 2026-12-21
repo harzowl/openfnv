@@ -7,7 +7,6 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use tempfile::NamedTempFile;
 
-use crate::codec;
 use crate::error::{Result, SaveError};
 use crate::header::Header;
 use crate::naming::backup_path;
@@ -42,46 +41,50 @@ pub fn write_document(path: impl AsRef<Path>, document: &SaveDocument) -> Result
     write_bytes(path.as_ref(), &bytes)
 }
 
-/// Reads a save file and extracts its header, state and plugin list.
-pub fn read_save(path: impl AsRef<Path>) -> Result<LoadedSave> {
-    let _guard = lock_io();
-    let path = path.as_ref();
-    let bytes = read_bytes(path)?;
-    let document = codec::decode_document(&bytes)?;
+impl LoadedSave {
+    /// Reads a save file and extracts its header, state and plugin list.
+    pub fn read(path: impl AsRef<Path>) -> Result<Self> {
+        let _guard = lock_io();
+        let path = path.as_ref();
+        let bytes = read_bytes(path)?;
+        let document = SaveDocument::decode(&bytes)?;
 
-    Ok(LoadedSave {
-        header: document.header,
-        state: document.state,
-        plugins: document.plugins,
-    })
+        Ok(Self {
+            header: document.header,
+            state: document.state,
+            plugins: document.plugins,
+        })
+    }
 }
 
-/// Reads only the bounded header prefix, for save lists without loading the body.
-pub fn read_metadata(path: impl AsRef<Path>) -> Result<Header> {
-    let _guard = lock_io();
-    let path = path.as_ref();
-    let file = File::open(path).map_err(|source| SaveError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    let file_len = file
-        .metadata()
-        .map_err(|source| SaveError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?
-        .len();
-    let limit = usize::try_from(file_len.min(METADATA_PREFIX_BYTES as u64)).unwrap_or(0);
-    let mut prefix = Vec::with_capacity(limit);
-
-    file.take(METADATA_PREFIX_BYTES as u64)
-        .read_to_end(&mut prefix)
-        .map_err(|source| SaveError::Io {
+impl Header {
+    /// Reads only the bounded header prefix, for save lists without loading the body.
+    pub fn read_from(path: impl AsRef<Path>) -> Result<Self> {
+        let _guard = lock_io();
+        let path = path.as_ref();
+        let file = File::open(path).map_err(|source| SaveError::Io {
             path: path.to_path_buf(),
             source,
         })?;
+        let file_len = file
+            .metadata()
+            .map_err(|source| SaveError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?
+            .len();
+        let limit = usize::try_from(file_len.min(METADATA_PREFIX_BYTES as u64)).unwrap_or(0);
+        let mut prefix = Vec::with_capacity(limit);
 
-    codec::decode_header_prefix(&prefix, file_len)
+        file.take(METADATA_PREFIX_BYTES as u64)
+            .read_to_end(&mut prefix)
+            .map_err(|source| SaveError::Io {
+                path: path.to_path_buf(),
+                source,
+            })?;
+
+        Self::decode_prefix(&prefix, file_len)
+    }
 }
 
 /// Reads all bytes and reports the path and operating-system error.
