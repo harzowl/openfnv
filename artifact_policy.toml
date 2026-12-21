@@ -1,0 +1,61 @@
+# Tracked-artifact policy for OpenFNV.
+# Retail game content, executables, retail saves, captures, decompiler output and external corpora stay outside the repository.
+
+[policy]
+forbidden_globs = [
+  "*.esm",
+  "*.esp",
+  "*.bsa",
+  "*.ba2",
+  "*.nif",
+  "*.dds",
+  "*.ogg",
+  "*.lip",
+  "*.kf",
+  "*.spt",
+  "*.fos",
+  "*.exe",
+  "*.dll",
+  "*.so",
+  "*.dylib",
+  "*.pdb",
+  "*.zip",
+  "*.7z",
+  "*.rar",
+  "*.iso",
+  "captures/**",
+  "screenshots/**",
+  "decompiler/**",
+  "decompilation/**",
+  "ghidra/**",
+  "ida/**",
+  "reference-dumps/**",
+]
+forbidden_extensions = [
+  ".esm",
+  ".esp",
+  ".bsa",
+  ".ba2",
+  ".nif",
+  ".dds",
+  ".ogg",
+  ".lip",
+  ".kf",
+  ".spt",
+  ".fos",
+  ".exe",
+  ".dll",
+  ".so",
+  ".dylib",
+  ".pdb",
+  ".zip",
+  ".7z",
+  ".rar",
+  ".iso",
+]
+# Reviewed synthetic save-format fixtures used by openfnv-save and compatibility tests.
+allowlist = [
+  { path = "crates/openfnv-save/tests/fixtures/wire-v1.ofsave", reason = "Synthetic save wire-format fixture generated in project tests" },
+  { path = "crates/openfnv-save/tests/fixtures/wire-v2-messagepack.ofsave", reason = "Synthetic save wire-format fixture generated in project tests" },
+  { path = "crates/openfnv-save/tests/fixtures/wire-v2-ofnvsv.ofsave", reason = "Synthetic save wire-format fixture generated in project tests" },
+]
