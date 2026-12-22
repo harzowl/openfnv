@@ -1,0 +1,55 @@
+schema = 1
+
+[checks]
+max_function_lines = 60
+check_api = false
+scalability_exempt_prefixes = ["apps", "crates", "xtask"]
+check_repeated_values = false
+check_matches_guards = false
+check_layout_tables = false
+check_function_ownership = false
+check_builders = false
+check_cli_args = false
+check_struct_size = false
+check_directory_layout = false
+
+[checks.rust]
+roots = ["apps", "crates", "xtask"]
+
+[checks.rust.workspace]
+root = "."
+
+[checks.rust.workspace.package]
+package_name_prefixes = ["openfnv"]
+facade_package = "openfnv"
+facade_path = "crates/openfnv"
+crate_root = "crates"
+application_root = "apps"
+exempt_packages = ["xtask"]
+
+[checks.rust.workspace.baseline]
+expected_license = "GPL-3.0-or-later"
+license_file = "LICENSE"
+required_inherited_fields = ["version", "edition", "rust-version", "license", "repository"]
+
+[checks.rust.workspace.facade]
+packages = ["openfnv"]
+
+[[checks.local_checks]]
+id = "local.xtask-check"
+name = "OpenFNV custom checks"
+command = ["cargo", "run", "--quiet", "--package", "xtask", "--", "check"]
+severity = "critical"
+features = ["rust"]
+paths = ["apps/**", "crates/**", "xtask/**", "docs/configuration.md"]
+problem = "OpenFNV custom repository checks failed."
+suggestion = "Fix the reported API, boundary, command or config-doc check failure."
+
+[[checks.local_checks]]
+id = "local.parity-ledger"
+name = "Parity ledger"
+command = ["python3", "tools/parity/ledger.py", "check"]
+severity = "critical"
+paths = ["parity/**", "tools/parity/**"]
+problem = "The parity ledger check failed."
+suggestion = "Update the parity ledger or fix the recorded parity gap."
